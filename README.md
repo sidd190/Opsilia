@@ -1,135 +1,247 @@
-# Turborepo starter
+# Opsilia Platform
 
-This Turborepo starter is maintained by the Turborepo core team.
+Developer community and hiring platform built with modern web technologies. Designed to scale to 100K+ concurrent users.
 
-## Using this example
+**Status:** 🚧 In Development (Week 1-2: Foundation Phase)
 
-Run the following command:
+---
 
-```sh
-npx create-turbo@latest
+## 📚 Documentation
+
+### Quick Start
+
+- **[IMPLEMENTATION_GUIDE.md](./IMPLEMENTATION_GUIDE.md)** - Start here! Navigation guide for all documentation
+- **[DEVOPS_SETUP_GUIDE.md](./DEVOPS_SETUP_GUIDE.md)** - Set up Docker, testing, and observability (4-6 hours)
+
+### For Developers
+
+- **[FOUNDING_ENGINEER_GUIDE.md](./FOUNDING_ENGINEER_GUIDE.md)** - Week-by-week implementation roadmap
+- **[BACKEND.md](./BACKEND.md)** - Backend development guide (NestJS, Prisma, BullMQ)
+- **[FRONTEND.md](./FRONTEND.md)** - Frontend development guide (Next.js 15, React 19)
+- **[TESTING.md](./TESTING.md)** - Testing strategy and observability setup
+
+### For Planning
+
+- **[ARCHITECTURE.md](./ARCHITECTURE.md)** - System architecture and design decisions
+- **[CHANGELOG.md](./CHANGELOG.md)** - Milestone checklist by phase
+- **[gameplan.md](./gameplan.md)** - Detailed 24-week technical roadmap
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+```bash
+Node.js 20+
+pnpm 9.0+
+Docker Desktop
 ```
 
-## What's inside?
+### Installation
 
-This Turborepo includes the following packages/apps:
+```bash
+# Clone repository
+git clone <repo-url>
+cd OpsiliaMain
 
-### Apps and Packages
+# Install dependencies
+pnpm install
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+# Start Docker services
+docker-compose up -d
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+# Run database migrations
+cd packages/database
+pnpm prisma migrate dev
 
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-```
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build
-yarn dlx turbo build
-pnpm exec turbo build
+# Start development
+pnpm dev
 ```
 
-You can build a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
+### Access Points
+
+- **Web App:** http://localhost:3000
+- **API:** http://localhost:3001
+- **Prisma Studio:** http://localhost:5555
+- **MailHog:** http://localhost:8025
+- **MinIO Console:** http://localhost:9001
+
+---
+
+## 🏗️ Project Structure
 
 ```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build --filter=docs
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build --filter=docs
-yarn exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+OpsiliaMain/
+├── apps/
+│   ├── web/              # Next.js 15 frontend
+│   ├── api/              # NestJS backend
+│   ├── workers/          # BullMQ background workers
+│   ├── admin/            # Admin dashboard
+│   └── docs/             # Documentation site
+├── packages/
+│   ├── ui/               # React component library
+│   ├── database/         # Prisma schema & client
+│   ├── core/             # Shared business logic
+│   ├── types/            # TypeScript types
+│   ├── utils/            # Utility functions
+│   └── validators/       # Zod validation schemas
+└── infrastructure/
+    ├── docker/           # Docker configs
+    └── monitoring/       # Observability configs
 ```
 
-### Develop
+---
 
-To develop all apps and packages, run the following command:
+## 🛠️ Tech Stack
+
+### Frontend
+
+- **Framework:** Next.js 15 (App Router)
+- **UI Library:** React 19
+- **Styling:** Tailwind CSS + Radix UI
+- **State:** TanStack Query + Zustand
+- **Forms:** React Hook Form + Zod
+
+### Backend
+
+- **Framework:** NestJS
+- **Database:** PostgreSQL (Prisma ORM)
+- **Cache/Queue:** Redis + BullMQ
+- **Search:** Typesense
+- **Storage:** S3/R2 compatible
+
+### DevOps
+
+- **Monorepo:** Turborepo
+- **Package Manager:** pnpm
+- **CI/CD:** GitHub Actions
+- **Monitoring:** Prometheus + Grafana + Jaeger
+- **Hosting:** Vercel (Frontend) + Fly.io (Backend)
+
+---
+
+## 📋 Development Commands
+
+```bash
+# Development
+pnpm dev                    # Start all apps
+pnpm dev --filter=web       # Start web only
+pnpm dev --filter=api       # Start API only
+
+# Building
+pnpm build                  # Build all
+pnpm build --filter=api     # Build API only
+
+# Testing
+pnpm test                   # Run all tests
+pnpm test:unit              # Unit tests
+pnpm test:integration       # Integration tests
+pnpm test:e2e               # E2E tests
+pnpm test:coverage          # With coverage
+
+# Database
+pnpm prisma migrate dev     # Create migration
+pnpm prisma generate        # Generate client
+pnpm prisma studio          # Open GUI
+pnpm prisma db seed         # Seed database
+
+# Code Quality
+pnpm lint                   # Lint all
+pnpm lint:fix               # Auto-fix
+pnpm type-check             # TypeScript check
+pnpm format                 # Format code
+```
+
+---
+
+## 🎯 Current Status
+
+### ✅ Completed
+
+- Monorepo setup with Turborepo
+- Database schema defined (Prisma)
+- Shared package structure
+- CI/CD pipeline configured
+- Documentation complete
+
+### 🚧 In Progress (Week 1-2)
+
+- Auth module implementation
+- Users module implementation
+- Design system components
+- Testing infrastructure
+
+### 📋 Next Up (Week 3-4)
+
+- GitHub integration
+- Search with Typesense
+- Background workers
+- API documentation
+
+---
+
+## 🤝 Contributing
+
+1. Read [FOUNDING_ENGINEER_GUIDE.md](./FOUNDING_ENGINEER_GUIDE.md)
+2. Pick a task from [CHANGELOG.md](./CHANGELOG.md)
+3. Create feature branch: `git checkout -b feature/your-feature`
+4. Write tests first (TDD)
+5. Implement feature
+6. Commit: `git commit -m "feat(module): description"`
+7. Push and create PR
+
+### Commit Convention
 
 ```
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev
-yarn exec turbo dev
-pnpm exec turbo dev
+feat(scope): add new feature
+fix(scope): fix bug
+test(scope): add tests
+docs(scope): update docs
+refactor(scope): refactor code
+chore(scope): update dependencies
 ```
 
-You can develop a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
+---
 
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev --filter=web
+## 📊 Milestones
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev --filter=web
-yarn exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
+- **Week 1-2:** Foundation (Database, Auth, Users)
+- **Week 3-6:** Core Features (GitHub, Search, Projects)
+- **Week 7-14:** Frontend (UI, Pages, Dashboard)
+- **Week 15-20:** Testing & Optimization
+- **Week 21-24:** Launch Preparation
+- **Week 24:** 🚀 Public Launch
 
-### Remote Caching
+---
 
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
+## 📖 Resources
 
-Turborepo can use a technique known as [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
+### Documentation
 
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
+- [Turborepo Docs](https://turborepo.com/docs)
+- [Next.js Docs](https://nextjs.org/docs)
+- [NestJS Docs](https://docs.nestjs.com)
+- [Prisma Docs](https://www.prisma.io/docs)
 
-```
-cd my-turborepo
+### Tools
 
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo login
+- [Prisma Studio](https://www.prisma.io/studio)
+- [Storybook](https://storybook.js.org)
+- [Playwright](https://playwright.dev)
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo login
-yarn exec turbo login
-pnpm exec turbo login
-```
+---
 
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
+## 📝 License
 
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
+Private - All Rights Reserved
 
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo link
+---
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo link
-yarn exec turbo link
-pnpm exec turbo link
-```
+## 🆘 Need Help?
 
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.com/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.com/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.com/docs/reference/configuration)
-- [CLI Usage](https://turborepo.com/docs/reference/command-line-reference)
+1. Check [IMPLEMENTATION_GUIDE.md](./IMPLEMENTATION_GUIDE.md) for navigation
+2. Search relevant guide (Backend, Frontend, Testing)
+3. Check [gameplan.md](./gameplan.md) for detailed specs
+4. Create GitHub issue for bugs
+5. Use GitHub Discussions for questions
