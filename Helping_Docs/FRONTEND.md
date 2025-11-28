@@ -1,920 +1,920 @@
-m)
--ui.cowww.radix//tps:](htUI[Radix ocs)
-- indcss.com/ds://tailwd CSS](httpilwin)
-- [Ta.com/querynstackps://tak Query](httStac
-- [Tanv)eact.de](https://rationment[React Docucs)
-- js.org/doxt/nen](https:/cumentatiot.js Do
+# Frontend Development Guide
 
-- [NexourcesRes--
+## Overview
 
-## 
+Next.js 15 application with React 19, optimized for performance, SEO, and user experience. Server-side rendering for public pages, client-side interactivity for dashboards.
 
--onDocumentatists
-- [ ] teE it
-- [ ] E2ibility aud- [ ] Accession
-O optimizatn
-- [ ] SEoptimizatioormance rfh
-- [ ] Peis0: Pol Week 9-1ys
+**Stack:** Next.js 15 + React 19 + TanStack Query + Zustand + Tailwind + Radix UI
 
-###laodals & over
-- [ ] M] FiltersI
-- [  U] Search
-- [ llfinite scro
-- [ ] Indates-time up
-- [ ] Real FeaturesAdvanced8: ## Week 7-
-#tions
-Notificader
-- [ ] lio buil [ ] Portfoage
--ngs p
-- [ ] Settiofile page Prew
-- [ ]verviDashboard o [ ] board
--Dasheek 5-6: ed
-
-### Wommunity fe] Coard
-- [ rbade ] Le/detail
-- [list Events etail
-- [ ]ects list/droj P ]
-- [ing pagendes
-- [ ] Lac Pag: Publik 3-4### Wee
-
-UIication uthent ] Aup
-- [settorybook )
-- [ ] Sackages/uients (ptem compongn sys [ ] Desiation
--gurnd confiailwip
-- [ ] Tct seturojet.js pex ] Nstem
-- [ign Sy& Destup 1-2: Seeek ine
-
-### Wnes & Timel## Milesto
-
-`
-
----  );
-}
-``iv>
- </d>
-   e</Link">Go homk href="/    <Lin>
-  d</h2t Foun04 - Page No   <h2>4<div>
-   urn (
-     {
-  retnd()Fou Notction default funexport
-ot-found.tsx app/n
-
-//
-  );
-} </div>>
-   tonagain</butreset}>Try ick={button onCl
-      <!</h2>wrongnt ng weh2>Somethi   <<div>
-   n (
-     {
-  retur void;
-}): () =>
-  resetr: Error; {
-  errot,
-}:ese error,
-  rror({
- Ertion  funcdefault;
-
-export lient'tsx
-'use c/error.
-// appypescript
-
-```trror Pages
-
-### E  }
-}
-```ldren;
-is.props.chirn thretu  }
-
-         );
-  >
-     </divton>
-    </but
-          Try again            lse })}>
-asError: fate({ hhis.setSta() => tonClick={  <button 
-        h2>rong</thing went w  <h2>Some        -center">
-="p-8 textv className   <di(
-       return    r) {
- hasErrohis.state.{
-    if (trender()  }
-
-  );
- rrorInfoor, eght:', err('Error cauole.errorons {
-    c, errorInfo)atch(errormponentDidC  co  }
-
-
-rue };ror: tasErn { h{
-    returomError() teFrtDerivedStagestatic }
-
-  
-  ;ror: false }te = { hasEr  this.sta(props);
-   super) {
-   uctor(props constr
-> {
-  boolean } { hasError:de },
- act.ReactNo: Re { childrennt<
- act.Compone Rey extendsundarBos Errorort clasxp
-
-eient';t
-'use cl```typescrips
-
-rieoundaor Brrng
-
-### EError Handli-
-
-## }
-```
-
---  );
-
-   </>
- */}of page /* ... rest     {     />
-  
- sonLd) }}ngify(jON.stritml: JS{ __htInnerHTML={rouslySe      dange  d+json"
-n/lcatio"applitype=       
-    <script>
-       <  return (
-
-
-
-  };anguage,: project.lagerammingLangu  progl,
-  ct.repoUr: projepositorycodeRe   
- ription,oject.descn: prtiocrip desame,
-   project.n name: 
-   urceCode',Softwarepe': 'So'@ty    ema.org',
-ttps://schontext': 'h{
-    '@cjsonLd = 
-  const }) {{ project rojectPage(function Pt default ript
-expor```typescta
-
-d Da# Structure``
-
-##};
-}
-` },
-  bnail],
-   thumect.: [projmages   i
-   raph: {openG    iption,
-ct.descr projecription:
-    dese,roject.nam p
-    title:{rn tu
-  reid);
-  params.getProject( = await project  const data> {
-e<Meta }): Promismsta({ paraerateMetadaction gen funync asexport/page.tsx
-rojects/[id]
-// app/p;
-
-}c',
-  },ite: '@uf  sge',
-  ry_large_imacard: 'summaer: {
-    },
-  twittorm',
-  Platf 'UFC teName:    si',
-le.comfc.examp/u:/'https
-    url: _US',e: 'en
-    local, 'website' type:ph: {
-   openGram' }],
-   'UFC Teas: [{ name:
-  authoretcode'],hub', 'le'git 'hiring', ',lopersdeveords: ['keywm',
-  oriring platfnity and hper commu: 'Developtionescri
-  },
-  dm', UFC Platfor |ate: '%s templm',
-   'UFC Platforefault:   dle: {
-  
-  titadata = {ata: Metconst metadsx
-export /layout.t
-// appcriptpes
-```tyta
-etada# Mzation
-
-##mi
-## SEO Opti
-```
-
----/div>
-
-<ontentte">
-  C:text-whi0 darky-90ext-gra900 tark:bg-gray-e dwhit="bg- className
-<divsssela ce dark mode}
-
-// Usn>
-  );
-to/but}
-    < : <Sun />' ? <Moon />ghtlime === ' {the    
- ')}>' : 'light ? 'darkht'igme === 'ltTheme(the() => seick={button onCl   <
- 
-  return (theme]);
- }, [;
- add(theme)assList.   root.clrk');
- dae('light', 'ssList.remov   root.clalement;
- t.documentE document =nst roo
-    co) => { useEffect((;
-
- ht')ark'>('ligght' | 'dtate<'liseSeme] = uheme, setThonst [t c
- ) {Toggle(men Theioort functent';
-
-exp clisede
-'ue dark mo
-// Toggl.
-};
-..//   
-ass',clrkMode: 's = {
-  daexportjs
-module..config. tailwindscript
-//ype
-```tark Mode
-``
-
-### D
-`
-</button>
-  Click me> )}
-wed'
- or-not-alloity-50 curs& 'opacbled &  disa
-  0',ext-gray-9000 tbg-gray-2y' && '== 'secondar  variant =te',
-  00 text-whi& 'bg-blue-5mary' &= 'privariant ==
-    d',de4 py-2 roun    'px-Name={cn(
-lass
-  cbutton
-
-<s';til'@/lib/u{ cn } from 
-import ssesional cla for conditse cn() U
-};
-
-//},
-    },
-       },rem',
- '32   '128':   ing: {
-   
-      spac    },
-  },       ',
- : '#0c4a6e 900
-         f scaleest o ... r      //',
-    #f0f9ff      50: 'y: {
-    arprim    
-    colors: {d: {
-        extene: {
-  emts = {
-  thodule.exporig.js)
-mnd.conflwiilities (taiustom utv>
-
-// Cv>
-</di  </digineer</p>
-oftware Eny-600">Ssm text-grat-Name="tex  <p class
-  /h3>oe<old">John D font-semibt-lgme="texlassNa
-    <h3 c">me="flex-1 classNa
-  <divar />at  <Avw-md">
-hadog se rounded-l-whitbg-6 4 p-center gap-ex items"fllassName=iv cses
-<dutility claspt
-// Use 
-```typescrind CSS
-ailwis
-
-### TGuidelineg Stylin## 
 ---
 
-);
+## Architecture Principles
+
+### Core Design Rules
+
+1. **Server-First** - Use React Server Components by default
+2. **Progressive Enhancement** - Works without JavaScript
+3. **Performance Budget** - Lighthouse score >90
+4. **Accessibility First** - WCAG 2.1 AA compliance
+5. **Mobile-First** - Responsive design from smallest screen
+6. **Type-Safe** - End-to-end TypeScript
+7. **Component-Driven** - Storybook for all UI components
+
+### Project Structure
+
 ```
-\w+/);
-}/projects\/HaveURL(/\e).to(pagawait expect
-  
-  bmit"]');on[type="su.click('buttawait page
-  iption');"]', 'Descrcriptionese="da[namextare'tpage.fill(
-  await t');rojec 'My Pame"]',e="n('input[namfill page.aitw');
-  awprojects/ne'/o(t page.got  awai
+apps/web/
+├── app/
+│   ├── (auth)/
+│   │   ├── login/
+│   │   ├── signup/
+│   │   └── reset-password/
+│   ├── (dashboard)/
+│   │   ├── dashboard/
+│   │   ├── profile/
+│   │   ├── settings/
+│   │   └── layout.tsx
+│   ├── (public)/
+│   │   ├── page.tsx              # Landing
+│   │   ├── about/
+│   │   ├── projects/
+│   │   ├── events/
+│   │   ├── leaderboard/
+│   │   ├── community/
+│   │   └── portfolio/[slug]/
+│   ├── api/                       # Route handlers
+│   ├── layout.tsx
+│   └── globals.css
+├── components/
+│   ├── layout/                    # Header, Footer, Sidebar
+│   ├── features/                  # Feature-specific components
+│   └── ui/                        # Shared UI components
+├── lib/
+│   ├── api/                       # API client
+│   ├── hooks/                     # Custom hooks
+│   ├── stores/                    # Zustand stores
+│   └── utils/
+└── styles/
+```
 
-  ogin steps
-  // ... llogin');e.goto('/ait pag first
-  awin // Loge }) => {
- ag async ({ pect',te proj can crea'user
+---
 
-test(
-});shboard');t('DaoContainTex.tcator('h1'))ct(page.loit expe awa');
- ashboardoHaveURL('/d).tgepaxpect(  await e
-it"]');
-  e="submutton[typ('bpage.clickt   awai
-d123'); 'passworrd"]',asswout[name="p'inpe.fill(  await page.com');
-est@exampll"]', 'taiut[name="em('inppage.fill  await ');
-  
-login'/ge.goto( await pa
- {>  page }) =, async ({in' loger canest('us
-tt/test';
-aywrighm '@plct } fro test, expeport {ipt
-im
-```typescrght)
-s (PlaywriE TestE2## 
-#
+## Component Architecture
+
+### Component Categories
+
+```typescript
+// 1. Server Components (default)
+// - Fetch data directly
+// - No interactivity
+// - Better performance
+export default async function ProjectList() {
+  const projects = await getProjects();
+  return <div>{projects.map(...)}</div>;
+}
+
+// 2. Client Components
+// - Interactive
+// - Use hooks
+// - Marked with 'use client'
+'use client';
+export function ProjectCard() {
+  const [liked, setLiked] = useState(false);
+  return <button onClick={() => setLiked(!liked)}>...</button>;
+}
+
+// 3. Shared Components (packages/ui)
+// - Design system
+// - Reusable across apps
+// - Documented in Storybook
+export function Button({ variant, children }: ButtonProps) {
+  return <button className={cn(variants[variant])}>{children}</button>;
+}
+```
+
+
+---
+
+## State Management Strategy
+
+### Local State (useState)
+```typescript
+// Use for: Component-specific state
+const [isOpen, setIsOpen] = useState(false);
+```
+
+### Server State (TanStack Query)
+```typescript
+// Use for: API data
+const { data, isLoading } = useQuery({
+  queryKey: ['projects', filters],
+  queryFn: () => api.getProjects(filters),
 });
 ```
-();
-  });led).toBeDisab('button')leetByRoen.gxpect(scre);
-    e/Button>lick me<>Cding loaer(<Button   rend() => {
- ate',  loading stws
-  it('sho;
-  });
-()edOnceenCall.toHaveBeonClick)pect(    exck me'));
-yText('Clireen.getBent.click(scfireEv    
-);</Button>}>Click mek={onClickutton onClicnder(<B    refn();
- = vi.ckClion  const 
-  => {', () clickednClick when  it('calls o
- 
-  });
-ocument();TheDtoBeInme')).Click t('exByTcreen.getexpect(son>);
-    me</Buttick on>Cler(<Butt
-    rend', () => {renildenders ch('r => {
-  itton', ()('Butdescribe
-/Button';
-'.} from t { Button mpor
-i/react';ting-library@tes '} fromireEvent r, screen, frt { rendescript
-impo``typey)
 
-`brar+ Testing Liest  (Vitonent Tests## Compegy
+### Global State (Zustand)
+```typescript
+// Use for: Cross-component state
+interface AuthStore {
+  user: User | null;
+  setUser: (user: User) => void;
+  logout: () => void;
+}
 
-#ing Strat
-## Test``
+const useAuthStore = create<AuthStore>((set) => ({
+  user: null,
+  setUser: (user) => set({ user }),
+  logout: () => set({ user: null }),
+}));
+```
+
+### URL State (searchParams)
+```typescript
+// Use for: Shareable state
+const searchParams = useSearchParams();
+const page = searchParams.get('page') || '1';
+```
 
 ---
-;
-`nup'],
-}in', '/sigog'/lh*', ard/:pat'/dashboatcher: [ {
-  mig = const confexport();
+
+## Data Fetching Patterns
+
+### Server Components (Preferred)
+
+```typescript
+// app/projects/page.tsx
+export default async function ProjectsPage({
+  searchParams,
+}: {
+  searchParams: { page?: string; filter?: string };
+}) {
+  const projects = await getProjects({
+    page: Number(searchParams.page) || 1,
+    filter: searchParams.filter,
+  });
+
+  return <ProjectList projects={projects} />;
 }
 
-.nextNextResponseurn }
-
-  ret;
-  uest.url)) reqhboard',/dast(new URL('se.redirecn NextRespon    returken) {
-&& toPage (isAuth if 
- ));
-  }
-uest.urleq('/login', rct(new URLonse.redireurn NextResp retoken) {
-   ge && !trotectedPa
-  if (isP);
-ashboard'rtsWith('/dthname.sta.nextUrl.paquest retedPage = isProtec  const
-h('/login');rtsWit.stal.pathnamet.nextUruesreqage = st isAuthPonken');
-  cies.get('torequest.cook token = const  t) {
-esxtRequequest: Neware(r middlefunctionrt 
-expot/server';
-rom 'nexest } fe { NextRequtyp
-import xt/server';om 'ne} fronse NextResp { ts
-importeware.ddlpt
-// miescri
-```types
-utotected RoPr```
-
-### };
-
-t;contexrn 
-  retuider');ProvAuthin sed witht be uususeAuth mnew Error(' throw t)ex if (!contContext);
- Authontext(t = useCt contex  cons{
-() =>  = eAuthrt const us
-expo
-}
-r>
-  );Providentext.  </AuthCodren}
-  hil    {c}>
-  ding }Loagout, isgin, lo lo{{ user,vider value=ext.Pro  <AuthCont (
-   return  };
-
- er(null);
-tUsn');
-    seem('tokeremoveItcalStorage.);
-    loi.logout(it ap{
-    awaync () => asst logout = on
-  };
-
-  cer(user);setUsken);
-     token',setItem('tocalStorage.  loord });
-  , passwogin({ emailawait api.l} = en er, tok const { us> {
-   ) =d: string, passworingl: str (emaiogin = async
-  const l  }, []);
-lse));
-ding(faetIsLoally(() => s  .finanull))
-    setUser(atch(() =>     .cr)
-  etUsethen(s
-      .i.getMe()    ap session
-tingxis for e    // Check{
-t(() => 
-  useEffec(true);
- useState =ading]ing, setIsLooad [isL
-  constull>(null);ate<User | n useSt =User]setst [user, ) {
-  contNode }eacen: React.R { childrren }:{ childer(vidthProtion Auort func;
-
-exp>(undefined) | undefinedhContextTypentext<Aut= createCouthContext 
-
-const Aolean;
-}: bo
-  isLoadingvoid>;e<mis => Pro  logout: ()>;
-romise<void=> Prd: string) sswopastring, (email: : login  er | null;
-User: pe {
-  usTyAuthContextface ;
-
-interfrom 'react'eState } , usffectxt, useEseConteContext, ucreate
-import {  client';
-t
-'usetypescrip
-```ontext
-
-### Auth C
-owication FlAuthent
----
-
-## 
-}
+// Parallel data fetching
+const [projects, events] = await Promise.all([
+  getProjects(),
+  getEvents(),
+]);
 ```
-nentmpost of co/ ... re  /
 
-nt]);ryClie}, [que
-    };
-  );cribe(annel.unsubs
-      chnd_all();annel.unbi ch    () => {
+### Client Components (Interactive)
+
+```typescript
+'use client';
+
+export function ProjectList() {
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['projects'],
+    queryFn: api.getProjects,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+
+  if (isLoading) return <Skeleton />;
+  if (error) return <ErrorState />;
   
-    return    });
-
-
-      }));   ],     es,
-..old.pag          .].data] },
-d.pages[0ol, ...[data:    { data
-       ages: [
-        p   ...old, ({
-     any) =>ld: ties'], (octivi'aeryData([lient.setQu      queryC{
-tivity) =>  Aca:datty', (viw-actibind('nennel.   cha');
-    
- esiviti('actbeher.subscri= pus channel   const);
-
-  
-    }_CLUSTER!,USHERUBLIC_P_P.env.NEXTrocess cluster: p  
-   ER_KEY!, {BLIC_PUSHenv.NEXT_PUher(process. Pus= newusher const p {
-    t(() =>
-  useEffec;
-eryClient()nt = useQueryClie  const quyFeed() {
-Activitfunction 
-
-export react';ct } from ' { useEffe
-import-js';ushersher from 'pmport Pu;
-
-iuse client'script
-'
-
-```typen Integratiosher Pu
-###res
-eatuReal-time F
-
-## ``
-
----;
-}
-`/form>
-  )   <tton>
-  </bun'}
-     : 'Logiing...' ng ? 'LoadittisSubm       {ig}>
- ttinsSubmiled={idisab"submit" on type=<butt  
-         n>}
- pasage}</sessword.mors.pasan>{errword && <sp.pass {errors} />
-     rd')passwo('register...password" {ype="t tnpu    <i
-      
-  >}ssage}</spanors.email.me& <span>{errs.email &   {error)} />
-   r('email'iste.reg<input {..    >
-  Submit)}eSubmit(onandlubmit={h  <form onS
-  (
-  return };
-;
-  ta)i.login(da apwait    a{
-) => Dataa: Form (dat= asynconSubmit const 
-
-  ),
-  });maer(schezodResolvr:    resolve({
- a><FormDat} = useForming },
-  bmittrors, isSue: { er  formStat
-  it,handleSubm  
-  r,  registeconst {
-  Form() {
-  in Logunction
-
-export fschema>;ypeof fer<tinrmData = z.
-
-type Fo});min(8),
-ng().d: z.striswor
-  pas),().email(il: z.string({
-  emaz.object = t schemaconsm 'zod';
-
-{ z } froimport d';
-/zorsesolveookform/rr } from '@hdResolvet { zoorm';
-impor-freact-hookm } from 't { useFormpoript
-i
-```typescrForm + Zod
-t Hook Reacg
-
-### inm Handlor--
-
-## F);
-```
-
--us();
-}, [].foccurrent?utRef.
-  inp> {fect(() =l);
-useEflement>(nulInputE useRef<HTMLputRef =t
-const ins managemen
-// Focuiv>
-me
-</d  Click 
->
-ick}Click={onCl on
- ()}& onClick= 'Enter' &ey ==> e.kown={(e) =nKeyD  o
-ndex={0}n"
-  tabIrole="butto
-  ion
-<divavigat Keyboard n
-//
-utton></b />
-se}>
-  <X={onClockodal" onCli"Close m-label=utton aria
-<bIA labels AR
-//v>
-
-</na/ul> <
- /li>a><Home</f="/">li><a hre
-    <">
-  <ul> navigationain="Mria-label
-<nav amantic HTML
-// Set```typescriprements
-
-equiibility Rccess
-### A;
+  return <div>{data.map(...)}</div>;
 }
 ```
-utton>
-  )n}
-    </bhildrenner /> : c ? <Spi {loading    >
-     }
-ck{onClick=      onClid}
-|| disableading ed={lo   disabl     )}
-   d'
- ot-allowe0 cursor-ny-5acitd) && 'op| disableloading |  (
-      [size],izes       sriant],
- nts[va varia,
-       -colors'ansitionnt-medium tr fonded-lg     'roun(
-   assName={ccl
-      button
-    <
-  return ( {s)nProp
-}: Buttolick,en,
-  onCdrd,
-  chilable
-  dising,md',
-  load= ' size mary',
- ant = 'priari({
-  vion Buttonnctt fuxpor;
-}
 
-e () => void  onClick?:actNode;
-n: React.Re;
-  childre booleand?:ablean;
-  dising?: booleadg';
-  lo| 'md' | 'l: 'sm' ;
-  size?er'dang 'ost' |gh | 'condary''sery' | nt?: 'prima
-  variaps {roface ButtonPrt internent
-expoButton compopt
-// risc
-```type)
-uiages/packystem (Design S### 
+### Infinite Scroll
 
-nesuideliponent G
-## UI Com---
-
-
+```typescript
+const {
+  data,
+  fetchNextPage,
+  hasNextPage,
+  isFetchingNextPage,
+} = useInfiniteQuery({
+  queryKey: ['activities'],
+  queryFn: ({ pageParam }) => api.getActivities({ cursor: pageParam }),
+  getNextPageParam: (lastPage) => lastPage.pagination.nextCursor,
 });
 ```
-e',: 'no-stor {
-  cachecom/data',.example.apich('https://e
-fetach
 
-// No c hour
-}); 1, //3600 }date: liva  next: { re {
-com/data',ple.//api.examch('https:ests
-fetch requhe fet
-// Cac = 60;
-revalidatert const poonds
-ex0 sec 6e everyvalidat// Re
+---
 
-';-dynamicic = 'forcenamconst dyme)
-export uest ties (reqc pagDynamic';
+## Routing & Navigation
 
-// e-statircmic = 'fonst dynacome)
-export  (build titic pages// Stapt
-ri
-```typescegy
-Strat Caching 
-###`
-}
-``ml>
-  );
- </ht>
-   dren}</bodyhildy>{c    <bo}`}>
-  ableriaCode.vaiable} ${firinter.var={`${Name class<html (
-    return }) {
-  ent({ childrootLayoufunction Rault  def;
+### App Router Structure
 
-exporto',
-})'--font-mon  variable: y: 'swap',
-],
-  displa: ['latin'bsets{
-  sude(Coa_= Firt firaCode 
+```typescript
+// Static routes
+/                          # Landing page
+/about                     # About page
+/projects                  # Projects list
+/projects/[id]             # Project detail
 
-consr',
-});ont-intee: '--fvariablap',
-  lay: 'sw
-  disp,['latin']s: 
-  subset= Inter({t inter ons
-ct/google';
-on 'next/fCode } fromFira_ { Inter, mportout.tsx
-i
-// app/lay`typescript
+// Dynamic routes
+/portfolio/[username]      # User portfolio
+/events/[slug]             # Event detail
 
-``ionmizattiFont Op## >
+// Route groups (no URL segment)
+/(auth)/login              # /login
+/(dashboard)/profile       # /profile
+
+// Parallel routes
+/@modal/(.)projects/[id]   # Modal overlay
+
+// Intercepting routes
+/feed/(..)photo/[id]       # Intercept navigation
 ```
 
-#h}`}
-/c}?w=${widt${sr}) => ` src, width   loader={({{200}
-t=
-  heighth={200}
-  widlt="..."
-  ae.jpg"imag.com/n.example"https://cdrc=  s<Image
-es
- Remote imag"
+### Navigation Patterns
+
+```typescript
+// Link component (prefetches)
+import Link from 'next/link';
+<Link href="/projects">Projects</Link>
+
+// Programmatic navigation
+import { useRouter } from 'next/navigation';
+const router = useRouter();
+router.push('/dashboard');
+router.back();
+
+// Search params
+const params = new URLSearchParams(searchParams);
+params.set('page', '2');
+router.push(`/projects?${params.toString()}`);
+```
+
+---
+
+## Performance Optimization
+
+### Code Splitting
+
+```typescript
+// Dynamic imports
+const Chart = dynamic(() => import('@/components/Chart'), {
+  loading: () => <Skeleton />,
+  ssr: false, // Client-only
+});
+
+// Route-based splitting (automatic)
+// Each page is a separate chunk
+```
+
+### Image Optimization
+
+```typescript
+import Image from 'next/image';
+
+<Image
+  src="/avatar.jpg"
+  alt="User avatar"
+  width={200}
+  height={200}
+  priority // Above fold
+  placeholder="blur"
+  blurDataURL="data:image/..."
 />
 
-//age/...ata:imaURL="datblurDlur"
-  ceholder="b
-  pla foldity // Above  priort={200}
-
-  heigh0}={20dthar"
-  wir avatlt="User.jpg"
-  atac="/ava<Image
-  srmage';
-
-rom 'next/iImage fmport pt
-i
-```typescriimization
-Image Opt
+// Remote images
+<Image
+  src="https://cdn.example.com/image.jpg"
+  alt="..."
+  width={200}
+  height={200}
+  loader={({ src, width }) => `${src}?w=${width}`}
+/>
 ```
 
-### te chunk a separa page isEach
-// matic)ting (autoitbased splute-);
+### Font Optimization
 
-// Roly
-}ient-onfalse, // Cl/>,
-  ssr: on et<Skelding: () => 
-  loaChart'), {ents/t('@/componpor) => imdynamic((nst Chart = ports
-coynamic imt
-// Dcrip``types
-`ing
- Code Splitt
-###
-mizationance Opti Perform
+```typescript
+// app/layout.tsx
+import { Inter, Fira_Code } from 'next/font/google';
 
-##---
-```
-
-ng()}`);oStriarams.tjects?${p/proter.push(`;
-rou'page', '2')ams.set(arams);
-parrams(searchPrchPaLSeaURs = new st paramams
-conarSearch p
-
-// r.back();;
-routeashboard')('/duter.pusher();
-roeRoututer = us';
-const roonatinavignext/} from 'outer eRmport { ustion
-iavigatic nramma// ProgLink>
-
-s</jects">Pro/projectef="k hrnk';
-<Linom 'next/lirt Link frpo)
-imetchesnent (prefcompok 
-// Liniptescr
-
-```typ Patternsation Navig
-
-###``
-` navigationrcept Inte  #  hoto/[id]   d/(..)ps
-/feeing routercept// Inte
-
-verlay # Modal oects/[id]  l/(.)projs
-/@modaouteallel rle
-
-// Parofi    # /pr   ofilehboard)/pras/login
-/(d    #        gin   )/loth(aunt)
-/ URL segmee groups (no/ Routail
-
-/# Event det          ]   lugs/[sent
-/evportfolio# User      sername] o/[urtfolites
-/poDynamic routail
-
-//  de # Project          ects/[id]  list
-/projProjects     #      cts         e
-/proje About pag        #          
-/about   ng page  # Landi                    outes
-/    Static r// pescript
-
-```ty
- Structureouter# App R
-
-##gationNaviing & 
-
-## Rout
-```
-
----or,
-});xtCurs.nenationastPage.pagi => l: (lastPage)geParamPaetNext
-  g}),: pageParam ursores({ cetActiviti => api.gParam })yFn: ({ page,
-  quer']['activitiesy: queryKeuery({
-  iteQuseInfinPage,
-} = ngNextchi  isFet,
-NextPage,
-  hasNextPage
-  fetcha,t {
-  datnspescript
-co
-
-```tyScroll## Infinite 
-```
-
-#</div>;
-}..)}map(.iv>{data.eturn <d  r
-  te />;
-rStarn <Erro retuerror)>;
-  if (eleton /turn <Skding) reLoa (is
-
-  if);utes
-  } 5 min* 1000, //* 60 me: 5 
-    staleTi,tsjecetPro api.gueryFn:],
-    qs'rojecteryKey: ['p  quuery({
-  ror } = useQing, er, isLoad{ datast on
-  cectList() {ction Projxport fun';
-
-e
-'use clientpt
-```typescrieractive)
-(Intnts omponeClient C## );
-```
-
-#),
-]Events(  gets(),
-getProject  l([
-Promise.als] = await  event[projects,
-const ngfetchita rallel da Pa
-//
-}
-ojects} />;ects={prtList projurn <Projec  ret});
-
-
-  er,ltParams.fiearchilter: s f,
-   || 1) .pagemsraber(searchPaNume:     pagjects({
-t getProai awojects =nst pr}) {
-  co;
-ng }lter?: string; fi?: strims: { page searchPara,
-}: {
- chParamse({
-  sear ProjectsPagctionunync fault as
-export defge.tsxs/pa/project// apppescript
-`tyred)
-
-``referonents (Pomp# Server Cns
-
-##ng PatterData Fetchi---
-
-## 
-
-| '1';
-```t('page') |chParams.ge = sear pages();
-constarchParam useSe =mst searchParaconste
-reable stahase for: Sript
-// Uypescrams)
-```tPa (searchtateRL S
-### U```
-);
-,
-})})ull  user: n({ => setlogout: ()),
-  et({ user }er) => s (us  setUser:ll,
- user: nu) => ({
- Store>((setAuthcreate<hStore = st useAut}
-
-con=> void;
-logout: () 
-  ) => void;ser(user: Uer: l;
-  setUsnulr: User | e {
-  useace AuthStorte
-interf staomponentCross-ce for: pt
-// Us```typescri(Zustand)
-e Global Stat
-### ```
-ers),
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-inter',
 });
-s(filtgetProject () => api.
-  queryFn:filters],cts', 'projeryKey: [ery({
-  queng } = useQuta, isLoadionst { da
-c: API data Use forpt
-//`typescriuery)
-`` (TanStack Qr State
 
-### Serve
-```);eState(false] = usOpenn, setIst [isOpe state
-consent-specificomponor: C/ Use fript
-/`typesc``)
-StateState (use# Local tegy
+const firaCode = Fira_Code({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-mono',
+});
 
-##ment Strageate Mana
-
-## St`
-
----``}
-;
-on>ldren}</butt}>{chi])s[variantcn(variantName={ classbutton <urn
-  retttonProps) { Buildren }:t, chian varon Button({port functiok
-ex Storybomented inocu - D apps
-//sable across- Reu
-// system- Design s/ui)
-// ckage (paomponentsred Cha. S
-// 3utton>;
+export default function RootLayout({ children }) {
+  return (
+    <html className={`${inter.variable} ${firaCode.variable}`}>
+      <body>{children}</body>
+    </html>
+  );
 }
-</b)}>...d(!liked) => setLike onClick={(toneturn <butse);
-  rale(fseStatetLiked] = ut [liked, s  consard() {
-ectCroj Punctiont fent';
-exporli
-'use cclient'e usd with '
-// - Marke hooks/ - Useve
-/Interacti/ - ents
-/mponClient Co
-}
+```
 
-// 2. )}</div>;...ap(rojects.mdiv>{peturn <);
-  rtProjects(await ge = nst projects {
-  cojectList()on Prosync functidefault aort ormance
-expperfBetter ivity
-// - teract// - No ina directly
- dat
-// - Fetchult)nents (defaServer Compo1. escript
-// s
+### Caching Strategy
 
-```typegorient Catone## Comp
+```typescript
+// Static pages (build time)
+export const dynamic = 'force-static';
 
-#ecturehitomponent Arc
+// Dynamic pages (request time)
+export const dynamic = 'force-dynamic';
 
-## C
+// Revalidate every 60 seconds
+export const revalidate = 60;
+
+// Cache fetch requests
+fetch('https://api.example.com/data', {
+  next: { revalidate: 3600 }, // 1 hour
+});
+
+// No cache
+fetch('https://api.example.com/data', {
+  cache: 'no-store',
+});
+```
+
 ---
 
-```es/styl
-└── ls/─ utires
-│   └─sto # Zustand             ores/       │   ├── ststom hooks
-        # Cu          oks/   ho   ├──  client
-│   # API              api/       │   ├──ib/
+## UI Component Guidelines
 
-├── lntsI componehared U # S                   ui/     ──│   └s
-onentmppecific core-s Featu        #       atures/      ├── febar
-│er, SideFoot Header,           #         layout/ ─ s/
-│   ├─components.css
-├── ── global
-│   └sx├── layout.ters
-│   Route handl#                    api/      ├──]/
-│  io/[slug── portfol  │   └y/
-│ ── communit │   ├  
-│aderboard/ ├── le  │  │ ts/
-   ├── events/
-│   │ projec
-│   │   ├── about/│   │   ├──
-# Landing              page.tsx─    ├─c)/
-│   │─ (publi
-│   ├─out.tsx  └── lay/
-│   │ settings ├── │   │  le/
-   ├── profi │d/
-│  hboar │   ├── das│  shboard)/
+### Design System (packages/ui)
 
-│   ├── (dassword/set-pa   └── re  │nup/
-│   ├── sig/
-│   │   ├── login   │ )/
-│ ├── (authp/
-│  ── apapps/web/
-├
+```typescript
+// Button component
+export interface ButtonProps {
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
+  loading?: boolean;
+  disabled?: boolean;
+  children: React.ReactNode;
+  onClick?: () => void;
+}
 
+export function Button({
+  variant = 'primary',
+  size = 'md',
+  loading,
+  disabled,
+  children,
+  onClick,
+}: ButtonProps) {
+  return (
+    <button
+      className={cn(
+        'rounded-lg font-medium transition-colors',
+        variants[variant],
+        sizes[size],
+        (loading || disabled) && 'opacity-50 cursor-not-allowed'
+      )}
+      disabled={loading || disabled}
+      onClick={onClick}
+    >
+      {loading ? <Spinner /> : children}
+    </button>
+  );
+}
 ```
-eucturct Strroje Pnts
 
-###componeall UI orybook for St - nt-Driven**mpone
-7. **Coiptnd TypeScrd-to-e** - En-Safe6. **Typereen
-mallest scgn from s desi Responsivet** -rs*Mobile-Fice
-5. *plian2.1 AA com WCAG  - First**cessibility
-4. **Acore >90se schthou Lig** -ance Budgetorm**Perf
-3. avaScriptut Jitho wrksWo** - ementncEnhaProgressive lt
-2. **by defauts er Componeneact Serv R - Usest**-Fir**Serverles
+### Accessibility Requirements
 
-1. Rue Design 
-### Cores
- Principlrchitecture--
+```typescript
+// Semantic HTML
+<nav aria-label="Main navigation">
+  <ul>
+    <li><a href="/">Home</a></li>
+  </ul>
+</nav>
 
-## A
--Radix UI
-wind + + Tail + Zustand nStack Query19 + Tact eas 15 + Rk:** Next.j.
+// ARIA labels
+<button aria-label="Close modal" onClick={onClose}>
+  <X />
+</button>
 
-**Stacdashboardsfor ivity interactide ent-spages, clic  publiendering foride rer-sce. Servxperiener e usce, SEO, andormanzed for perftimiReact 19, op with ontipplicaext.js 15 a
+// Keyboard navigation
+<div
+  role="button"
+  tabIndex={0}
+  onKeyDown={(e) => e.key === 'Enter' && onClick()}
+  onClick={onClick}
+>
+  Click me
+</div>
 
-Nview
+// Focus management
+const inputRef = useRef<HTMLInputElement>(null);
+useEffect(() => {
+  inputRef.current?.focus();
+}, []);
+```
 
-## Overment Guidelop Deve# Frontend
+---
+
+## Form Handling
+
+### React Hook Form + Zod
+
+```typescript
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+
+const schema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8),
+});
+
+type FormData = z.infer<typeof schema>;
+
+export function LoginForm() {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<FormData>({
+    resolver: zodResolver(schema),
+  });
+
+  const onSubmit = async (data: FormData) => {
+    await api.login(data);
+  };
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)}>
+      <input {...register('email')} />
+      {errors.email && <span>{errors.email.message}</span>}
+      
+      <input type="password" {...register('password')} />
+      {errors.password && <span>{errors.password.message}</span>}
+      
+      <button type="submit" disabled={isSubmitting}>
+        {isSubmitting ? 'Loading...' : 'Login'}
+      </button>
+    </form>
+  );
+}
+```
+
+---
+
+## Real-time Features
+
+### Pusher Integration
+
+```typescript
+'use client';
+
+import Pusher from 'pusher-js';
+import { useEffect } from 'react';
+
+export function ActivityFeed() {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const pusher = new Pusher(process.env.NEXT_PUBLIC_PUSHER_KEY!, {
+      cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER!,
+    });
+
+    const channel = pusher.subscribe('activities');
+    
+    channel.bind('new-activity', (data: Activity) => {
+      queryClient.setQueryData(['activities'], (old: any) => ({
+        ...old,
+        pages: [
+          { data: [data, ...old.pages[0].data] },
+          ...old.pages,
+        ],
+      }));
+    });
+
+    return () => {
+      channel.unbind_all();
+      channel.unsubscribe();
+    };
+  }, [queryClient]);
+
+  // ... rest of component
+}
+```
+
+---
+
+## Authentication Flow
+
+### Auth Context
+
+```typescript
+'use client';
+
+import { createContext, useContext, useEffect, useState } from 'react';
+
+interface AuthContextType {
+  user: User | null;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  isLoading: boolean;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    // Check for existing session
+    api.getMe()
+      .then(setUser)
+      .catch(() => setUser(null))
+      .finally(() => setIsLoading(false));
+  }, []);
+
+  const login = async (email: string, password: string) => {
+    const { user, token } = await api.login({ email, password });
+    localStorage.setItem('token', token);
+    setUser(user);
+  };
+
+  const logout = async () => {
+    await api.logout();
+    localStorage.removeItem('token');
+    setUser(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, login, logout, isLoading }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error('useAuth must be used within AuthProvider');
+  return context;
+};
+```
+
+### Protected Routes
+
+```typescript
+// middleware.ts
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+
+export function middleware(request: NextRequest) {
+  const token = request.cookies.get('token');
+  const isAuthPage = request.nextUrl.pathname.startsWith('/login');
+  const isProtectedPage = request.nextUrl.pathname.startsWith('/dashboard');
+
+  if (isProtectedPage && !token) {
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+
+  if (isAuthPage && token) {
+    return NextResponse.redirect(new URL('/dashboard', request.url));
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ['/dashboard/:path*', '/login', '/signup'],
+};
+```
+
+---
+
+## Testing Strategy
+
+### Component Tests (Vitest + Testing Library)
+
+```typescript
+import { render, screen, fireEvent } from '@testing-library/react';
+import { Button } from './Button';
+
+describe('Button', () => {
+  it('renders children', () => {
+    render(<Button>Click me</Button>);
+    expect(screen.getByText('Click me')).toBeInTheDocument();
+  });
+
+  it('calls onClick when clicked', () => {
+    const onClick = vi.fn();
+    render(<Button onClick={onClick}>Click me</Button>);
+    fireEvent.click(screen.getByText('Click me'));
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('shows loading state', () => {
+    render(<Button loading>Click me</Button>);
+    expect(screen.getByRole('button')).toBeDisabled();
+  });
+});
+```
+
+### E2E Tests (Playwright)
+
+```typescript
+import { test, expect } from '@playwright/test';
+
+test('user can login', async ({ page }) => {
+  await page.goto('/login');
+  
+  await page.fill('input[name="email"]', 'test@example.com');
+  await page.fill('input[name="password"]', 'password123');
+  await page.click('button[type="submit"]');
+  
+  await expect(page).toHaveURL('/dashboard');
+  await expect(page.locator('h1')).toContainText('Dashboard');
+});
+
+test('user can create project', async ({ page }) => {
+  // Login first
+  await page.goto('/login');
+  // ... login steps
+  
+  await page.goto('/projects/new');
+  await page.fill('input[name="name"]', 'My Project');
+  await page.fill('textarea[name="description"]', 'Description');
+  await page.click('button[type="submit"]');
+  
+  await expect(page).toHaveURL(/\/projects\/\w+/);
+});
+```
+
+---
+
+## Styling Guidelines
+
+### Tailwind CSS
+
+```typescript
+// Use utility classes
+<div className="flex items-center gap-4 p-6 bg-white rounded-lg shadow-md">
+  <Avatar />
+  <div className="flex-1">
+    <h3 className="text-lg font-semibold">John Doe</h3>
+    <p className="text-sm text-gray-600">Software Engineer</p>
+  </div>
+</div>
+
+// Custom utilities (tailwind.config.js)
+module.exports = {
+  theme: {
+    extend: {
+      colors: {
+        primary: {
+          50: '#f0f9ff',
+          // ... rest of scale
+          900: '#0c4a6e',
+        },
+      },
+      spacing: {
+        '128': '32rem',
+      },
+    },
+  },
+};
+
+// Use cn() for conditional classes
+import { cn } from '@/lib/utils';
+
+<button
+  className={cn(
+    'px-4 py-2 rounded',
+    variant === 'primary' && 'bg-blue-500 text-white',
+    variant === 'secondary' && 'bg-gray-200 text-gray-900',
+    disabled && 'opacity-50 cursor-not-allowed'
+  )}
+>
+  Click me
+</button>
+```
+
+### Dark Mode
+
+```typescript
+// tailwind.config.js
+module.exports = {
+  darkMode: 'class',
+  // ...
+};
+
+// Toggle dark mode
+'use client';
+
+export function ThemeToggle() {
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.remove('light', 'dark');
+    root.classList.add(theme);
+  }, [theme]);
+
+  return (
+    <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
+      {theme === 'light' ? <Moon /> : <Sun />}
+    </button>
+  );
+}
+
+// Use dark mode classes
+<div className="bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+  Content
+</div>
+```
+
+---
+
+## SEO Optimization
+
+### Metadata
+
+```typescript
+// app/layout.tsx
+export const metadata: Metadata = {
+  title: {
+    default: 'UFC Platform',
+    template: '%s | UFC Platform',
+  },
+  description: 'Developer community and hiring platform',
+  keywords: ['developers', 'hiring', 'github', 'leetcode'],
+  authors: [{ name: 'UFC Team' }],
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    url: 'https://ufc.example.com',
+    siteName: 'UFC Platform',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    site: '@ufc',
+  },
+};
+
+// app/projects/[id]/page.tsx
+export async function generateMetadata({ params }): Promise<Metadata> {
+  const project = await getProject(params.id);
+  
+  return {
+    title: project.name,
+    description: project.description,
+    openGraph: {
+      images: [project.thumbnail],
+    },
+  };
+}
+```
+
+### Structured Data
+
+```typescript
+export default function ProjectPage({ project }) {
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareSourceCode',
+    name: project.name,
+    description: project.description,
+    codeRepository: project.repoUrl,
+    programmingLanguage: project.language,
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      {/* ... rest of page */}
+    </>
+  );
+}
+```
+
+---
+
+## Error Handling
+
+### Error Boundaries
+
+```typescript
+'use client';
+
+export class ErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error('Error caught:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-8 text-center">
+          <h2>Something went wrong</h2>
+          <button onClick={() => this.setState({ hasError: false })}>
+            Try again
+          </button>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+```
+
+### Error Pages
+
+```typescript
+// app/error.tsx
+'use client';
+
+export default function Error({
+  error,
+  reset,
+}: {
+  error: Error;
+  reset: () => void;
+}) {
+  return (
+    <div>
+      <h2>Something went wrong!</h2>
+      <button onClick={reset}>Try again</button>
+    </div>
+  );
+}
+
+// app/not-found.tsx
+export default function NotFound() {
+  return (
+    <div>
+      <h2>404 - Page Not Found</h2>
+      <Link href="/">Go home</Link>
+    </div>
+  );
+}
+```
+
+---
+
+## Milestones & Timeline
+
+### Week 1-2: Setup & Design System
+- [ ] Next.js project setup
+- [ ] Tailwind configuration
+- [ ] Design system components (packages/ui)
+- [ ] Storybook setup
+- [ ] Authentication UI
+
+### Week 3-4: Public Pages
+- [ ] Landing page
+- [ ] Projects list/detail
+- [ ] Events list/detail
+- [ ] Leaderboard
+- [ ] Community feed
+
+### Week 5-6: Dashboard
+- [ ] Dashboard overview
+- [ ] Profile page
+- [ ] Settings page
+- [ ] Portfolio builder
+- [ ] Notifications
+
+### Week 7-8: Advanced Features
+- [ ] Real-time updates
+- [ ] Infinite scroll
+- [ ] Search UI
+- [ ] Filters
+- [ ] Modals & overlays
+
+### Week 9-10: Polish
+- [ ] Performance optimization
+- [ ] SEO optimization
+- [ ] Accessibility audit
+- [ ] E2E tests
+- [ ] Documentation
+
+---
+
+## Resources
+
+- [Next.js Documentation](https://nextjs.org/docs)
+- [React Documentation](https://react.dev)
+- [TanStack Query](https://tanstack.com/query)
+- [Tailwind CSS](https://tailwindcss.com/docs)
+- [Radix UI](https://www.radix-ui.com)
