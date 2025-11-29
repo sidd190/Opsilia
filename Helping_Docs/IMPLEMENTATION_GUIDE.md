@@ -4,6 +4,19 @@
 
 This project has comprehensive documentation split into focused guides:
 
+### 👥 [ASYNC_COLLABORATION_GUIDE.md](./ASYNC_COLLABORATION_GUIDE.md)
+**What:** Async collaboration workflow for team members working together
+**For:** Vikram & Siddharth (and any future team members)
+**Contains:**
+- GitHub Issues + Projects workflow
+- Task division strategies (layer-based, not feature-based)
+- Communication protocols and sync points
+- Conflict prevention rules
+- Daily/weekly async workflows
+- Git workflow and PR templates
+- Progress tracking and retrospectives
+**⭐ Read this first if you're working in a team!**
+
 ### 📐 [ARCHITECTURE.md](./ARCHITECTURE.md)
 **What:** Complete system architecture and project structure
 **For:** Understanding the big picture, onboarding new developers
@@ -70,6 +83,16 @@ This project has comprehensive documentation split into focused guides:
 
 ### 1. Read in This Order
 
+**If working in a team (Vikram & Siddharth):**
+```
+1. ASYNC_COLLABORATION_GUIDE.md (20 min) → How to work together async
+2. ARCHITECTURE.md (30 min)              → Understand the system
+3. Your role's guide (1 hour)            → Backend or Frontend
+4. TESTING.md (30 min)                   → Quality standards
+5. gameplan.md (reference)               → Deep dive when needed
+```
+
+**If working solo:**
 ```
 1. ARCHITECTURE.md (30 min)  → Understand the system
 2. Your role's guide (1 hour) → Backend or Frontend

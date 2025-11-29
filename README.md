@@ -15,10 +15,11 @@ Developer community and hiring platform built with modern web technologies. Desi
 
 ### For Developers
 
-- **[FOUNDING_ENGINEER_GUIDE.md](./FOUNDING_ENGINEER_GUIDE.md)** - Week-by-week implementation roadmap
-- **[BACKEND.md](./BACKEND.md)** - Backend development guide (NestJS, Prisma, BullMQ)
-- **[FRONTEND.md](./FRONTEND.md)** - Frontend development guide (Next.js 15, React 19)
-- **[TESTING.md](./TESTING.md)** - Testing strategy and observability setup
+- **[ASYNC_COLLABORATION_GUIDE.md](./Helping_Docs/ASYNC_COLLABORATION_GUIDE.md)** - ⭐ **Start here if working in a team!** Async collaboration workflow for Vikram & Siddharth
+- **[FOUNDING_ENGINEER_GUIDE.md](./Helping_Docs/FOUNDING_ENGINEER_GUIDE.md)** - Week-by-week implementation roadmap
+- **[BACKEND.md](./Helping_Docs/BACKEND.md)** - Backend development guide (NestJS, Prisma, BullMQ)
+- **[FRONTEND.md](./Helping_Docs/FRONTEND.md)** - Frontend development guide (Next.js 15, React 19)
+- **[TESTING.md](./Helping_Docs/TESTING.md)** - Testing strategy and observability setup
 
 ### For Planning
 
@@ -42,8 +43,8 @@ Docker Desktop
 
 ```bash
 # Clone repository
-git clone <repo-url>
-cd OpsiliaMain
+git clone https://github.com/sidd190/Opsilia.git
+cd Opsilia
 
 # Install dependencies
 pnpm install
@@ -72,7 +73,7 @@ pnpm dev
 ## 🏗️ Project Structure
 
 ```
-OpsiliaMain/
+Opsilia/
 ├── apps/
 │   ├── web/              # Next.js 15 frontend
 │   ├── api/              # NestJS backend
@@ -183,8 +184,17 @@ pnpm format                 # Format code
 
 ## 🤝 Contributing
 
-1. Read [FOUNDING_ENGINEER_GUIDE.md](./FOUNDING_ENGINEER_GUIDE.md)
-2. Pick a task from [CHANGELOG.md](./CHANGELOG.md)
+### For Team Members (Vikram & Siddharth)
+
+1. **Read [ASYNC_COLLABORATION_GUIDE.md](./Helping_Docs/ASYNC_COLLABORATION_GUIDE.md)** - Essential for async collaboration!
+2. Setup GitHub Project board and create issues
+3. Assign tasks and follow the async workflow
+4. Review each other's PRs daily
+
+### General Contribution Flow
+
+1. Read [FOUNDING_ENGINEER_GUIDE.md](./Helping_Docs/FOUNDING_ENGINEER_GUIDE.md)
+2. Pick a task from [CHANGELOG.md](./Helping_Docs/CHANGELOG.md)
 3. Create feature branch: `git checkout -b feature/your-feature`
 4. Write tests first (TDD)
 5. Implement feature
