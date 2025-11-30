@@ -8,9 +8,10 @@ Developer community and hiring platform built with modern web technologies. Desi
 
 ## 📚 Documentation
 
-### ⚡ Quick Start (2 Developers)
+### ⚡ Quick Start (2 Developers - 2 Week Sprint)
 
-- **[TWO_DEVELOPER_PLAN.md](./Helping_Docs/TWO_DEVELOPER_PLAN.md)** - Work division & 10-week plan
+- **[THIS_WEEK.md](./THIS_WEEK.md)** - Week 1 tasks (30 issues) - START HERE
+- **[ASYNC_COLLABORATION_GUIDE.md](./Helping_Docs/ASYNC_COLLABORATION_GUIDE.md)** - How to work together async
 
 ### 🎯 One-Page Overviews
 

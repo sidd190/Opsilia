@@ -1,10 +1,76 @@
-# Async Collaboration Guide - Vikram & Siddharth
+# Async Collaboration Guide - 2 Week Sprint
+
+**Timeline:** 14 days to MVP launch  
+**Team:** 2 developers  
+**Platform:** Two-sided marketplace (Developers + Employers)
 
 ## 🎯 Philosophy
 
 **Both of you will work on everything**, but **never on the same task at the same time**. This guide ensures you can work asynchronously without conflicts while maintaining high velocity.
 
 **Core Principle:** One person owns a task until it's merged. The other person picks a different task.
+
+---
+
+## 🏗️ Platform Architecture
+
+### Two-Sided Platform
+
+**Developer Side:**
+- Profile with GitHub/LeetCode stats
+- Portfolio builder
+- Project showcase
+- AI-powered skill matching
+- Job recommendations (LLM-based)
+- Application tracking
+
+**Employer Side:**
+- Company profile
+- Job posting with requirements
+- AI-powered candidate search
+- Smart filtering & matching
+- Applicant tracking system (ATS)
+- Interview scheduling
+
+### AI/LLM Layer
+
+**Recommendation Engine:**
+- Developer → Job matching (embeddings + scoring)
+- Employer → Candidate matching (semantic search)
+- Skill gap analysis
+- Resume parsing & enhancement
+
+**LLM Features:**
+- Job description generation
+- Resume improvement suggestions
+- Interview question generation
+- Skill assessment recommendations
+
+**Tech Stack:**
+- **Embeddings:** OpenAI text-embedding-3-small
+- **Vector DB:** Pinecone / Weaviate
+- **LLM:** OpenAI GPT-4 / Groq (LLaMA3)
+- **Scoring:** Custom ML model (XGBoost)
+
+---
+
+## ⏱️ 2-Week Sprint Timeline
+
+### Week 1: Foundation + Core Features (Days 1-7)
+
+**Day 1:** Setup (Docker, DB, CI/CD)  
+**Day 2-3:** Auth + Users (both sides)  
+**Day 4-5:** Projects/Jobs CRUD + GitHub sync  
+**Day 6-7:** Search + Basic UI  
+
+### Week 2: AI Features + Launch (Days 8-14)
+
+**Day 8-9:** LLM integration + Matching engine  
+**Day 10-11:** Employer portal + Developer portal  
+**Day 12-13:** Testing + Deployment  
+**Day 14:** Launch + Monitoring  
+
+**See [THIS_WEEK.md](./THIS_WEEK.md) for detailed Week 1 tasks (20-30 issues)**
 
 ---
 
@@ -806,3 +872,108 @@ Follow the daily workflow above.
 
 **Good luck building Opsilia! 🚀**
 
+
+
+---
+
+## 🤖 AI/LLM Implementation Plan
+
+### Week 1: Foundation (Days 6-7)
+
+**Embeddings Setup:**
+- OpenAI text-embedding-3-small integration
+- Generate embeddings for user profiles
+- Generate embeddings for job descriptions
+- Store vectors in database (pgvector extension)
+
+**Basic Matching:**
+- Skill-based scoring algorithm
+- Experience level matching
+- Location preferences
+- Combine scores with weights
+
+### Week 2: Advanced AI (Days 8-10)
+
+**Vector Similarity Search:**
+- Semantic job matching using embeddings
+- Cosine similarity calculation
+- Hybrid search (keyword + semantic)
+- Re-ranking with business rules
+
+**LLM Features (GPT-4/Groq):**
+- Job description generation from requirements
+- Resume enhancement suggestions
+- Skill gap analysis
+- Interview question generation
+- Cover letter assistance
+
+**Implementation:**
+```typescript
+// Matching service architecture
+class MatchingService {
+  // 1. Quick filter (Typesense)
+  async quickFilter(criteria) {
+    return await typesense.search({
+      q: criteria.skills,
+      filter_by: `location:${criteria.location}`
+    });
+  }
+
+  // 2. Semantic matching (embeddings)
+  async semanticMatch(jobEmbedding, candidates) {
+    return await vectorDB.similaritySearch(jobEmbedding, {
+      limit: 100,
+      threshold: 0.7
+    });
+  }
+
+  // 3. Score & rank
+  async scoreAndRank(candidates, job) {
+    return candidates.map(c => ({
+      ...c,
+      score: this.calculateScore(c, job)
+    })).sort((a, b) => b.score - a.score);
+  }
+
+  // 4. LLM enhancement
+  async enhanceWithLLM(matches) {
+    return await Promise.all(matches.map(async m => ({
+      ...m,
+      reasoning: await llm.explain(m.candidate, m.job)
+    })));
+  }
+}
+```
+
+**API Endpoints:**
+- `POST /ai/match` - Get job matches for developer
+- `POST /ai/candidates` - Get candidate matches for job
+- `POST /ai/enhance-resume` - LLM resume suggestions
+- `POST /ai/generate-job-description` - LLM job description
+- `POST /ai/skill-gap` - Analyze skill gaps
+
+**Cost Optimization:**
+- Cache embeddings (don't regenerate)
+- Batch LLM requests
+- Use Groq for fast, cheap inference
+- Rate limit AI features per user tier
+
+---
+
+## 📊 Work Tracking
+
+**See [THIS_WEEK.md](../THIS_WEEK.md) for:**
+- 30 detailed issues for Week 1
+- Day-by-day breakdown
+- Assignment strategy
+- Dependencies map
+
+**GitHub Project Board:**
+- Create issues from THIS_WEEK.md
+- Assign to yourself before starting
+- Update progress daily
+- Review PRs within 24 hours
+
+---
+
+**Ready to start? Go to [THIS_WEEK.md](../THIS_WEEK.md) and pick your first issue! 🚀**

@@ -35,6 +35,7 @@ Comprehensive testing strategy for 100K+ user platform. Multi-layered approach c
 ### Backend (Jest + NestJS Testing)
 
 **What to Test:**
+
 - Service methods
 - Utility functions
 - Validators
@@ -46,7 +47,7 @@ Comprehensive testing strategy for 100K+ user platform. Multi-layered approach c
 
 ```typescript
 // hireability.service.spec.ts
-describe('HireabilityService', () => {
+describe("HireabilityService", () => {
   let service: HireabilityService;
 
   beforeEach(async () => {
@@ -57,8 +58,8 @@ describe('HireabilityService', () => {
     service = module.get<HireabilityService>(HireabilityService);
   });
 
-  describe('calculateScore', () => {
-    it('should calculate correct GitHub score', () => {
+  describe("calculateScore", () => {
+    it("should calculate correct GitHub score", () => {
       const user = {
         githubStats: {
           commits: 1000,
@@ -68,7 +69,7 @@ describe('HireabilityService', () => {
       };
 
       const score = service.calculateScore(user);
-      
+
       expect(score.breakdown.github).toBeGreaterThan(20);
       expect(score.total).toBeLessThanOrEqual(100);
     });
@@ -79,6 +80,7 @@ describe('HireabilityService', () => {
 ### Frontend (Vitest + Testing Library)
 
 **What to Test:**
+
 - Component rendering
 - User interactions
 - State changes
@@ -101,7 +103,7 @@ describe('Button', () => {
   it('calls onClick when clicked', () => {
     const onClick = vi.fn();
     render(<Button onClick={onClick}>Click</Button>);
-    
+
     fireEvent.click(screen.getByText('Click'));
     expect(onClick).toHaveBeenCalledOnce();
   });
@@ -115,7 +117,7 @@ describe('Button', () => {
   it('applies correct variant styles', () => {
     const { rerender } = render(<Button variant="primary">Test</Button>);
     expect(screen.getByRole('button')).toHaveClass('bg-blue-500');
-    
+
     rerender(<Button variant="danger">Test</Button>);
     expect(screen.getByRole('button')).toHaveClass('bg-red-500');
   });
@@ -144,6 +146,7 @@ src/
 ### API Integration Tests
 
 **What to Test:**
+
 - Full request/response cycle
 - Database interactions
 - Authentication/authorization
@@ -154,9 +157,9 @@ src/
 
 ```typescript
 // test/setup.ts
-import { Test } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
-import { PrismaService } from '@/database/prisma.service';
+import { Test } from "@nestjs/testing";
+import { INestApplication } from "@nestjs/common";
+import { PrismaService } from "@/database/prisma.service";
 
 export async function createTestApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
@@ -184,7 +187,7 @@ export async function cleanupDatabase(prisma: PrismaService) {
 
 ```typescript
 // users.e2e.spec.ts
-describe('Users API (e2e)', () => {
+describe("Users API (e2e)", () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let authToken: string;
@@ -204,48 +207,46 @@ describe('Users API (e2e)', () => {
     await app.close();
   });
 
-  describe('GET /users/:id', () => {
-    it('should return user profile', async () => {
+  describe("GET /users/:id", () => {
+    it("should return user profile", async () => {
       const user = await prisma.user.create({
-        data: { email: 'test@example.com', username: 'test' },
+        data: { email: "test@example.com", username: "test" },
       });
 
       const response = await request(app.getHttpServer())
         .get(`/users/${user.id}`)
-        .set('Authorization', `Bearer ${authToken}`)
+        .set("Authorization", `Bearer ${authToken}`)
         .expect(200);
 
       expect(response.body).toMatchObject({
         id: user.id,
-        username: 'test',
-        email: 'test@example.com',
+        username: "test",
+        email: "test@example.com",
       });
     });
 
-    it('should return 404 for non-existent user', async () => {
+    it("should return 404 for non-existent user", async () => {
       await request(app.getHttpServer())
-        .get('/users/non-existent-id')
-        .set('Authorization', `Bearer ${authToken}`)
+        .get("/users/non-existent-id")
+        .set("Authorization", `Bearer ${authToken}`)
         .expect(404);
     });
 
-    it('should return 401 without auth token', async () => {
-      await request(app.getHttpServer())
-        .get('/users/123')
-        .expect(401);
+    it("should return 401 without auth token", async () => {
+      await request(app.getHttpServer()).get("/users/123").expect(401);
     });
   });
 
-  describe('POST /users', () => {
-    it('should create new user', async () => {
+  describe("POST /users", () => {
+    it("should create new user", async () => {
       const userData = {
-        email: 'new@example.com',
-        username: 'newuser',
-        password: 'password123',
+        email: "new@example.com",
+        username: "newuser",
+        password: "password123",
       };
 
       const response = await request(app.getHttpServer())
-        .post('/users')
+        .post("/users")
         .send(userData)
         .expect(201);
 
@@ -256,13 +257,13 @@ describe('Users API (e2e)', () => {
       expect(response.body.password).toBeUndefined();
     });
 
-    it('should validate email format', async () => {
+    it("should validate email format", async () => {
       const response = await request(app.getHttpServer())
-        .post('/users')
-        .send({ email: 'invalid', username: 'test', password: 'pass' })
+        .post("/users")
+        .send({ email: "invalid", username: "test", password: "pass" })
         .expect(400);
 
-      expect(response.body.message).toContain('email');
+      expect(response.body.message).toContain("email");
     });
   });
 });
@@ -289,42 +290,42 @@ describe('Users API (e2e)', () => {
 
 ```typescript
 // tests/auth.spec.ts
-import { test, expect } from '@playwright/test';
+import { test, expect } from "@playwright/test";
 
-test.describe('Authentication', () => {
-  test('user can sign up and login', async ({ page }) => {
+test.describe("Authentication", () => {
+  test("user can sign up and login", async ({ page }) => {
     // Sign up
-    await page.goto('/signup');
-    await page.fill('input[name="email"]', 'test@example.com');
-    await page.fill('input[name="username"]', 'testuser');
-    await page.fill('input[name="password"]', 'SecurePass123!');
+    await page.goto("/signup");
+    await page.fill('input[name="email"]', "test@example.com");
+    await page.fill('input[name="username"]', "testuser");
+    await page.fill('input[name="password"]', "SecurePass123!");
     await page.click('button[type="submit"]');
 
     // Verify redirect to verification page
-    await expect(page).toHaveURL('/verify-email');
-    await expect(page.locator('h1')).toContainText('Verify Email');
+    await expect(page).toHaveURL("/verify-email");
+    await expect(page.locator("h1")).toContainText("Verify Email");
 
     // Mock email verification (in test env)
-    const verificationToken = await getVerificationToken('test@example.com');
+    const verificationToken = await getVerificationToken("test@example.com");
     await page.goto(`/verify?token=${verificationToken}`);
 
     // Should redirect to login
-    await expect(page).toHaveURL('/login');
+    await expect(page).toHaveURL("/login");
 
     // Login
-    await page.fill('input[name="email"]', 'test@example.com');
-    await page.fill('input[name="password"]', 'SecurePass123!');
+    await page.fill('input[name="email"]', "test@example.com");
+    await page.fill('input[name="password"]', "SecurePass123!");
     await page.click('button[type="submit"]');
 
     // Should redirect to dashboard
-    await expect(page).toHaveURL('/dashboard');
-    await expect(page.locator('h1')).toContainText('Dashboard');
+    await expect(page).toHaveURL("/dashboard");
+    await expect(page.locator("h1")).toContainText("Dashboard");
   });
 
-  test('user can connect GitHub', async ({ page, context }) => {
-    await loginAsUser(page, 'test@example.com');
-    
-    await page.goto('/settings/integrations');
+  test("user can connect GitHub", async ({ page, context }) => {
+    await loginAsUser(page, "test@example.com");
+
+    await page.goto("/settings/integrations");
     await page.click('button:has-text("Connect GitHub")');
 
     // Mock OAuth flow
@@ -332,39 +333,41 @@ test.describe('Authentication', () => {
     await mockGitHubOAuth(context);
 
     // Should redirect back with success
-    await expect(page).toHaveURL('/settings/integrations');
-    await expect(page.locator('.toast')).toContainText('GitHub connected');
+    await expect(page).toHaveURL("/settings/integrations");
+    await expect(page.locator(".toast")).toContainText("GitHub connected");
   });
 });
 
 // tests/projects.spec.ts
-test.describe('Projects', () => {
-  test('user can create and publish project', async ({ page }) => {
-    await loginAsUser(page, 'test@example.com');
+test.describe("Projects", () => {
+  test("user can create and publish project", async ({ page }) => {
+    await loginAsUser(page, "test@example.com");
 
     // Navigate to create project
-    await page.goto('/projects/new');
+    await page.goto("/projects/new");
 
     // Fill form
-    await page.fill('input[name="name"]', 'My Awesome Project');
-    await page.fill('textarea[name="description"]', 'A great project');
-    await page.fill('input[name="repoUrl"]', 'https://github.com/user/repo');
-    await page.selectOption('select[name="language"]', 'TypeScript');
-    await page.fill('input[name="tags"]', 'web, api, typescript');
+    await page.fill('input[name="name"]', "My Awesome Project");
+    await page.fill('textarea[name="description"]', "A great project");
+    await page.fill('input[name="repoUrl"]', "https://github.com/user/repo");
+    await page.selectOption('select[name="language"]', "TypeScript");
+    await page.fill('input[name="tags"]', "web, api, typescript");
 
     // Upload thumbnail
-    await page.setInputFiles('input[type="file"]', 'test-image.png');
+    await page.setInputFiles('input[type="file"]', "test-image.png");
 
     // Submit
     await page.click('button[type="submit"]');
 
     // Should redirect to project page
     await expect(page).toHaveURL(/\/projects\/[\w-]+/);
-    await expect(page.locator('h1')).toContainText('My Awesome Project');
+    await expect(page.locator("h1")).toContainText("My Awesome Project");
 
     // Verify project is visible in list
-    await page.goto('/projects');
-    await expect(page.locator('.project-card')).toContainText('My Awesome Project');
+    await page.goto("/projects");
+    await expect(page.locator(".project-card")).toContainText(
+      "My Awesome Project"
+    );
   });
 });
 ```
@@ -373,24 +376,24 @@ test.describe('Projects', () => {
 
 ```typescript
 // tests/visual.spec.ts
-import { test, expect } from '@playwright/test';
+import { test, expect } from "@playwright/test";
 
-test.describe('Visual Regression', () => {
-  test('landing page matches snapshot', async ({ page }) => {
-    await page.goto('/');
-    await expect(page).toHaveScreenshot('landing-page.png');
+test.describe("Visual Regression", () => {
+  test("landing page matches snapshot", async ({ page }) => {
+    await page.goto("/");
+    await expect(page).toHaveScreenshot("landing-page.png");
   });
 
-  test('dashboard matches snapshot', async ({ page }) => {
-    await loginAsUser(page, 'test@example.com');
-    await page.goto('/dashboard');
-    await expect(page).toHaveScreenshot('dashboard.png');
+  test("dashboard matches snapshot", async ({ page }) => {
+    await loginAsUser(page, "test@example.com");
+    await page.goto("/dashboard");
+    await expect(page).toHaveScreenshot("dashboard.png");
   });
 
-  test('dark mode matches snapshot', async ({ page }) => {
-    await page.goto('/');
+  test("dark mode matches snapshot", async ({ page }) => {
+    await page.goto("/");
     await page.click('[data-testid="theme-toggle"]');
-    await expect(page).toHaveScreenshot('landing-page-dark.png');
+    await expect(page).toHaveScreenshot("landing-page-dark.png");
   });
 });
 ```
@@ -413,43 +416,43 @@ test.describe('Visual Regression', () => {
 
 ```javascript
 // load-tests/api-load.js
-import http from 'k6/http';
-import { check, sleep } from 'k6';
-import { Rate } from 'k6/metrics';
+import http from "k6/http";
+import { check, sleep } from "k6";
+import { Rate } from "k6/metrics";
 
-const errorRate = new Rate('errors');
+const errorRate = new Rate("errors");
 
 export const options = {
   stages: [
-    { duration: '2m', target: 100 },   // Ramp up to 100 users
-    { duration: '5m', target: 100 },   // Stay at 100
-    { duration: '2m', target: 500 },   // Ramp to 500
-    { duration: '5m', target: 500 },   // Stay at 500
-    { duration: '2m', target: 1000 },  // Ramp to 1000
-    { duration: '5m', target: 1000 },  // Stay at 1000
-    { duration: '5m', target: 0 },     // Ramp down
+    { duration: "2m", target: 100 }, // Ramp up to 100 users
+    { duration: "5m", target: 100 }, // Stay at 100
+    { duration: "2m", target: 500 }, // Ramp to 500
+    { duration: "5m", target: 500 }, // Stay at 500
+    { duration: "2m", target: 1000 }, // Ramp to 1000
+    { duration: "5m", target: 1000 }, // Stay at 1000
+    { duration: "5m", target: 0 }, // Ramp down
   ],
   thresholds: {
-    http_req_duration: ['p(95)<500', 'p(99)<1000'],
-    http_req_failed: ['rate<0.01'],
-    errors: ['rate<0.05'],
+    http_req_duration: ["p(95)<500", "p(99)<1000"],
+    http_req_failed: ["rate<0.01"],
+    errors: ["rate<0.05"],
   },
 };
 
-const BASE_URL = __ENV.API_URL || 'http://localhost:3000';
+const BASE_URL = __ENV.API_URL || "http://localhost:3000";
 const TOKEN = __ENV.AUTH_TOKEN;
 
 export default function () {
   const headers = {
-    'Authorization': `Bearer ${TOKEN}`,
-    'Content-Type': 'application/json',
+    Authorization: `Bearer ${TOKEN}`,
+    "Content-Type": "application/json",
   };
 
   // Test 1: Get user profile
   let res = http.get(`${BASE_URL}/users/me`, { headers });
   check(res, {
-    'profile status is 200': (r) => r.status === 200,
-    'profile response time < 200ms': (r) => r.timings.duration < 200,
+    "profile status is 200": (r) => r.status === 200,
+    "profile response time < 200ms": (r) => r.timings.duration < 200,
   }) || errorRate.add(1);
 
   sleep(1);
@@ -457,8 +460,8 @@ export default function () {
   // Test 2: Get projects
   res = http.get(`${BASE_URL}/projects?page=1&limit=20`, { headers });
   check(res, {
-    'projects status is 200': (r) => r.status === 200,
-    'projects response time < 500ms': (r) => r.timings.duration < 500,
+    "projects status is 200": (r) => r.status === 200,
+    "projects response time < 500ms": (r) => r.timings.duration < 500,
   }) || errorRate.add(1);
 
   sleep(2);
@@ -466,17 +469,19 @@ export default function () {
   // Test 3: Search users
   res = http.get(`${BASE_URL}/search/users?q=john&page=1`, { headers });
   check(res, {
-    'search status is 200': (r) => r.status === 200,
-    'search response time < 1000ms': (r) => r.timings.duration < 1000,
+    "search status is 200": (r) => r.status === 200,
+    "search response time < 1000ms": (r) => r.timings.duration < 1000,
   }) || errorRate.add(1);
 
   sleep(3);
 
   // Test 4: Get leaderboard
-  res = http.get(`${BASE_URL}/leaderboard?type=global&period=week`, { headers });
+  res = http.get(`${BASE_URL}/leaderboard?type=global&period=week`, {
+    headers,
+  });
   check(res, {
-    'leaderboard status is 200': (r) => r.status === 200,
-    'leaderboard response time < 500ms': (r) => r.timings.duration < 500,
+    "leaderboard status is 200": (r) => r.status === 200,
+    "leaderboard response time < 500ms": (r) => r.timings.duration < 500,
   }) || errorRate.add(1);
 
   sleep(2);
@@ -484,8 +489,8 @@ export default function () {
 
 export function handleSummary(data) {
   return {
-    'summary.json': JSON.stringify(data),
-    stdout: textSummary(data, { indent: ' ', enableColors: true }),
+    "summary.json": JSON.stringify(data),
+    stdout: textSummary(data, { indent: " ", enableColors: true }),
   };
 }
 ```
@@ -508,32 +513,36 @@ k6 cloud load-tests/api-load.js
 ```yaml
 # .lighthouserc.json
 {
-  "ci": {
-    "collect": {
-      "url": [
-        "http://localhost:3000/",
-        "http://localhost:3000/projects",
-        "http://localhost:3000/events",
-        "http://localhost:3000/leaderboard"
-      ],
-      "numberOfRuns": 3
+  "ci":
+    {
+      "collect":
+        {
+          "url":
+            [
+              "http://localhost:3000/",
+              "http://localhost:3000/projects",
+              "http://localhost:3000/events",
+              "http://localhost:3000/leaderboard",
+            ],
+          "numberOfRuns": 3,
+        },
+      "assert":
+        {
+          "assertions":
+            {
+              "categories:performance": ["error", { "minScore": 0.9 }],
+              "categories:accessibility": ["error", { "minScore": 0.9 }],
+              "categories:best-practices": ["error", { "minScore": 0.9 }],
+              "categories:seo": ["error", { "minScore": 0.9 }],
+              "first-contentful-paint": ["error", { "maxNumericValue": 2000 }],
+              "largest-contentful-paint":
+                ["error", { "maxNumericValue": 2500 }],
+              "cumulative-layout-shift": ["error", { "maxNumericValue": 0.1 }],
+              "total-blocking-time": ["error", { "maxNumericValue": 300 }],
+            },
+        },
+      "upload": { "target": "temporary-public-storage" },
     },
-    "assert": {
-      "assertions": {
-        "categories:performance": ["error", { "minScore": 0.9 }],
-        "categories:accessibility": ["error", { "minScore": 0.9 }],
-        "categories:best-practices": ["error", { "minScore": 0.9 }],
-        "categories:seo": ["error", { "minScore": 0.9 }],
-        "first-contentful-paint": ["error", { "maxNumericValue": 2000 }],
-        "largest-contentful-paint": ["error", { "maxNumericValue": 2500 }],
-        "cumulative-layout-shift": ["error", { "maxNumericValue": 0.1 }],
-        "total-blocking-time": ["error", { "maxNumericValue": 300 }]
-      }
-    },
-    "upload": {
-      "target": "temporary-public-storage"
-    }
-  }
 }
 ```
 
@@ -544,55 +553,65 @@ k6 cloud load-tests/api-load.js
 ### OWASP Top 10 Checklist
 
 **1. Injection**
+
 - [ ] SQL injection tests (Prisma prevents this)
 - [ ] NoSQL injection tests
 - [ ] Command injection tests
 - [ ] LDAP injection tests
 
 **2. Broken Authentication**
+
 - [ ] Brute force protection
 - [ ] Session fixation
 - [ ] Credential stuffing
 - [ ] Weak password policy
 
 **3. Sensitive Data Exposure**
+
 - [ ] TLS everywhere
 - [ ] Encrypted data at rest
 - [ ] No sensitive data in logs
 - [ ] Secure headers
 
 **4. XML External Entities (XXE)**
+
 - [ ] XML parser configuration
 - [ ] File upload validation
 
 **5. Broken Access Control**
+
 - [ ] Horizontal privilege escalation
 - [ ] Vertical privilege escalation
 - [ ] IDOR vulnerabilities
 - [ ] Missing function level access control
 
 **6. Security Misconfiguration**
+
 - [ ] Default credentials
 - [ ] Directory listing
 - [ ] Verbose error messages
 - [ ] Outdated dependencies
 
 **7. Cross-Site Scripting (XSS)**
+
 - [ ] Reflected XSS
 - [ ] Stored XSS
 - [ ] DOM-based XSS
 - [ ] Content Security Policy
 
 **8. Insecure Deserialization**
+
 - [ ] Object injection
 - [ ] Remote code execution
 
 **9. Using Components with Known Vulnerabilities**
+
 - [ ] Dependency scanning (Snyk)
 - [ ] Regular updates
 - [ ] Security advisories
 
 **10. Insufficient Logging & Monitoring**
+
 - [ ] Security events logged
 - [ ] Log integrity
 - [ ] Alerting configured
@@ -602,88 +621,88 @@ k6 cloud load-tests/api-load.js
 
 ```typescript
 // tests/security.spec.ts
-describe('Security Tests', () => {
-  describe('Authentication', () => {
-    it('should prevent brute force attacks', async () => {
+describe("Security Tests", () => {
+  describe("Authentication", () => {
+    it("should prevent brute force attacks", async () => {
       const attempts = Array(10).fill(null);
-      
+
       for (const _ of attempts) {
         await request(app.getHttpServer())
-          .post('/auth/login')
-          .send({ email: 'test@example.com', password: 'wrong' });
+          .post("/auth/login")
+          .send({ email: "test@example.com", password: "wrong" });
       }
 
       // 11th attempt should be blocked
       const response = await request(app.getHttpServer())
-        .post('/auth/login')
-        .send({ email: 'test@example.com', password: 'wrong' })
+        .post("/auth/login")
+        .send({ email: "test@example.com", password: "wrong" })
         .expect(429);
 
-      expect(response.body.message).toContain('Too many requests');
+      expect(response.body.message).toContain("Too many requests");
     });
 
-    it('should invalidate tokens on logout', async () => {
-      const { token } = await login('test@example.com', 'password');
+    it("should invalidate tokens on logout", async () => {
+      const { token } = await login("test@example.com", "password");
 
       await request(app.getHttpServer())
-        .post('/auth/logout')
-        .set('Authorization', `Bearer ${token}`)
+        .post("/auth/logout")
+        .set("Authorization", `Bearer ${token}`)
         .expect(200);
 
       // Token should no longer work
       await request(app.getHttpServer())
-        .get('/users/me')
-        .set('Authorization', `Bearer ${token}`)
+        .get("/users/me")
+        .set("Authorization", `Bearer ${token}`)
         .expect(401);
     });
   });
 
-  describe('Authorization', () => {
-    it('should prevent IDOR attacks', async () => {
-      const user1 = await createUser('user1@example.com');
-      const user2 = await createUser('user2@example.com');
+  describe("Authorization", () => {
+    it("should prevent IDOR attacks", async () => {
+      const user1 = await createUser("user1@example.com");
+      const user2 = await createUser("user2@example.com");
       const token1 = generateToken(user1);
 
       // User 1 tries to access User 2's private data
       await request(app.getHttpServer())
         .get(`/users/${user2.id}/private-data`)
-        .set('Authorization', `Bearer ${token1}`)
+        .set("Authorization", `Bearer ${token1}`)
         .expect(403);
     });
 
-    it('should enforce role-based access', async () => {
-      const member = await createUser('member@example.com', 'MEMBER');
+    it("should enforce role-based access", async () => {
+      const member = await createUser("member@example.com", "MEMBER");
       const token = generateToken(member);
 
       // Member tries to access admin endpoint
       await request(app.getHttpServer())
-        .get('/admin/users')
-        .set('Authorization', `Bearer ${token}`)
+        .get("/admin/users")
+        .set("Authorization", `Bearer ${token}`)
         .expect(403);
     });
   });
 
-  describe('Input Validation', () => {
-    it('should sanitize XSS attempts', async () => {
+  describe("Input Validation", () => {
+    it("should sanitize XSS attempts", async () => {
       const xssPayload = '<script>alert("XSS")</script>';
-      
+
       const response = await request(app.getHttpServer())
-        .post('/projects')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ name: xssPayload, description: 'Test' })
+        .post("/projects")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ name: xssPayload, description: "Test" })
         .expect(201);
 
-      expect(response.body.name).not.toContain('<script>');
+      expect(response.body.name).not.toContain("<script>");
     });
 
-    it('should validate file uploads', async () => {
+    it("should validate file uploads", async () => {
       const response = await request(app.getHttpServer())
-        .post('/upload')
-        .set('Authorization', `Bearer ${token}`)
-        .attach('file', Buffer.from('malicious'), 'malware.exe')
+        .post("/upload")
+        .set("Authorization", `Bearer ${token}`)
+        .attach("file", Buffer.from("malicious"), "malware.exe")
         .expect(400);
 
-      expect(response.body.message).toContain('Invalid file type');
+      expect(response.body.message).toContain("Invalid file type");
     });
   });
 });
@@ -718,31 +737,31 @@ snyk test
 // test/fixtures/users.ts
 export const testUsers = {
   admin: {
-    email: 'admin@example.com',
-    username: 'admin',
-    password: 'AdminPass123!',
-    role: 'ADMIN',
+    email: "admin@example.com",
+    username: "admin",
+    password: "AdminPass123!",
+    role: "ADMIN",
   },
   member: {
-    email: 'member@example.com',
-    username: 'member',
-    password: 'MemberPass123!',
-    role: 'MEMBER',
+    email: "member@example.com",
+    username: "member",
+    password: "MemberPass123!",
+    role: "MEMBER",
   },
 };
 
 export const testProjects = {
   public: {
-    name: 'Public Project',
-    description: 'A public project',
-    visibility: 'PUBLIC',
-    language: 'TypeScript',
+    name: "Public Project",
+    description: "A public project",
+    visibility: "PUBLIC",
+    language: "TypeScript",
   },
   private: {
-    name: 'Private Project',
-    description: 'A private project',
-    visibility: 'PRIVATE',
-    language: 'Python',
+    name: "Private Project",
+    description: "A private project",
+    visibility: "PRIVATE",
+    language: "Python",
   },
 };
 ```
@@ -751,7 +770,7 @@ export const testProjects = {
 
 ```typescript
 // test/factories/user.factory.ts
-import { faker } from '@faker-js/faker';
+import { faker } from "@faker-js/faker";
 
 export function createUserFactory(overrides = {}) {
   return {
@@ -778,24 +797,26 @@ async function main() {
   // Create admin user
   const admin = await prisma.user.create({
     data: {
-      email: 'admin@example.com',
-      username: 'admin',
-      password: await hash('admin123'),
-      role: 'ADMIN',
+      email: "admin@example.com",
+      username: "admin",
+      password: await hash("admin123"),
+      role: "ADMIN",
     },
   });
 
   // Create test users
   const users = await Promise.all(
-    Array(100).fill(null).map((_, i) =>
-      prisma.user.create({
-        data: {
-          email: `user${i}@example.com`,
-          username: `user${i}`,
-          password: await hash('password123'),
-        },
-      })
-    )
+    Array(100)
+      .fill(null)
+      .map((_, i) =>
+        prisma.user.create({
+          data: {
+            email: `user${i}@example.com`,
+            username: `user${i}`,
+            password: await hash("password123"),
+          },
+        })
+      )
   );
 
   // Create projects
@@ -806,7 +827,7 @@ async function main() {
           name: faker.company.name(),
           description: faker.lorem.paragraph(),
           ownerId: user.id,
-          language: faker.helpers.arrayElement(['TypeScript', 'Python', 'Go']),
+          language: faker.helpers.arrayElement(["TypeScript", "Python", "Go"]),
         },
       })
     )
@@ -841,8 +862,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'pnpm'
-      
+          cache: "pnpm"
+
       - name: Install dependencies
         run: pnpm install
 
@@ -924,7 +945,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Run k6 load tests
         uses: grafana/k6-action@v0.3.0
         with:
@@ -937,7 +958,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Run Snyk security scan
         uses: snyk/actions/node@master
         env:
@@ -977,17 +998,20 @@ class CustomReporter {
       passed: results.numPassedTests,
       failed: results.numFailedTests,
       skipped: results.numPendingTests,
-      duration: results.testResults.reduce((acc, r) => acc + r.perfStats.runtime, 0),
+      duration: results.testResults.reduce(
+        (acc, r) => acc + r.perfStats.runtime,
+        0
+      ),
       coverage: results.coverageMap?.getCoverageSummary(),
     };
 
     // Send to monitoring service
-    sendMetrics('test.results', summary);
-    
+    sendMetrics("test.results", summary);
+
     // Post to Slack
     if (results.numFailedTests > 0) {
       postToSlack({
-        channel: '#test-failures',
+        channel: "#test-failures",
         text: `❌ ${results.numFailedTests} tests failed`,
         attachments: [{ text: formatFailures(results) }],
       });
@@ -1024,6 +1048,7 @@ class CustomReporter {
 ## Milestones
 
 ### Week 1-2: Test Infrastructure
+
 - [ ] Jest/Vitest setup
 - [ ] Playwright setup
 - [ ] Test database setup
@@ -1031,24 +1056,28 @@ class CustomReporter {
 - [ ] Coverage reporting
 
 ### Week 3-4: Unit Tests
+
 - [ ] Service tests
 - [ ] Component tests
 - [ ] Utility tests
 - [ ] 80% coverage
 
 ### Week 5-6: Integration Tests
+
 - [ ] API endpoint tests
 - [ ] Database tests
 - [ ] Auth flow tests
 - [ ] Worker tests
 
 ### Week 7-8: E2E Tests
+
 - [ ] Critical user journeys
 - [ ] Visual regression
 - [ ] Cross-browser testing
 - [ ] Mobile testing
 
 ### Week 9-10: Performance & Security
+
 - [ ] Load testing
 - [ ] Stress testing
 - [ ] Security scanning
@@ -1064,18 +1093,16 @@ class CustomReporter {
 - [k6 Documentation](https://k6.io/docs)
 - [OWASP Testing Guide](https://owasp.org/www-project-web-security-testing-guide)
 
-
 ---
-
-
 
 ## Observability & Monitoring
 
 For complete observability setup (Prometheus, Grafana, Jaeger, Loki, Sentry), see **[DEVOPS_SETUP_GUIDE.md](./DEVOPS_SETUP_GUIDE.md#part-2-observability-stack)**
 
 **Quick Reference:**
+
 - **Metrics:** Prometheus + Grafana
-- **Tracing:** Jaeger + OpenTelemetry  
+- **Tracing:** Jaeger + OpenTelemetry
 - **Errors:** Sentry
 - **Logs:** Loki + Promtail
 - **Alerts:** AlertManager → PagerDuty/Slack
