@@ -131,16 +131,35 @@ pnpm dev --filter=api
 pnpm test --filter=api
 ```
 
-### 4. Pre-Commit Checks
+### 4. Pre-Commit Checks (Automatic)
+
+**Pre-commit hooks are enabled!** When you commit, these checks run automatically:
 
 ```bash
-# Run all checks
-pnpm lint          # No lint errors
-pnpm check-types   # No type errors
-pnpm test          # All tests pass
+git commit -m "your message"
 
-# Format code
-pnpm format
+# Automatically runs:
+# 🔍 Formatting code with Prettier
+# 📝 Type checking all packages
+# 🧪 Running all tests
+# ✅ All checks passed! Proceeding with commit...
+```
+
+**If checks fail, the commit is blocked.** Fix the issues and try again.
+
+**Manual checks (optional):**
+
+```bash
+pnpm lint          # Lint code
+pnpm check-types   # Type check
+pnpm test          # Run tests
+pnpm format        # Format code
+```
+
+**Skip checks (emergency only):**
+
+```bash
+git commit -m "your message" --no-verify
 ```
 
 ### 5. Commit Changes
