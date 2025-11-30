@@ -193,33 +193,21 @@ pnpm format                 # Format code
 
 ## 🤝 Contributing
 
-### For Team Members (Vikram & Siddharth)
+**See [CONTRIBUTING.md](./CONTRIBUTING.md) for detailed setup and workflow instructions.**
 
-1. **Read [ASYNC_COLLABORATION_GUIDE.md](./Helping_Docs/ASYNC_COLLABORATION_GUIDE.md)** - Essential for async collaboration!
-2. Setup GitHub Project board and create issues
-3. Assign tasks and follow the async workflow
-4. Review each other's PRs daily
+### Quick Start for Contributors
 
-### General Contribution Flow
+1. Read [CONTRIBUTING.md](./CONTRIBUTING.md) - Complete setup guide
+2. Check [THIS_WEEK.md](./THIS_WEEK.md) - Current sprint tasks
+3. Pick an issue and create feature branch
+4. Write code and tests
+5. Submit PR to `develop` branch
 
-1. Read [FOUNDING_ENGINEER_GUIDE.md](./Helping_Docs/FOUNDING_ENGINEER_GUIDE.md)
-2. Pick a task from [CHANGELOG.md](./Helping_Docs/CHANGELOG.md)
-3. Create feature branch: `git checkout -b feature/your-feature`
-4. Write tests first (TDD)
-5. Implement feature
-6. Commit: `git commit -m "feat(module): description"`
-7. Push and create PR
+### For Team Members
 
-### Commit Convention
-
-```
-feat(scope): add new feature
-fix(scope): fix bug
-test(scope): add tests
-docs(scope): update docs
-refactor(scope): refactor code
-chore(scope): update dependencies
-```
+- **Async Workflow:** [ASYNC_COLLABORATION_GUIDE.md](./Helping_Docs/ASYNC_COLLABORATION_GUIDE.md)
+- **Current Tasks:** [THIS_WEEK.md](./THIS_WEEK.md)
+- Review PRs daily and follow conventional commits
 
 ---
 
@@ -259,8 +247,8 @@ Private - All Rights Reserved
 
 ## 🆘 Need Help?
 
-1. Check [IMPLEMENTATION_GUIDE.md](./IMPLEMENTATION_GUIDE.md) for navigation
-2. Search relevant guide (Backend, Frontend, Testing)
-3. Check [gameplan.md](./gameplan.md) for detailed specs
-4. Create GitHub issue for bugs
-5. Use GitHub Discussions for questions
+1. **Setup Issues:** Check [CONTRIBUTING.md](./CONTRIBUTING.md)
+2. **Current Status:** Check [CURRENT_STATUS.md](./CURRENT_STATUS.md)
+3. **Architecture:** Check [Helping_Docs/SYSTEM_DESIGN.md](./Helping_Docs/SYSTEM_DESIGN.md)
+4. **Specific Guides:** Check `Helping_Docs/` folder
+5. **Bugs:** Create GitHub issue

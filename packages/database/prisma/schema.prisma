@@ -1,0 +1,255 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  DEVELOPER
+  EMPLOYER
+  ADMIN
+}
+
+enum JobStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+  ARCHIVED
+}
+
+enum ApplicationStatus {
+  PENDING
+  REVIEWED
+  SHORTLISTED
+  REJECTED
+  ACCEPTED
+}
+
+enum ProjectStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String?  // Null for OAuth users
+  role      UserRole
+  
+  // Profile
+  name      String?
+  avatar    String?
+  bio       String?
+  location  String?
+  website   String?
+  
+  // GitHub Integration (for developers)
+  githubId       String?   @unique
+  githubUsername String?
+  githubToken    String?   // Encrypted
+  githubSyncedAt DateTime?
+  
+  // Embeddings for AI matching
+  profileEmbedding Float[]  // Vector embedding
+  
+  // Relations
+  developerProfile DeveloperProfile?
+  employerProfile  EmployerProfile?
+  projects         Project[]
+  applications     Application[]
+  savedJobs        SavedJob[]
+  
+  // Metadata
+  emailVerified    Boolean   @default(false)
+  isActive         Boolean   @default(true)
+  lastLoginAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  
+  @@index([email])
+  @@index([githubId])
+  @@index([role])
+}
+
+model DeveloperProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Professional Info
+  title          String?
+  experience     Int?           // Years
+  skills         String[]       // Array of skill names
+  languages      String[]       // Programming languages
+  availability   String?        // "full-time", "part-time", "contract"
+  expectedSalary Int?
+  
+  // GitHub Stats (synced)
+  githubStats    Json?          // { repos, stars, commits, prs, etc }
+  
+  // Portfolio
+  resume         String?        // S3 URL
+  portfolioUrl   String?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model EmployerProfile {
+  id        String @id @default(cuid())
+  userId    String @unique
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Company Info
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+  position  String?  // Job title at company
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Company {
+  id          String @id @default(cuid())
+  name        String
+  slug        String @unique
+  description String?
+  logo        String?
+  website     String?
+  location    String?
+  size        String?  // "1-10", "11-50", etc
+  industry    String?
+  
+  // Relations
+  employees   EmployerProfile[]
+  jobs        Job[]
+  
+  // Metadata
+  isVerified  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([slug])
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Project Info
+  name        String
+  description String?
+  readme      String?       @db.Text
+  url         String?
+  repoUrl     String?
+  demoUrl     String?
+  
+  // Tech Stack
+  languages   String[]
+  technologies String[]
+  
+  // GitHub Data
+  githubId    String?       @unique
+  stars       Int           @default(0)
+  forks       Int           @default(0)
+  
+  // Status
+  status      ProjectStatus @default(ACTIVE)
+  featured    Boolean       @default(false)
+  
+  // Metadata
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  
+  @@index([userId])
+  @@index([githubId])
+}
+
+model Job {
+  id          String    @id @default(cuid())
+  companyId   String
+  company     Company   @relation(fields: [companyId], references: [id])
+  
+  // Job Info
+  title       String
+  description String    @db.Text
+  requirements String?  @db.Text
+  
+  // Details
+  location    String?
+  remote      Boolean   @default(false)
+  type        String?   // "full-time", "part-time", "contract"
+  experience  String?   // "junior", "mid", "senior"
+  
+  // Compensation
+  salaryMin   Int?
+  salaryMax   Int?
+  currency    String    @default("USD")
+  
+  // Skills
+  skills      String[]
+  
+  // Embeddings for AI matching
+  jobEmbedding Float[]  // Vector embedding
+  
+  // Status
+  status      JobStatus @default(DRAFT)
+  
+  // Relations
+  applications Application[]
+  savedBy      SavedJob[]
+  
+  // Metadata
+  views       Int       @default(0)
+  publishedAt DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  @@index([companyId])
+  @@index([status])
+  @@index([publishedAt])
+}
+
+model Application {
+  id        String            @id @default(cuid())
+  jobId     String
+  job       Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Application Data
+  coverLetter String?         @db.Text
+  resume      String?         // S3 URL
+  
+  // Status
+  status      ApplicationStatus @default(PENDING)
+  
+  // Metadata
+  appliedAt   DateTime         @default(now())
+  reviewedAt  DateTime?
+  updatedAt   DateTime         @updatedAt
+  
+  @@unique([jobId, userId])
+  @@index([userId])
+  @@index([jobId])
+  @@index([status])
+}
+
+model SavedJob {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  
+  savedAt   DateTime @default(now())
+  
+  @@unique([userId, jobId])
+  @@index([userId])
+}

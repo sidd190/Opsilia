@@ -5,8 +5,9 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
-    "dev": "storybook dev -p 6006",
-    "build": "tsc && storybook build",
+    "dev": "echo 'Storybook not configured yet. Run: pnpm storybook init' && exit 0",
+    "build": "tsc",
+    "build:storybook": "storybook build",
     "lint": "eslint .",
     "check-types": "tsc --noEmit"
   },
@@ -43,6 +44,9 @@
     "@storybook/react": "^7.6.7",
     "@storybook/react-vite": "^7.6.7",
     "@storybook/testing-library": "^0.2.2",
+    "@types/node": "^22.15.3",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
     "autoprefixer": "^10.4.16",
     "postcss": "^8.4.33",
     "storybook": "^7.6.7",
