@@ -8,23 +8,27 @@ Developer community and hiring platform built with modern web technologies. Desi
 
 ## 📚 Documentation
 
-### Quick Start
+### ⚡ Quick Start (2 Developers)
 
-- **[IMPLEMENTATION_GUIDE.md](./IMPLEMENTATION_GUIDE.md)** - Start here! Navigation guide for all documentation
-- **[DEVOPS_SETUP_GUIDE.md](./DEVOPS_SETUP_GUIDE.md)** - Set up Docker, testing, and observability (4-6 hours)
+- **[TWO_DEVELOPER_PLAN.md](./Helping_Docs/TWO_DEVELOPER_PLAN.md)** - Work division & 10-week plan
 
-### For Developers
+### 🎯 One-Page Overviews
 
-- **[FOUNDING_ENGINEER_GUIDE.md](./FOUNDING_ENGINEER_GUIDE.md)** - Week-by-week implementation roadmap
-- **[BACKEND.md](./BACKEND.md)** - Backend development guide (NestJS, Prisma, BullMQ)
-- **[FRONTEND.md](./FRONTEND.md)** - Frontend development guide (Next.js 15, React 19)
-- **[TESTING.md](./TESTING.md)** - Testing strategy and observability setup
+- **[SYSTEM_DESIGN.md](./Helping_Docs/SYSTEM_DESIGN.md)** - High-level architecture with diagrams
+- **[ARCHITECTURE_BLUEPRINT.md](./Helping_Docs/ARCHITECTURE_BLUEPRINT.md)** - Technical component design
+- **[IMPLEMENTATION_CHECKLIST.md](./Helping_Docs/IMPLEMENTATION_CHECKLIST.md)** - Phase-by-phase execution plan
+- **[VISUAL_GUIDE.md](./Helping_Docs/VISUAL_GUIDE.md)** - Copy-paste diagrams (Mermaid + ASCII)
 
-### For Planning
+### 👨‍💻 Implementation Guides
 
-- **[ARCHITECTURE.md](./ARCHITECTURE.md)** - System architecture and design decisions
-- **[CHANGELOG.md](./CHANGELOG.md)** - Milestone checklist by phase
-- **[gameplan.md](./gameplan.md)** - Detailed 24-week technical roadmap
+- **[BACKEND.md](./Helping_Docs/BACKEND.md)** - Backend development (NestJS, Prisma, BullMQ)
+- **[FRONTEND.md](./Helping_Docs/FRONTEND.md)** - Frontend development (Next.js 15, React 19)
+- **[TESTING.md](./Helping_Docs/TESTING.md)** - Testing strategy (Unit, Integration, E2E, Performance)
+- **[DEVOPS_SETUP_GUIDE.md](./Helping_Docs/DEVOPS_SETUP_GUIDE.md)** - Docker, monitoring & observability setup
+
+### 📦 Archive
+
+- **[gameplan.md](./Helping_Docs/archive/gameplan.md)** - Original 24-week detailed specification
 
 ---
 
