@@ -97,4 +97,24 @@ describe("HealthController", () => {
       },
     });
   });
+
+  it("should timeout if health checks take too long", async () => {
+    (prismaService.$queryRaw as jest.Mock).mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          setTimeout(() => resolve([{ "?column?": 1 }]), 6000),
+        ),
+    );
+    (redisService.getClient().ping as jest.Mock).mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve("PONG"), 6000)),
+    );
+
+    await expect(controller.check()).rejects.toMatchObject({
+      status: 503,
+      response: {
+        status: "degraded",
+        error: "Health check timeout",
+      },
+    });
+  }, 10000);
 });

@@ -11,27 +11,54 @@ export class HealthController {
 
   @Get()
   async check() {
-    const checks = {
-      database: await this.checkDatabase(),
-      redis: await this.checkRedis(),
-    };
+    const HEALTH_CHECK_TIMEOUT = 5000;
 
-    const allHealthy = Object.values(checks).every(
-      (check) => check.status === "healthy",
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(
+        () => reject(new Error("Health check timeout")),
+        HEALTH_CHECK_TIMEOUT,
+      ),
     );
 
-    const response = {
-      status: allHealthy ? "ok" : "degraded",
-      timestamp: new Date().toISOString(),
-      uptime: process.uptime(),
-      checks,
-    };
+    try {
+      const checks = await Promise.race([
+        Promise.all([this.checkDatabase(), this.checkRedis()]).then(
+          ([database, redis]) => ({ database, redis }),
+        ),
+        timeoutPromise,
+      ]);
 
-    if (!allHealthy) {
-      throw new HttpException(response, HttpStatus.SERVICE_UNAVAILABLE);
+      const allHealthy = Object.values(checks).every(
+        (check) => check.status === "healthy",
+      );
+
+      const response = {
+        status: allHealthy ? "ok" : "degraded",
+        timestamp: new Date().toISOString(),
+        uptime: process.uptime(),
+        checks,
+      };
+
+      if (!allHealthy) {
+        throw new HttpException(response, HttpStatus.SERVICE_UNAVAILABLE);
+      }
+
+      return response;
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      throw new HttpException(
+        {
+          status: "degraded",
+          timestamp: new Date().toISOString(),
+          uptime: process.uptime(),
+          error: error instanceof Error ? error.message : "Unknown error",
+        },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
     }
-
-    return response;
   }
 
   private async checkDatabase() {
