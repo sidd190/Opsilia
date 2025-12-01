@@ -6,8 +6,6 @@ export default createMiddleware({
   defaultLocale,
 });
 
-const localePattern = locales.join("|");
-
 export const config = {
-  matcher: ["/", `/(${localePattern})/:path*`],
+  matcher: ["/", "/(en|es|fr|de)/:path*"],
 };
