@@ -3,5 +3,6 @@
     {
       "mode": "auto"
     }
-  ]
+  ],
+  "coderabbit.autoReviewMode": "auto"
 }
