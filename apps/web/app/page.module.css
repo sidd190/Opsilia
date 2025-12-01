@@ -184,3 +184,22 @@ button.secondary {
     filter: invert();
   }
 }
+
+/* Theme-aware image visibility */
+.imgLight {
+  display: block;
+}
+
+.imgDark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .imgLight {
+    display: none;
+  }
+
+  .imgDark {
+    display: block;
+  }
+}

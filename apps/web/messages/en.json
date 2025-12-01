@@ -1,0 +1,42 @@
+{
+  "common": {
+    "welcome": "Welcome to Opsilia",
+    "getStarted": "Get Started",
+    "readDocs": "Read our docs",
+    "deployNow": "Deploy now",
+    "examples": "Examples",
+    "goTo": "Go to",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "submit": "Submit",
+    "loading": "Loading...",
+    "error": "Error",
+    "success": "Success"
+  },
+  "home": {
+    "title": "Get started by editing",
+    "subtitle": "Save and see your changes instantly.",
+    "button": "Open alert"
+  },
+  "navigation": {
+    "home": "Home",
+    "about": "About",
+    "projects": "Projects",
+    "jobs": "Jobs",
+    "community": "Community",
+    "profile": "Profile",
+    "settings": "Settings"
+  },
+  "auth": {
+    "login": "Login",
+    "signup": "Sign Up",
+    "logout": "Logout",
+    "email": "Email",
+    "password": "Password",
+    "forgotPassword": "Forgot password?",
+    "rememberMe": "Remember me"
+  }
+}

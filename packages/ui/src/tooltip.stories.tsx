@@ -39,7 +39,7 @@ export const WithIcon: Story = {
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button size="icon" variant="ghost">
+          <Button size="icon" variant="ghost" aria-label="More information">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="20"
@@ -48,6 +48,7 @@ export const WithIcon: Story = {
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
+              aria-hidden="true"
             >
               <circle cx="12" cy="12" r="10" />
               <line x1="12" y1="16" x2="12" y2="12" />
