@@ -5,9 +5,10 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
-    "dev": "echo 'Storybook not configured yet. Run: pnpm storybook init' && exit 0",
+    "dev": "storybook dev -p 6006",
     "build": "tsc",
     "build:storybook": "storybook build",
+    "storybook": "storybook dev -p 6006",
     "lint": "eslint .",
     "check-types": "tsc --noEmit"
   },
@@ -20,6 +21,8 @@
     "@radix-ui/react-dropdown-menu": "^2.0.6",
     "@radix-ui/react-label": "^2.0.2",
     "@radix-ui/react-popover": "^1.0.7",
+    "@radix-ui/react-progress": "^1.1.8",
+    "@radix-ui/react-radio-group": "^1.3.8",
     "@radix-ui/react-select": "^2.0.0",
     "@radix-ui/react-separator": "^1.0.3",
     "@radix-ui/react-slot": "^1.0.2",
@@ -36,21 +39,19 @@
     "tailwind-merge": "^2.2.0"
   },
   "devDependencies": {
-    "@storybook/addon-a11y": "^7.6.7",
-    "@storybook/addon-essentials": "^7.6.7",
-    "@storybook/addon-interactions": "^7.6.7",
-    "@storybook/addon-links": "^7.6.7",
-    "@storybook/blocks": "^7.6.7",
-    "@storybook/react": "^7.6.7",
-    "@storybook/react-vite": "^7.6.7",
-    "@storybook/testing-library": "^0.2.2",
+    "@storybook/addon-a11y": "^8.6.14",
+    "@storybook/addon-links": "^8.6.14",
+    "@storybook/blocks": "^8.6.14",
+    "@storybook/react": "^8.6.14",
+    "@storybook/react-vite": "^8.6.14",
     "@types/node": "^22.15.3",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
     "autoprefixer": "^10.4.16",
     "postcss": "^8.4.33",
-    "storybook": "^7.6.7",
+    "storybook": "^8.6.14",
     "tailwindcss": "^3.4.1",
-    "typescript": "5.9.2"
+    "typescript": "5.9.2",
+    "vite": "^5.0.0"
   }
 }

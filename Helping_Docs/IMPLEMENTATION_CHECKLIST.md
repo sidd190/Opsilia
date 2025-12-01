@@ -9,6 +9,7 @@
 ## Two-Sided Platform Features
 
 ### Developer Side
+
 - GitHub/LeetCode integration
 - Portfolio & projects
 - AI job recommendations
@@ -16,6 +17,7 @@
 - Application tracking
 
 ### Employer Side
+
 - Company profiles
 - Job posting
 - AI candidate search
@@ -23,6 +25,7 @@
 - Applicant tracking system
 
 ### AI/LLM Layer
+
 - Semantic job matching (embeddings)
 - Resume enhancement (GPT-4)
 - Job description generation
@@ -36,6 +39,7 @@
 ### Day 1: Setup (6 issues)
 
 **Environment Setup**
+
 - [ ] Install Node.js 20+, pnpm 9.0+, Docker Desktop
 - [ ] Create GitHub organization and repository
 - [ ] Set up cloud accounts (Vercel, Neon, Upstash, Cloudflare)
@@ -43,6 +47,7 @@
 - [ ] Create Sentry account for error tracking
 
 **Repository Setup**
+
 - [ ] Initialize Turborepo monorepo
 - [ ] Configure branch protection rules
 - [ ] Set up GitHub Actions CI/CD
@@ -50,6 +55,7 @@
 - [ ] Configure ESLint, Prettier, TypeScript
 
 **Local Development**
+
 - [ ] Create docker-compose.yml (Postgres, Redis, Typesense, MailHog, MinIO)
 - [ ] Start Docker services: `docker-compose up -d`
 - [ ] Verify all services are healthy
@@ -59,6 +65,7 @@
 ### 📦 Phase 1: Core Packages (Week 1-2)
 
 **Database Package (@repo/database)**
+
 - [ ] Initialize Prisma: `pnpm prisma init`
 - [ ] Define complete schema (Users, Projects, Events, Stats, etc.)
 - [ ] Create initial migration: `pnpm prisma migrate dev --name init`
@@ -67,6 +74,7 @@
 - [ ] Test with Prisma Studio: `pnpm prisma studio`
 
 **Shared Packages**
+
 - [ ] @repo/core - Business logic (scoring, validators)
 - [ ] @repo/types - TypeScript interfaces and types
 - [ ] @repo/utils - Utility functions (string, date, etc.)
@@ -75,6 +83,7 @@
 - [ ] @repo/typescript-config - Shared tsconfig.json
 
 **Testing Setup**
+
 - [ ] Configure Jest for backend
 - [ ] Configure Vitest for frontend
 - [ ] Set up test database
@@ -86,6 +95,7 @@
 ### 🔧 Phase 2: Backend API (Week 3-6)
 
 **Week 3: Auth & Users**
+
 - [ ] NestJS project setup in apps/api
 - [ ] Auth module: JWT + refresh tokens
 - [ ] GitHub OAuth integration
@@ -97,6 +107,7 @@
 - [ ] Write integration tests
 
 **Week 4: GitHub Integration**
+
 - [ ] GitHub API client with token rotation
 - [ ] Sync worker (BullMQ processor)
 - [ ] Rate limit handling (5 tokens, round-robin)
@@ -106,6 +117,7 @@
 - [ ] Test with real GitHub data
 
 **Week 5: Search & Projects**
+
 - [ ] Typesense client configuration
 - [ ] Define search schemas (users, projects)
 - [ ] Indexing worker processor
@@ -115,6 +127,7 @@
 - [ ] File upload to S3/R2
 
 **Week 6: Gamification & Notifications**
+
 - [ ] XP calculation service
 - [ ] Achievement definitions
 - [ ] Leaderboard with Redis sorted sets
@@ -128,6 +141,7 @@
 ### 🎨 Phase 3: Frontend (Week 7-14)
 
 **Week 7-8: Design System**
+
 - [ ] Next.js 15 project setup in apps/web
 - [ ] Tailwind CSS configuration
 - [ ] UI package (@repo/ui) with Storybook
@@ -138,6 +152,7 @@
 - [ ] Accessibility testing (ARIA, keyboard nav)
 
 **Week 9-10: Public Pages**
+
 - [ ] Landing page with hero section
 - [ ] Projects list with filters
 - [ ] Project detail page
@@ -148,6 +163,7 @@
 - [ ] SEO metadata for all pages
 
 **Week 11-12: Dashboard & Auth**
+
 - [ ] Login page with OAuth buttons
 - [ ] Signup flow with email verification
 - [ ] Password reset flow
@@ -158,6 +174,7 @@
 - [ ] Auth context and protected routes
 
 **Week 13-14: Advanced Features**
+
 - [ ] Portfolio builder with drag-and-drop
 - [ ] Real-time activity feed (Pusher)
 - [ ] Infinite scroll implementation
@@ -171,6 +188,7 @@
 ### 🧪 Phase 4: Testing & Optimization (Week 15-20)
 
 **Week 15-16: Testing**
+
 - [ ] Unit tests (80%+ coverage)
 - [ ] Integration tests for all API endpoints
 - [ ] E2E tests with Playwright (critical flows)
@@ -179,6 +197,7 @@
 - [ ] Security testing (OWASP ZAP)
 
 **Week 17-18: Monitoring**
+
 - [ ] Prometheus metrics instrumentation
 - [ ] Grafana dashboards (API, DB, Queue)
 - [ ] Jaeger distributed tracing
@@ -187,6 +206,7 @@
 - [ ] Alert rules (PagerDuty + Slack)
 
 **Week 19-20: Optimization**
+
 - [ ] Database query optimization
 - [ ] Add missing indexes
 - [ ] API response time < 500ms (p95)
@@ -200,6 +220,7 @@
 ### 🚀 Phase 5: Launch (Week 21-24)
 
 **Week 21: Staging**
+
 - [ ] Deploy API to Fly.io staging
 - [ ] Deploy frontend to Vercel staging
 - [ ] Deploy workers to Fly.io
@@ -209,6 +230,7 @@
 - [ ] Load tests against staging
 
 **Week 22: Production Prep**
+
 - [ ] Production infrastructure setup
 - [ ] Database backups configured
 - [ ] CDN caching rules
@@ -218,6 +240,7 @@
 - [ ] Runbooks written
 
 **Week 23: Beta Launch**
+
 - [ ] Deploy to production
 - [ ] Smoke tests
 - [ ] Invite 50-100 beta users
@@ -227,6 +250,7 @@
 - [ ] Iterate on UX
 
 **Week 24: Public Launch**
+
 - [ ] Remove beta restrictions
 - [ ] Marketing materials ready
 - [ ] Social media announcement
@@ -240,6 +264,7 @@
 ## Daily Workflow Checklist
 
 **Morning**
+
 - [ ] Pull latest changes: `git pull origin develop`
 - [ ] Install dependencies: `pnpm install`
 - [ ] Start Docker services: `docker-compose up -d`
@@ -248,6 +273,7 @@
 - [ ] Review monitoring dashboards
 
 **Development**
+
 - [ ] Create feature branch: `git checkout -b feature/name`
 - [ ] Write tests first (TDD)
 - [ ] Implement feature
@@ -257,6 +283,7 @@
 - [ ] Commit with conventional commits
 
 **End of Day**
+
 - [ ] Push changes: `git push`
 - [ ] Create/update PR
 - [ ] Update task board
@@ -268,6 +295,7 @@
 ## Critical Path Items (Must Complete)
 
 ### Week 1-2 (Foundation)
+
 1. ✅ Monorepo setup
 2. ✅ Database schema
 3. ✅ Shared packages
@@ -275,6 +303,7 @@
 5. ⏳ Users module
 
 ### Week 3-6 (Backend)
+
 1. GitHub OAuth + Sync
 2. Search with Typesense
 3. Projects & Events CRUD
@@ -282,6 +311,7 @@
 5. Notifications
 
 ### Week 7-14 (Frontend)
+
 1. Design system (20+ components)
 2. Public pages (Landing, Projects, Events)
 3. Dashboard + Auth pages
@@ -289,6 +319,7 @@
 5. Mobile responsive
 
 ### Week 15-20 (Quality)
+
 1. 80%+ test coverage
 2. Load testing (1000 users)
 3. Monitoring dashboards
@@ -296,6 +327,7 @@
 5. Security audit
 
 ### Week 21-24 (Launch)
+
 1. Staging deployment
 2. Beta testing (50-100 users)
 3. Production deployment
@@ -349,6 +381,7 @@ vercel --prod               # Deploy to Vercel
 ## Success Metrics
 
 **Technical KPIs**
+
 - [ ] API uptime > 99.9%
 - [ ] API p95 latency < 500ms
 - [ ] Page load time < 2s
@@ -357,6 +390,7 @@ vercel --prod               # Deploy to Vercel
 - [ ] Zero critical security issues
 
 **Business KPIs**
+
 - [ ] 100+ beta users
 - [ ] 1000+ registered users (Month 1)
 - [ ] 50+ GitHub syncs/day
@@ -365,6 +399,7 @@ vercel --prod               # Deploy to Vercel
 - [ ] DAU/MAU ratio > 30%
 
 **DevOps KPIs**
+
 - [ ] Daily deployments
 - [ ] Lead time < 1 day
 - [ ] MTTR < 1 hour
@@ -374,13 +409,13 @@ vercel --prod               # Deploy to Vercel
 
 ## Risk Mitigation
 
-| Risk | Probability | Impact | Mitigation |
-|------|------------|--------|------------|
-| GitHub rate limits | High | Medium | Token rotation, caching, backoff |
-| Database bottleneck | Medium | High | Read replicas, query optimization |
-| High costs | Medium | Medium | Managed services, cost monitoring |
-| Security breach | Low | Critical | Security audit, penetration testing |
-| Low user adoption | Medium | High | Beta testing, user feedback |
+| Risk                | Probability | Impact   | Mitigation                          |
+| ------------------- | ----------- | -------- | ----------------------------------- |
+| GitHub rate limits  | High        | Medium   | Token rotation, caching, backoff    |
+| Database bottleneck | Medium      | High     | Read replicas, query optimization   |
+| High costs          | Medium      | Medium   | Managed services, cost monitoring   |
+| Security breach     | Low         | Critical | Security audit, penetration testing |
+| Low user adoption   | Medium      | High     | Beta testing, user feedback         |
 
 ---
 

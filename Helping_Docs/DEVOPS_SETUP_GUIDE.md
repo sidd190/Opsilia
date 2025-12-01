@@ -1,4 +1,5 @@
 # DevOps Setup Guide
+
 ## Docker, Testing & Observability Environment
 
 This guide walks you through setting up a complete local development environment with Docker, testing infrastructure, and observability tools.
@@ -8,6 +9,7 @@ This guide walks you through setting up a complete local development environment
 ## Overview
 
 **What you'll set up:**
+
 - Local development environment (Docker Compose)
 - Testing infrastructure (Unit, Integration, E2E)
 - Observability stack (Prometheus, Grafana, Jaeger, Loki)
@@ -25,7 +27,7 @@ This guide walks you through setting up a complete local development environment
 Create `docker-compose.yml` in project root:
 
 ```yaml
-version: '3.8'
+version: "3.8"
 
 services:
   # PostgreSQL Database
@@ -84,10 +86,18 @@ services:
     image: mailhog/mailhog:latest
     container_name: opsilia-mailhog
     ports:
-      - "1025:1025"  # SMTP
-      - "8025:8025"  # Web UI
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8025"]
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://localhost:8025",
+        ]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -101,8 +111,8 @@ services:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
     ports:
-      - "9000:9000"  # API
-      - "9001:9001"  # Console
+      - "9000:9000" # API
+      - "9001:9001" # Console
     volumes:
       - minio_data:/data
     healthcheck:
@@ -228,7 +238,7 @@ open http://localhost:9001
 Create `docker-compose.monitoring.yml`:
 
 ```yaml
-version: '3.8'
+version: "3.8"
 
 services:
   # Prometheus (Metrics)
@@ -242,10 +252,10 @@ services:
       - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml
       - prometheus_data:/prometheus
     command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
-      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+      - "--web.console.templates=/usr/share/prometheus/consoles"
     networks:
       - opsilia-network
 
@@ -277,8 +287,8 @@ services:
       - "6831:6831/udp"
       - "6832:6832/udp"
       - "5778:5778"
-      - "16686:16686"  # UI
-      - "14268:14268"  # Collector
+      - "16686:16686" # UI
+      - "14268:14268" # Collector
       - "14250:14250"
       - "9411:9411"
     environment:
@@ -323,8 +333,8 @@ services:
       - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
       - alertmanager_data:/alertmanager
     command:
-      - '--config.file=/etc/alertmanager/alertmanager.yml'
-      - '--storage.path=/alertmanager'
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
     networks:
       - opsilia-network
 
@@ -335,9 +345,9 @@ services:
     ports:
       - "9100:9100"
     command:
-      - '--path.procfs=/host/proc'
-      - '--path.sysfs=/host/sys'
-      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
@@ -385,63 +395,66 @@ networks:
 ### Step 2: Create Monitoring Configs
 
 Create directory structure:
+
 ```bash
 mkdir -p monitoring/{prometheus,grafana,loki,promtail,alertmanager}
 mkdir -p monitoring/grafana/{provisioning/datasources,provisioning/dashboards,dashboards}
 ```
 
 **monitoring/prometheus/prometheus.yml:**
+
 ```yaml
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
   external_labels:
-    cluster: 'opsilia-dev'
-    environment: 'development'
+    cluster: "opsilia-dev"
+    environment: "development"
 
 alerting:
   alertmanagers:
     - static_configs:
-        - targets: ['alertmanager:9093']
+        - targets: ["alertmanager:9093"]
 
 rule_files:
-  - 'alerts.yml'
+  - "alerts.yml"
 
 scrape_configs:
   # API metrics
-  - job_name: 'api'
+  - job_name: "api"
     static_configs:
-      - targets: ['host.docker.internal:3000']
-    metrics_path: '/metrics'
+      - targets: ["host.docker.internal:3000"]
+    metrics_path: "/metrics"
 
   # Workers metrics
-  - job_name: 'workers'
+  - job_name: "workers"
     static_configs:
-      - targets: ['host.docker.internal:3001']
-    metrics_path: '/metrics'
+      - targets: ["host.docker.internal:3001"]
+    metrics_path: "/metrics"
 
   # Prometheus itself
-  - job_name: 'prometheus'
+  - job_name: "prometheus"
     static_configs:
-      - targets: ['localhost:9090']
+      - targets: ["localhost:9090"]
 
   # Node Exporter
-  - job_name: 'node'
+  - job_name: "node"
     static_configs:
-      - targets: ['node-exporter:9100']
+      - targets: ["node-exporter:9100"]
 
   # Postgres Exporter
-  - job_name: 'postgres'
+  - job_name: "postgres"
     static_configs:
-      - targets: ['postgres-exporter:9187']
+      - targets: ["postgres-exporter:9187"]
 
   # Redis Exporter
-  - job_name: 'redis'
+  - job_name: "redis"
     static_configs:
-      - targets: ['redis-exporter:9121']
+      - targets: ["redis-exporter:9121"]
 ```
 
 **monitoring/prometheus/alerts.yml:**
+
 ```yaml
 groups:
   - name: api_alerts
@@ -467,6 +480,7 @@ groups:
 ```
 
 **monitoring/grafana/provisioning/datasources/datasources.yml:**
+
 ```yaml
 apiVersion: 1
 
@@ -492,6 +506,7 @@ datasources:
 ```
 
 **monitoring/loki/loki-config.yml:**
+
 ```yaml
 auth_enabled: false
 
@@ -559,6 +574,7 @@ open http://localhost:16686 # Jaeger
 ### Step 1: Backend Testing Setup
 
 **Install dependencies:**
+
 ```bash
 cd apps/api
 pnpm add -D jest @types/jest ts-jest
@@ -567,21 +583,18 @@ pnpm add -D @nestjs/testing
 ```
 
 **Create jest.config.js:**
+
 ```javascript
 module.exports = {
-  moduleFileExtensions: ['js', 'json', 'ts'],
-  rootDir: 'src',
-  testRegex: '.*\\.spec\\.ts$',
+  moduleFileExtensions: ["js", "json", "ts"],
+  rootDir: "src",
+  testRegex: ".*\\.spec\\.ts$",
   transform: {
-    '^.+\\.(t|j)s$': 'ts-jest',
+    "^.+\\.(t|j)s$": "ts-jest",
   },
-  collectCoverageFrom: [
-    '**/*.(t|j)s',
-    '!**/*.spec.ts',
-    '!**/node_modules/**',
-  ],
-  coverageDirectory: '../coverage',
-  testEnvironment: 'node',
+  collectCoverageFrom: ["**/*.(t|j)s", "!**/*.spec.ts", "!**/node_modules/**"],
+  coverageDirectory: "../coverage",
+  testEnvironment: "node",
   coverageThreshold: {
     global: {
       branches: 80,
@@ -594,10 +607,11 @@ module.exports = {
 ```
 
 **Create test/setup.ts:**
+
 ```typescript
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
-import { PrismaService } from '../src/database/prisma.service';
+import { Test, TestingModule } from "@nestjs/testing";
+import { INestApplication } from "@nestjs/common";
+import { PrismaService } from "../src/database/prisma.service";
 
 export async function createTestApp(): Promise<INestApplication> {
   const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -610,8 +624,8 @@ export async function createTestApp(): Promise<INestApplication> {
 }
 
 export async function cleanupDatabase(prisma: PrismaService) {
-  const tables = ['User', 'Project', 'Event'];
-  
+  const tables = ["User", "Project", "Event"];
+
   for (const table of tables) {
     await prisma[table.toLowerCase()].deleteMany();
   }
@@ -630,6 +644,7 @@ afterAll(async () => {
 ### Step 2: Frontend Testing Setup
 
 **Install dependencies:**
+
 ```bash
 cd apps/web
 pnpm add -D vitest @vitest/ui
@@ -639,31 +654,27 @@ pnpm add -D jsdom
 ```
 
 **Create vitest.config.ts:**
+
 ```typescript
-import { defineConfig } from 'vitest/config';
-import react from '@vitejs/plugin-react';
-import path from 'path';
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+import path from "path";
 
 export default defineConfig({
   plugins: [react()],
   test: {
-    environment: 'jsdom',
+    environment: "jsdom",
     globals: true,
-    setupFiles: ['./test/setup.ts'],
+    setupFiles: ["./test/setup.ts"],
     coverage: {
-      provider: 'v8',
-      reporter: ['text', 'json', 'html'],
-      exclude: [
-        'node_modules/',
-        'test/',
-        '**/*.spec.ts',
-        '**/*.test.ts',
-      ],
+      provider: "v8",
+      reporter: ["text", "json", "html"],
+      exclude: ["node_modules/", "test/", "**/*.spec.ts", "**/*.test.ts"],
     },
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      "@": path.resolve(__dirname, "./src"),
     },
   },
 });
@@ -672,6 +683,7 @@ export default defineConfig({
 ### Step 3: E2E Testing Setup
 
 **Install Playwright:**
+
 ```bash
 cd apps/web
 pnpm add -D @playwright/test
@@ -679,37 +691,38 @@ pnpm exec playwright install
 ```
 
 **Create playwright.config.ts:**
+
 ```typescript
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
-  testDir: './e2e',
+  testDir: "./e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
-  reporter: 'html',
+  reporter: "html",
   use: {
-    baseURL: 'http://localhost:3001',
-    trace: 'on-first-retry',
+    baseURL: "http://localhost:3001",
+    trace: "on-first-retry",
   },
   projects: [
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
     },
     {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
+      name: "firefox",
+      use: { ...devices["Desktop Firefox"] },
     },
     {
-      name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
+      name: "webkit",
+      use: { ...devices["Desktop Safari"] },
     },
   ],
   webServer: {
-    command: 'pnpm dev',
-    url: 'http://localhost:3001',
+    command: "pnpm dev",
+    url: "http://localhost:3001",
     reuseExistingServer: !process.env.CI,
   },
 });
@@ -739,7 +752,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'pnpm'
+          cache: "pnpm"
       - run: pnpm install
       - run: pnpm lint
       - run: pnpm type-check
@@ -774,7 +787,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'pnpm'
+          cache: "pnpm"
       - run: pnpm install
       - run: pnpm prisma migrate deploy
         env:
@@ -845,6 +858,7 @@ docker-compose -f docker-compose.monitoring.yml down
 ## Troubleshooting
 
 **Services won't start:**
+
 ```bash
 # Check logs
 docker-compose logs <service-name>
@@ -858,6 +872,7 @@ docker-compose up -d
 ```
 
 **Tests failing:**
+
 ```bash
 # Check test database
 psql postgresql://postgres:postgres@localhost:5432/test
@@ -870,6 +885,7 @@ pnpm test --clearCache
 ```
 
 **Monitoring not showing data:**
+
 ```bash
 # Check if metrics endpoint is working
 curl http://localhost:3000/metrics

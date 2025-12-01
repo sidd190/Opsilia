@@ -9,56 +9,68 @@
 ## Day 1: Setup & Infrastructure (6 issues)
 
 ### Issue #1: Docker Compose Setup
+
 **Assignee:** Dev 1  
 **Time:** 2 hours  
 **Description:** Create docker-compose.yml with Postgres, Redis, Typesense, MailHog, MinIO  
 **Acceptance:**
+
 - [ ] All services start with `docker-compose up -d`
 - [ ] Health checks passing
 - [ ] .env.example created
 
 ### Issue #2: Prisma Schema - Core Models
+
 **Assignee:** Dev 1  
 **Time:** 3 hours  
 **Description:** Define User, Company, Project, Job, Application models  
 **Acceptance:**
+
 - [ ] Schema includes both developer and employer models
 - [ ] Relationships defined
 - [ ] Enums for roles (DEVELOPER, EMPLOYER, ADMIN)
 - [ ] Migration created
 
 ### Issue #3: NestJS Project Setup
+
 **Assignee:** Dev 1  
 **Time:** 2 hours  
 **Description:** Initialize NestJS in apps/api with module structure  
 **Acceptance:**
+
 - [ ] Project runs on port 3001
 - [ ] Swagger configured
 - [ ] Health check endpoint working
 
 ### Issue #4: Next.js Project Setup
+
 **Assignee:** Dev 2  
 **Time:** 2 hours  
 **Description:** Initialize Next.js 15 in apps/web with App Router  
 **Acceptance:**
+
 - [ ] Project runs on port 3000
 - [ ] Tailwind configured
 - [ ] Basic layout created
 
 ### Issue #5: CI/CD Pipeline
+
 **Assignee:** Dev 2  
 **Time:** 2 hours  
 **Description:** GitHub Actions for lint, test, build  
 **Acceptance:**
+
 - [ ] Runs on PR and push to develop
 - [ ] Linting passes
 - [ ] Type checking passes
 
 ### Issue #6: Shared Packages Setup
+
 **Assignee:** Dev 2  
 **Time:** 1 hour  
 **Description:** Initialize @repo/types, @repo/utils, @repo/validators  
 **Acceptance:**
+
 - [ ] Package.json files created
 - [ ] Basic exports working
 - [ ] Imported in apps
@@ -68,60 +80,72 @@
 ## Day 2-3: Authentication & Users (8 issues)
 
 ### Issue #7: Auth Module - JWT Service
+
 **Assignee:** Dev 1  
 **Time:** 3 hours  
 **Description:** JWT token generation, validation, refresh tokens  
 **Acceptance:**
+
 - [ ] Generate access token (15min expiry)
 - [ ] Generate refresh token (7d expiry)
 - [ ] Token validation middleware
 - [ ] Unit tests
 
 ### Issue #8: Auth Module - GitHub OAuth
+
 **Assignee:** Dev 1  
 **Time:** 4 hours  
 **Description:** GitHub OAuth flow for developers  
 **Acceptance:**
+
 - [ ] OAuth callback endpoint
 - [ ] Token exchange
 - [ ] User creation/update
 - [ ] Store GitHub token for sync
 
 ### Issue #9: Auth Module - Password Auth
+
 **Assignee:** Dev 1  
 **Time:** 2 hours  
 **Description:** Email/password login for employers  
 **Acceptance:**
+
 - [ ] Password hashing (bcrypt)
 - [ ] Login endpoint
 - [ ] Register endpoint
 - [ ] Password validation
 
 ### Issue #10: Users API - Developer Profile
+
 **Assignee:** Dev 1  
 **Time:** 3 hours  
 **Description:** CRUD endpoints for developer profiles  
 **Acceptance:**
+
 - [ ] GET /users/:id
 - [ ] PUT /users/:id
 - [ ] Profile includes GitHub stats placeholder
 - [ ] Integration tests
 
 ### Issue #11: Users API - Company Profile
+
 **Assignee:** Dev 1  
 **Time:** 3 hours  
 **Description:** CRUD endpoints for company profiles  
 **Acceptance:**
+
 - [ ] GET /companies/:id
 - [ ] PUT /companies/:id
 - [ ] POST /companies (registration)
 - [ ] Integration tests
 
 ### Issue #12: Auth UI - Login/Signup Pages
+
 **Assignee:** Dev 2  
 **Time:** 4 hours  
 **Description:** Login and signup pages for both user types  
 **Acceptance:**
+
 - [ ] /login page with email/password
 - [ ] /signup page with role selection (Developer/Employer)
 - [ ] GitHub OAuth button for developers
@@ -129,20 +153,24 @@
 - [ ] Error handling
 
 ### Issue #13: Auth Context & Protected Routes
+
 **Assignee:** Dev 2  
 **Time:** 3 hours  
 **Description:** Auth context provider and middleware  
 **Acceptance:**
+
 - [ ] AuthProvider with user state
 - [ ] useAuth hook
 - [ ] Middleware for protected routes
 - [ ] Redirect logic
 
 ### Issue #14: Design System - Core Components
+
 **Assignee:** Dev 2  
 **Time:** 4 hours  
 **Description:** Button, Input, Card, Modal components  
 **Acceptance:**
+
 - [ ] Button with variants (primary, secondary, ghost)
 - [ ] Input with validation states
 - [ ] Card component
@@ -154,10 +182,12 @@
 ## Day 4-5: Core Features (8 issues)
 
 ### Issue #15: Projects API - CRUD
+
 **Assignee:** Dev 1  
 **Time:** 3 hours  
 **Description:** Project management for developers  
 **Acceptance:**
+
 - [ ] POST /projects
 - [ ] GET /projects (list with filters)
 - [ ] GET /projects/:id
@@ -165,10 +195,12 @@
 - [ ] DELETE /projects/:id
 
 ### Issue #16: Jobs API - CRUD
+
 **Assignee:** Dev 1  
 **Time:** 3 hours  
 **Description:** Job posting for employers  
 **Acceptance:**
+
 - [ ] POST /jobs (employer only)
 - [ ] GET /jobs (list with filters)
 - [ ] GET /jobs/:id
@@ -176,10 +208,12 @@
 - [ ] DELETE /jobs/:id
 
 ### Issue #17: GitHub Sync Worker - Basic
+
 **Assignee:** Dev 1  
 **Time:** 4 hours  
 **Description:** BullMQ worker to fetch GitHub stats  
 **Acceptance:**
+
 - [ ] Worker processor created
 - [ ] Fetch user repos, commits, PRs
 - [ ] Store in database
@@ -187,20 +221,24 @@
 - [ ] Job retry logic
 
 ### Issue #18: Applications API
+
 **Assignee:** Dev 1  
 **Time:** 3 hours  
 **Description:** Job application system  
 **Acceptance:**
+
 - [ ] POST /applications (developer applies to job)
 - [ ] GET /applications (list for user)
 - [ ] GET /jobs/:id/applications (employer views)
 - [ ] PATCH /applications/:id/status (employer updates)
 
 ### Issue #19: Projects UI - List & Detail
+
 **Assignee:** Dev 2  
 **Time:** 4 hours  
 **Description:** Projects pages for developers  
 **Acceptance:**
+
 - [ ] /projects page with grid/list view
 - [ ] /projects/:id detail page
 - [ ] /projects/new create page
@@ -208,10 +246,12 @@
 - [ ] Responsive design
 
 ### Issue #20: Jobs UI - List & Detail
+
 **Assignee:** Dev 2  
 **Time:** 4 hours  
 **Description:** Jobs pages for both user types  
 **Acceptance:**
+
 - [ ] /jobs page with list view
 - [ ] /jobs/:id detail page
 - [ ] /jobs/new create page (employer only)
@@ -219,10 +259,12 @@
 - [ ] Apply button (developer only)
 
 ### Issue #21: Landing Page
+
 **Assignee:** Dev 2  
 **Time:** 4 hours  
 **Description:** Homepage with hero and features  
 **Acceptance:**
+
 - [ ] Hero section
 - [ ] Features showcase
 - [ ] CTA buttons (For Developers / For Employers)
@@ -230,10 +272,12 @@
 - [ ] Responsive design
 
 ### Issue #22: Navigation & Layout
+
 **Assignee:** Dev 2  
 **Time:** 3 hours  
 **Description:** Header, footer, sidebar components  
 **Acceptance:**
+
 - [ ] Header with navigation
 - [ ] Different nav for Developer/Employer
 - [ ] Footer with links
@@ -244,40 +288,48 @@
 ## Day 6-7: Search & AI Foundation (8 issues)
 
 ### Issue #23: Typesense Setup
+
 **Assignee:** Dev 1  
 **Time:** 2 hours  
 **Description:** Configure Typesense collections  
 **Acceptance:**
+
 - [ ] Users collection schema
 - [ ] Jobs collection schema
 - [ ] Projects collection schema
 - [ ] Test indexing working
 
 ### Issue #24: Search API - Users
+
 **Assignee:** Dev 1  
 **Time:** 3 hours  
 **Description:** Search developers endpoint  
 **Acceptance:**
+
 - [ ] GET /search/users?q=&skills=&location=
 - [ ] Typesense integration
 - [ ] Faceted filters
 - [ ] Pagination
 
 ### Issue #25: Search API - Jobs
+
 **Assignee:** Dev 1  
 **Time:** 3 hours  
 **Description:** Search jobs endpoint  
 **Acceptance:**
+
 - [ ] GET /search/jobs?q=&skills=&location=
 - [ ] Typesense integration
 - [ ] Salary range filter
 - [ ] Pagination
 
 ### Issue #26: Embeddings Service - Setup
+
 **Assignee:** Dev 1  
 **Time:** 4 hours  
 **Description:** OpenAI embeddings integration  
 **Acceptance:**
+
 - [ ] OpenAI client configured
 - [ ] Generate embeddings for user profiles
 - [ ] Generate embeddings for job descriptions
@@ -285,10 +337,12 @@
 - [ ] Batch processing
 
 ### Issue #27: Matching Service - Basic Algorithm
+
 **Assignee:** Dev 1  
 **Time:** 4 hours  
 **Description:** Simple matching algorithm  
 **Acceptance:**
+
 - [ ] Calculate skill match score
 - [ ] Calculate experience match score
 - [ ] Combine scores with weights
@@ -296,10 +350,12 @@
 - [ ] Cache results in Redis
 
 ### Issue #28: Search UI - Developers
+
 **Assignee:** Dev 2  
 **Time:** 4 hours  
 **Description:** Search page for employers to find developers  
 **Acceptance:**
+
 - [ ] /search/developers page
 - [ ] Search bar with autocomplete
 - [ ] Filters (skills, location, experience)
@@ -307,10 +363,12 @@
 - [ ] Pagination
 
 ### Issue #29: Search UI - Jobs
+
 **Assignee:** Dev 2  
 **Time:** 4 hours  
 **Description:** Search page for developers to find jobs  
 **Acceptance:**
+
 - [ ] /search/jobs page
 - [ ] Search bar with autocomplete
 - [ ] Filters (skills, location, salary, remote)
@@ -318,10 +376,12 @@
 - [ ] Save job functionality
 
 ### Issue #30: Dashboard - Basic
+
 **Assignee:** Dev 2  
 **Time:** 4 hours  
 **Description:** Dashboard for both user types  
 **Acceptance:**
+
 - [ ] /dashboard route
 - [ ] Developer dashboard: stats, recent projects, job matches
 - [ ] Employer dashboard: posted jobs, applications, candidate matches
@@ -350,9 +410,11 @@ Use these labels in GitHub:
 ## Assignment Strategy
 
 ### Dev 1 (Backend Focus) - 15 issues
+
 - Issues: #1, #2, #3, #7, #8, #9, #10, #11, #15, #16, #17, #18, #23, #24, #25, #26, #27
 
 ### Dev 2 (Frontend Focus) - 15 issues
+
 - Issues: #4, #5, #6, #12, #13, #14, #19, #20, #21, #22, #28, #29, #30
 
 ---
@@ -372,6 +434,7 @@ Use these labels in GitHub:
 ## Success Criteria
 
 By end of Week 1:
+
 - [ ] All 30 issues closed
 - [ ] Auth working (both user types)
 - [ ] Projects & Jobs CRUD working
@@ -386,6 +449,7 @@ By end of Week 1:
 ## Blockers & Dependencies
 
 **Dependencies:**
+
 - #12 depends on #7, #8, #9 (Auth UI needs Auth API)
 - #19 depends on #15 (Projects UI needs Projects API)
 - #20 depends on #16 (Jobs UI needs Jobs API)
@@ -395,6 +459,7 @@ By end of Week 1:
 - #29 depends on #25 (Jobs search UI needs Jobs search API)
 
 **Mitigation:**
+
 - Use mock data for frontend while waiting for APIs
 - Backend dev prioritizes API endpoints first
 - Frontend dev builds components in parallel
@@ -404,6 +469,7 @@ By end of Week 1:
 ## Next Week Preview
 
 **Week 2 Focus:**
+
 - LLM features (job description generation, resume enhancement)
 - Advanced matching with vector similarity
 - Employer ATS features
@@ -414,8 +480,8 @@ By end of Week 1:
 
 ---
 
-**Start Date:** ___________  
-**End Date:** ___________  
+**Start Date:** \***\*\_\_\_\*\***  
+**End Date:** \***\*\_\_\_\*\***  
 **Status:** 🚧 In Progress
 
 **Track progress:** [GitHub Project Board](https://github.com/sidd190/Opsilia/projects)

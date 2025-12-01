@@ -41,17 +41,17 @@ graph LR
     COMP --> HOOKS
     HOOKS --> STORE
     COMP --> UI
-    
+
     AUTH --> DB
     USERS --> DB
     GITHUB --> DB
     SEARCH --> DB
     MATCH --> CORE
-    
+
     SYNC --> DB
     INDEX --> DB
     SCORE --> CORE
-    
+
     AUTH --> TYPES
     USERS --> TYPES
     GITHUB --> VALID
@@ -61,42 +61,42 @@ graph LR
 
 ### Backend Modules (NestJS)
 
-| Module | Responsibility | Dependencies | Endpoints |
-|--------|---------------|--------------|-----------|
-| **Auth** | JWT, OAuth, 2FA, Sessions | Passport, bcrypt | POST /auth/login, /auth/register |
-| **Users** | User CRUD, Profile, Portfolio | Prisma | GET/PUT /users/:id |
-| **GitHub** | OAuth, Sync, Stats | Octokit | POST /github/sync |
-| **LeetCode** | Stats fetching | Axios | GET /leetcode/stats/:username |
-| **Projects** | Project CRUD, Members | Prisma | GET/POST /projects |
-| **Events** | Event CRUD, Registration | Prisma | GET/POST /events |
-| **Search** | Full-text + Semantic | Typesense, Vector DB | GET /search/users?q= |
-| **Matching** | Job matching, Scoring | ML Service | GET /matches?jobId= |
-| **Gamification** | XP, Levels, Achievements | Redis | GET /leaderboard |
-| **Notifications** | In-app, Email, Push | BullMQ, Resend | GET /notifications |
-| **Admin** | Moderation, Analytics | Prisma | GET /admin/users |
+| Module            | Responsibility                | Dependencies         | Endpoints                        |
+| ----------------- | ----------------------------- | -------------------- | -------------------------------- |
+| **Auth**          | JWT, OAuth, 2FA, Sessions     | Passport, bcrypt     | POST /auth/login, /auth/register |
+| **Users**         | User CRUD, Profile, Portfolio | Prisma               | GET/PUT /users/:id               |
+| **GitHub**        | OAuth, Sync, Stats            | Octokit              | POST /github/sync                |
+| **LeetCode**      | Stats fetching                | Axios                | GET /leetcode/stats/:username    |
+| **Projects**      | Project CRUD, Members         | Prisma               | GET/POST /projects               |
+| **Events**        | Event CRUD, Registration      | Prisma               | GET/POST /events                 |
+| **Search**        | Full-text + Semantic          | Typesense, Vector DB | GET /search/users?q=             |
+| **Matching**      | Job matching, Scoring         | ML Service           | GET /matches?jobId=              |
+| **Gamification**  | XP, Levels, Achievements      | Redis                | GET /leaderboard                 |
+| **Notifications** | In-app, Email, Push           | BullMQ, Resend       | GET /notifications               |
+| **Admin**         | Moderation, Analytics         | Prisma               | GET /admin/users                 |
 
 ### Worker Processors (BullMQ)
 
-| Worker | Trigger | Frequency | Concurrency | Retry |
-|--------|---------|-----------|-------------|-------|
-| **GitHub Sync** | Scheduled + Manual | Every 6h | 5 | 3x exponential |
-| **LeetCode Sync** | Scheduled | Daily | 10 | 3x exponential |
-| **Indexing** | Event-driven | Real-time | 20 | 3x immediate |
-| **Scoring** | Scheduled | Daily | 10 | 2x exponential |
-| **Email** | Event-driven | Real-time | 10 | 5x exponential |
-| **Analytics** | Scheduled | Hourly | 5 | 2x exponential |
-| **Leaderboard** | Scheduled | Every 5min | 1 | 1x immediate |
+| Worker            | Trigger            | Frequency  | Concurrency | Retry          |
+| ----------------- | ------------------ | ---------- | ----------- | -------------- |
+| **GitHub Sync**   | Scheduled + Manual | Every 6h   | 5           | 3x exponential |
+| **LeetCode Sync** | Scheduled          | Daily      | 10          | 3x exponential |
+| **Indexing**      | Event-driven       | Real-time  | 20          | 3x immediate   |
+| **Scoring**       | Scheduled          | Daily      | 10          | 2x exponential |
+| **Email**         | Event-driven       | Real-time  | 10          | 5x exponential |
+| **Analytics**     | Scheduled          | Hourly     | 5           | 2x exponential |
+| **Leaderboard**   | Scheduled          | Every 5min | 1           | 1x immediate   |
 
 ### Shared Packages
 
-| Package | Purpose | Exports | Used By |
-|---------|---------|---------|---------|
-| **@repo/database** | Prisma client + schema | PrismaClient, models | API, Workers |
-| **@repo/core** | Business logic | Scoring, validators | API, Workers |
-| **@repo/types** | TypeScript types | DTOs, interfaces | All apps |
-| **@repo/utils** | Utility functions | String, date helpers | All apps |
-| **@repo/validators** | Zod schemas | Input validation | API, Web |
-| **@repo/ui** | React components | Button, Card, etc. | Web, Admin |
+| Package              | Purpose                | Exports              | Used By      |
+| -------------------- | ---------------------- | -------------------- | ------------ |
+| **@repo/database**   | Prisma client + schema | PrismaClient, models | API, Workers |
+| **@repo/core**       | Business logic         | Scoring, validators  | API, Workers |
+| **@repo/types**      | TypeScript types       | DTOs, interfaces     | All apps     |
+| **@repo/utils**      | Utility functions      | String, date helpers | All apps     |
+| **@repo/validators** | Zod schemas            | Input validation     | API, Web     |
+| **@repo/ui**         | React components       | Button, Card, etc.   | Web, Admin   |
 
 ## Database Schema (Simplified)
 
@@ -108,11 +108,11 @@ erDiagram
     User ||--o{ UserAchievement : earns
     User ||--|| GitHubStats : has
     User ||--|| LeetCodeStats : has
-    
+
     Project ||--o{ ProjectMember : has
     Event ||--o{ EventAttendee : has
     Achievement ||--o{ UserAchievement : awarded
-    
+
     User {
         string id PK
         string email UK
@@ -123,7 +123,7 @@ erDiagram
         int experience
         datetime createdAt
     }
-    
+
     Project {
         string id PK
         string name
@@ -133,7 +133,7 @@ erDiagram
         enum visibility
         datetime createdAt
     }
-    
+
     Event {
         string id PK
         string title
@@ -142,7 +142,7 @@ erDiagram
         int maxAttendees
         enum status
     }
-    
+
     GitHubStats {
         string userId FK
         int commits
@@ -156,6 +156,7 @@ erDiagram
 ## API Design Patterns
 
 ### RESTful Conventions
+
 ```
 GET    /users              # List (paginated)
 GET    /users/:id          # Get one
@@ -169,6 +170,7 @@ POST   /users/:id/follow   # Actions
 ```
 
 ### Response Format
+
 ```typescript
 // Success
 {
@@ -195,15 +197,15 @@ POST   /users/:id/follow   # Actions
 
 ## Caching Strategy
 
-| Resource | Cache Location | TTL | Invalidation |
-|----------|---------------|-----|--------------|
-| User Profile | Redis | 5 min | On update |
-| GitHub Stats | Redis | 10 min | On sync |
-| LeetCode Stats | Redis | 10 min | On sync |
-| Search Results | Redis | 5 min | On index update |
-| Leaderboard | Redis | 5 min | On score update |
-| Static Assets | CDN | 1 year | On deploy |
-| API Responses | CDN | 1 min | On mutation |
+| Resource       | Cache Location | TTL    | Invalidation    |
+| -------------- | -------------- | ------ | --------------- |
+| User Profile   | Redis          | 5 min  | On update       |
+| GitHub Stats   | Redis          | 10 min | On sync         |
+| LeetCode Stats | Redis          | 10 min | On sync         |
+| Search Results | Redis          | 5 min  | On index update |
+| Leaderboard    | Redis          | 5 min  | On score update |
+| Static Assets  | CDN            | 1 year | On deploy       |
+| API Responses  | CDN            | 1 min  | On mutation     |
 
 ## Authentication Flow
 
@@ -240,7 +242,7 @@ graph LR
     PUSHER --> CLIENT1[Client 1]
     PUSHER --> CLIENT2[Client 2]
     PUSHER --> CLIENT3[Client N]
-    
+
     CLIENT1 -.Subscribe.-> PUSHER
     CLIENT2 -.Subscribe.-> PUSHER
     CLIENT3 -.Subscribe.-> PUSHER
@@ -254,11 +256,11 @@ graph TB
     APP --> LOGS[Logs<br/>Loki]
     APP --> TRACES[Traces<br/>Jaeger]
     APP --> ERRORS[Errors<br/>Sentry]
-    
+
     METRICS --> GRAFANA[Grafana<br/>Dashboards]
     LOGS --> GRAFANA
     TRACES --> GRAFANA
-    
+
     GRAFANA --> ALERTS[AlertManager]
     ALERTS --> PAGERDUTY[PagerDuty]
     ALERTS --> SLACK[Slack]
@@ -276,25 +278,25 @@ graph TB
         WORKER1[Worker 1]
         WORKER2[Worker 2]
     end
-    
+
     subgraph "Data Tier"
         PG_PRIMARY[(PostgreSQL<br/>Primary)]
         PG_REPLICA[(PostgreSQL<br/>Replica)]
         REDIS_CLUSTER[(Redis<br/>Cluster)]
     end
-    
+
     LB --> API1
     LB --> API2
     LB --> API3
-    
+
     API1 --> PG_PRIMARY
     API2 --> PG_REPLICA
     API3 --> PG_REPLICA
-    
+
     API1 --> REDIS_CLUSTER
     API2 --> REDIS_CLUSTER
     API3 --> REDIS_CLUSTER
-    
+
     WORKER1 --> PG_PRIMARY
     WORKER2 --> PG_PRIMARY
     WORKER1 --> REDIS_CLUSTER
@@ -303,16 +305,16 @@ graph TB
 
 ## Security Architecture
 
-| Layer | Implementation | Tools |
-|-------|---------------|-------|
-| **Edge** | WAF, DDoS protection | Cloudflare |
-| **Network** | VPC, Security groups | Cloud provider |
-| **Application** | Rate limiting, Input validation | NestJS Guards, Zod |
-| **Authentication** | JWT, OAuth, 2FA | Passport, Speakeasy |
-| **Authorization** | RBAC, Resource permissions | Custom guards |
-| **Data** | Encryption at rest, TLS | Database, SSL certs |
-| **Secrets** | Environment variables | Vault, Cloud secrets |
-| **Monitoring** | Audit logs, Anomaly detection | Custom + Sentry |
+| Layer              | Implementation                  | Tools                |
+| ------------------ | ------------------------------- | -------------------- |
+| **Edge**           | WAF, DDoS protection            | Cloudflare           |
+| **Network**        | VPC, Security groups            | Cloud provider       |
+| **Application**    | Rate limiting, Input validation | NestJS Guards, Zod   |
+| **Authentication** | JWT, OAuth, 2FA                 | Passport, Speakeasy  |
+| **Authorization**  | RBAC, Resource permissions      | Custom guards        |
+| **Data**           | Encryption at rest, TLS         | Database, SSL certs  |
+| **Secrets**        | Environment variables           | Vault, Cloud secrets |
+| **Monitoring**     | Audit logs, Anomaly detection   | Custom + Sentry      |
 
 ## File Structure (Detailed)
 
