@@ -1,6 +1,13 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "ui": "tui",
+  "globalEnv": [
+    "API_PORT",
+    "API_RATE_LIMIT_TTL",
+    "API_RATE_LIMIT_MAX",
+    "CORS_ORIGINS",
+    "REDIS_URL"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

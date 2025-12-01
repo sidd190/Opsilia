@@ -14,43 +14,53 @@ const meta = {
 } satisfies Meta<typeof FormField>;
 
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<typeof FormField>;
 
 export const BasicField: Story = {
-  render: () => (
+  args: {
+    label: "Email",
+    required: true,
+    children: <Input type="email" placeholder="Enter your email" />,
+  },
+  render: (args) => (
     <div className="w-96">
-      <FormField label="Email" required>
-        <Input type="email" placeholder="Enter your email" />
-      </FormField>
+      <FormField {...args} />
     </div>
   ),
-} as any;
+};
 
 export const WithError: Story = {
-  render: () => (
+  args: {
+    label: "Email",
+    required: true,
+    error: "This email is already taken",
+    children: <Input type="email" placeholder="Enter your email" />,
+  },
+  render: (args) => (
     <div className="w-96">
-      <FormField label="Email" required error="This email is already taken">
-        <Input type="email" placeholder="Enter your email" />
-      </FormField>
+      <FormField {...args} />
     </div>
   ),
-} as any;
+};
 
 export const WithHelperText: Story = {
-  render: () => (
+  args: {
+    label: "Password",
+    required: true,
+    helperText: "Must be at least 8 characters",
+    children: <Input type="password" placeholder="Enter password" />,
+  },
+  render: (args) => (
     <div className="w-96">
-      <FormField
-        label="Password"
-        required
-        helperText="Must be at least 8 characters"
-      >
-        <Input type="password" placeholder="Enter password" />
-      </FormField>
+      <FormField {...args} />
     </div>
   ),
-} as any;
+};
 
 export const CompleteForm: Story = {
+  args: {
+    children: <Input />,
+  },
   render: () => (
     <div className="w-96">
       <Form>
@@ -84,9 +94,12 @@ export const CompleteForm: Story = {
       </Form>
     </div>
   ),
-} as any;
+};
 
 export const WithValidationErrors: Story = {
+  args: {
+    children: <Input />,
+  },
   render: () => (
     <div className="w-96">
       <Form>
@@ -108,4 +121,4 @@ export const WithValidationErrors: Story = {
       </Form>
     </div>
   ),
-} as any;
+};
