@@ -57,6 +57,7 @@ apps/api/src/
 ### 1. Auth Module
 
 **Responsibilities:**
+
 - JWT access tokens (15min) + refresh tokens (7 days)
 - OAuth flows (GitHub, Discord, Google, LinkedIn)
 - Session management with Redis
@@ -65,6 +66,7 @@ apps/api/src/
 - Password reset flow
 
 **Key Endpoints:**
+
 ```typescript
 POST   /auth/register
 POST   /auth/login
@@ -100,6 +102,7 @@ POST   /auth/2fa/verify
 ```
 
 **Dependencies:**
+
 - @nestjs/jwt
 - @nestjs/passport
 - passport-jwt
@@ -109,6 +112,7 @@ POST   /auth/2fa/verify
 - speakeasy (2FA)
 
 **Testing Requirements:**
+
 - Unit tests for token generation/validation
 - Integration tests for full auth flows
 - Security tests for rate limiting
@@ -119,6 +123,7 @@ POST   /auth/2fa/verify
 ### 2. Users Module
 
 **Responsibilities:**
+
 - User CRUD operations
 - Profile management (bio, avatar, banner, links)
 - Portfolio builder (custom domains, themes)
@@ -127,6 +132,7 @@ POST   /auth/2fa/verify
 - ETag caching for profiles
 
 **Key Endpoints:**
+
 ```typescript
 GET    /users/me
 GET    /users/:id
@@ -145,6 +151,7 @@ POST   /users/portfolio/publish
 ```
 
 **Caching Strategy:**
+
 ```typescript
 // Profile cache
 Key: user:profile:{userId}
@@ -163,6 +170,7 @@ Invalidate: On follow/unfollow
 ```
 
 **Performance Optimizations:**
+
 - ETag support for GET /users/:id
 - Cursor-based pagination for lists
 - Selective field loading (exclude sensitive data)
@@ -173,6 +181,7 @@ Invalidate: On follow/unfollow
 ### 3. GitHub Integration Module
 
 **Responsibilities:**
+
 - OAuth connection
 - Stats fetching (commits, PRs, issues, repos)
 - Activity feed generation
@@ -213,9 +222,9 @@ Invalidate: On follow/unfollow
 // Concurrency: 5 workers
 // Retry: 3 attempts with exponential backoff
 
-@Processor('github-sync')
+@Processor("github-sync")
 export class GitHubSyncProcessor {
-  @Process('sync-user')
+  @Process("sync-user")
   async syncUser(job: Job<{ userId: string }>) {
     // 1. Get user's GitHub token
     // 2. Fetch data from GitHub API
@@ -245,6 +254,7 @@ export class GitHubSyncProcessor {
 ### 4. Search Module (Typesense)
 
 **Responsibilities:**
+
 - Full-text search across users, projects, events, posts
 - Faceted filtering
 - Typo tolerance
@@ -313,6 +323,7 @@ export class GitHubSyncProcessor {
 ### 5. Matching & Hireability Module
 
 **Responsibilities:**
+
 - Hireability score calculation
 - Job-to-candidate matching
 - Ranking and filtering
@@ -707,15 +718,15 @@ POST /admin/cache/invalidate
 
 ```typescript
 // Test structure
-describe('HireabilityService', () => {
-  describe('calculateScore', () => {
-    it('should calculate correct score for GitHub activity', () => {
+describe("HireabilityService", () => {
+  describe("calculateScore", () => {
+    it("should calculate correct score for GitHub activity", () => {
       // Arrange
       const user = createMockUser({ commits: 100 });
-      
+
       // Act
       const score = service.calculateScore(user);
-      
+
       // Assert
       expect(score.breakdown.github).toBe(25);
     });
@@ -724,7 +735,7 @@ describe('HireabilityService', () => {
 
 // Mock external services
 const mockGitHubService = {
-  fetchUserStats: jest.fn().mockResolvedValue(mockStats)
+  fetchUserStats: jest.fn().mockResolvedValue(mockStats),
 };
 ```
 
@@ -732,7 +743,7 @@ const mockGitHubService = {
 
 ```typescript
 // Test with real DB (test container)
-describe('UsersController (Integration)', () => {
+describe("UsersController (Integration)", () => {
   let app: INestApplication;
   let prisma: PrismaService;
 
@@ -746,13 +757,13 @@ describe('UsersController (Integration)', () => {
     prisma = app.get(PrismaService);
   });
 
-  it('GET /users/:id should return user', async () => {
+  it("GET /users/:id should return user", async () => {
     const user = await prisma.user.create({ data: mockUser });
-    
+
     const response = await request(app.getHttpServer())
       .get(`/users/${user.id}`)
       .expect(200);
-    
+
     expect(response.body.username).toBe(mockUser.username);
   });
 });
@@ -762,33 +773,33 @@ describe('UsersController (Integration)', () => {
 
 ```javascript
 // load-test.js
-import http from 'k6/http';
-import { check, sleep } from 'k6';
+import http from "k6/http";
+import { check, sleep } from "k6";
 
 export const options = {
   stages: [
-    { duration: '2m', target: 100 },   // Ramp up
-    { duration: '5m', target: 100 },   // Stay at 100 users
-    { duration: '2m', target: 1000 },  // Ramp to 1000
-    { duration: '5m', target: 1000 },  // Stay at 1000
-    { duration: '2m', target: 0 },     // Ramp down
+    { duration: "2m", target: 100 }, // Ramp up
+    { duration: "5m", target: 100 }, // Stay at 100 users
+    { duration: "2m", target: 1000 }, // Ramp to 1000
+    { duration: "5m", target: 1000 }, // Stay at 1000
+    { duration: "2m", target: 0 }, // Ramp down
   ],
   thresholds: {
-    http_req_duration: ['p(95)<500'],  // 95% under 500ms
-    http_req_failed: ['rate<0.01'],    // <1% errors
+    http_req_duration: ["p(95)<500"], // 95% under 500ms
+    http_req_failed: ["rate<0.01"], // <1% errors
   },
 };
 
 export default function () {
-  const res = http.get('https://api.example.com/users/me', {
+  const res = http.get("https://api.example.com/users/me", {
     headers: { Authorization: `Bearer ${__ENV.TOKEN}` },
   });
-  
+
   check(res, {
-    'status is 200': (r) => r.status === 200,
-    'response time < 500ms': (r) => r.timings.duration < 500,
+    "status is 200": (r) => r.status === 200,
+    "response time < 500ms": (r) => r.timings.duration < 500,
   });
-  
+
   sleep(1);
 }
 ```
@@ -1117,36 +1128,42 @@ backoff: {
 ## Milestones & Timeline
 
 ### Week 1-2: Foundation
+
 - [x] Monorepo setup
 - [x] Database schema
 - [x] Auth module
 - [x] Users module
 
 ### Week 3-4: Integrations
+
 - [ ] GitHub sync
 - [ ] LeetCode sync
 - [ ] Search integration
 - [ ] Caching layer
 
 ### Week 5-6: Features
+
 - [ ] Projects module
 - [ ] Events module
 - [ ] Gamification
 - [ ] Notifications
 
 ### Week 7-8: Advanced
+
 - [ ] Matching engine
 - [ ] Hireability scoring
 - [ ] Bootcamp system
 - [ ] Admin tools
 
 ### Week 9-10: Optimization
+
 - [ ] Load testing
 - [ ] Performance tuning
 - [ ] Security audit
 - [ ] Documentation
 
 ### Week 11-12: Launch
+
 - [ ] Staging deployment
 - [ ] Production deployment
 - [ ] Monitoring setup
@@ -1189,50 +1206,46 @@ app.use('/metrics', metricsMiddleware);
 
 ```typescript
 // API metrics
-- http_requests_total (counter)
-- http_request_duration_seconds (histogram)
-- http_requests_in_flight (gauge)
-
-// Database metrics
-- db_query_duration_seconds (histogram)
-- db_connections_active (gauge)
-- db_connections_idle (gauge)
-
-// Cache metrics
-- cache_hits_total (counter)
-- cache_misses_total (counter)
-- cache_size_bytes (gauge)
-
-// Queue metrics
-- queue_jobs_waiting (gauge)
-- queue_jobs_active (gauge)
-- queue_jobs_completed_total (counter)
-- queue_jobs_failed_total (counter)
-
-// Business metrics
-- user_registrations_total (counter)
-- github_syncs_total (counter)
-- matches_generated_total (counter)
+-http_requests_total(counter) -
+  http_request_duration_seconds(histogram) -
+  http_requests_in_flight(gauge) -
+  // Database metrics
+  db_query_duration_seconds(histogram) -
+  db_connections_active(gauge) -
+  db_connections_idle(gauge) -
+  // Cache metrics
+  cache_hits_total(counter) -
+  cache_misses_total(counter) -
+  cache_size_bytes(gauge) -
+  // Queue metrics
+  queue_jobs_waiting(gauge) -
+  queue_jobs_active(gauge) -
+  queue_jobs_completed_total(counter) -
+  queue_jobs_failed_total(counter) -
+  // Business metrics
+  user_registrations_total(counter) -
+  github_syncs_total(counter) -
+  matches_generated_total(counter);
 ```
 
 ### Logging Standards
 
 ```typescript
 // Use structured logging
-logger.info('User action', {
+logger.info("User action", {
   userId: user.id,
-  action: 'login',
-  method: 'oauth',
-  provider: 'github',
+  action: "login",
+  method: "oauth",
+  provider: "github",
   duration: 123,
   ip: request.ip,
-  userAgent: request.headers['user-agent'],
+  userAgent: request.headers["user-agent"],
 });
 
 // Include correlation IDs
-logger.info('Processing request', {
+logger.info("Processing request", {
   requestId: request.id,
-  traceId: request.headers['x-trace-id'],
+  traceId: request.headers["x-trace-id"],
 });
 ```
 

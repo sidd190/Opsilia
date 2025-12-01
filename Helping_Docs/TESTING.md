@@ -366,7 +366,7 @@ test.describe("Projects", () => {
     // Verify project is visible in list
     await page.goto("/projects");
     await expect(page.locator(".project-card")).toContainText(
-      "My Awesome Project"
+      "My Awesome Project",
     );
   });
 });
@@ -815,8 +815,8 @@ async function main() {
             username: `user${i}`,
             password: await hash("password123"),
           },
-        })
-      )
+        }),
+      ),
   );
 
   // Create projects
@@ -829,8 +829,8 @@ async function main() {
           ownerId: user.id,
           language: faker.helpers.arrayElement(["TypeScript", "Python", "Go"]),
         },
-      })
-    )
+      }),
+    ),
   );
 }
 
@@ -1000,7 +1000,7 @@ class CustomReporter {
       skipped: results.numPendingTests,
       duration: results.testResults.reduce(
         (acc, r) => acc + r.perfStats.runtime,
-        0
+        0,
       ),
       coverage: results.coverageMap?.getCoverageSummary(),
     };

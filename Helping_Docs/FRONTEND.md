@@ -92,27 +92,29 @@ export function Button({ variant, children }: ButtonProps) {
 }
 ```
 
-
 ---
 
 ## State Management Strategy
 
 ### Local State (useState)
+
 ```typescript
 // Use for: Component-specific state
 const [isOpen, setIsOpen] = useState(false);
 ```
 
 ### Server State (TanStack Query)
+
 ```typescript
 // Use for: API data
 const { data, isLoading } = useQuery({
-  queryKey: ['projects', filters],
+  queryKey: ["projects", filters],
   queryFn: () => api.getProjects(filters),
 });
 ```
 
 ### Global State (Zustand)
+
 ```typescript
 // Use for: Cross-component state
 interface AuthStore {
@@ -129,10 +131,11 @@ const useAuthStore = create<AuthStore>((set) => ({
 ```
 
 ### URL State (searchParams)
+
 ```typescript
 // Use for: Shareable state
 const searchParams = useSearchParams();
-const page = searchParams.get('page') || '1';
+const page = searchParams.get("page") || "1";
 ```
 
 ---
@@ -177,7 +180,7 @@ export function ProjectList() {
 
   if (isLoading) return <Skeleton />;
   if (error) return <ErrorState />;
-  
+
   return <div>{data.map(...)}</div>;
 }
 ```
@@ -185,16 +188,12 @@ export function ProjectList() {
 ### Infinite Scroll
 
 ```typescript
-const {
-  data,
-  fetchNextPage,
-  hasNextPage,
-  isFetchingNextPage,
-} = useInfiniteQuery({
-  queryKey: ['activities'],
-  queryFn: ({ pageParam }) => api.getActivities({ cursor: pageParam }),
-  getNextPageParam: (lastPage) => lastPage.pagination.nextCursor,
-});
+const { data, fetchNextPage, hasNextPage, isFetchingNextPage } =
+  useInfiniteQuery({
+    queryKey: ["activities"],
+    queryFn: ({ pageParam }) => api.getActivities({ cursor: pageParam }),
+    getNextPageParam: (lastPage) => lastPage.pagination.nextCursor,
+  });
 ```
 
 ---
@@ -317,22 +316,22 @@ export default function RootLayout({ children }) {
 
 ```typescript
 // Static pages (build time)
-export const dynamic = 'force-static';
+export const dynamic = "force-static";
 
 // Dynamic pages (request time)
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
 // Revalidate every 60 seconds
 export const revalidate = 60;
 
 // Cache fetch requests
-fetch('https://api.example.com/data', {
+fetch("https://api.example.com/data", {
   next: { revalidate: 3600 }, // 1 hour
 });
 
 // No cache
-fetch('https://api.example.com/data', {
-  cache: 'no-store',
+fetch("https://api.example.com/data", {
+  cache: "no-store",
 });
 ```
 
@@ -445,10 +444,10 @@ export function LoginForm() {
     <form onSubmit={handleSubmit(onSubmit)}>
       <input {...register('email')} />
       {errors.email && <span>{errors.email.message}</span>}
-      
+
       <input type="password" {...register('password')} />
       {errors.password && <span>{errors.password.message}</span>}
-      
+
       <button type="submit" disabled={isSubmitting}>
         {isSubmitting ? 'Loading...' : 'Login'}
       </button>
@@ -464,10 +463,10 @@ export function LoginForm() {
 ### Pusher Integration
 
 ```typescript
-'use client';
+"use client";
 
-import Pusher from 'pusher-js';
-import { useEffect } from 'react';
+import Pusher from "pusher-js";
+import { useEffect } from "react";
 
 export function ActivityFeed() {
   const queryClient = useQueryClient();
@@ -477,15 +476,12 @@ export function ActivityFeed() {
       cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER!,
     });
 
-    const channel = pusher.subscribe('activities');
-    
-    channel.bind('new-activity', (data: Activity) => {
-      queryClient.setQueryData(['activities'], (old: any) => ({
+    const channel = pusher.subscribe("activities");
+
+    channel.bind("new-activity", (data: Activity) => {
+      queryClient.setQueryData(["activities"], (old: any) => ({
         ...old,
-        pages: [
-          { data: [data, ...old.pages[0].data] },
-          ...old.pages,
-        ],
+        pages: [{ data: [data, ...old.pages[0].data] }, ...old.pages],
       }));
     });
 
@@ -561,27 +557,27 @@ export const useAuth = () => {
 
 ```typescript
 // middleware.ts
-import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 
 export function middleware(request: NextRequest) {
-  const token = request.cookies.get('token');
-  const isAuthPage = request.nextUrl.pathname.startsWith('/login');
-  const isProtectedPage = request.nextUrl.pathname.startsWith('/dashboard');
+  const token = request.cookies.get("token");
+  const isAuthPage = request.nextUrl.pathname.startsWith("/login");
+  const isProtectedPage = request.nextUrl.pathname.startsWith("/dashboard");
 
   if (isProtectedPage && !token) {
-    return NextResponse.redirect(new URL('/login', request.url));
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 
   if (isAuthPage && token) {
-    return NextResponse.redirect(new URL('/dashboard', request.url));
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/login', '/signup'],
+  matcher: ["/dashboard/:path*", "/login", "/signup"],
 };
 ```
 
@@ -618,29 +614,29 @@ describe('Button', () => {
 ### E2E Tests (Playwright)
 
 ```typescript
-import { test, expect } from '@playwright/test';
+import { test, expect } from "@playwright/test";
 
-test('user can login', async ({ page }) => {
-  await page.goto('/login');
-  
-  await page.fill('input[name="email"]', 'test@example.com');
-  await page.fill('input[name="password"]', 'password123');
+test("user can login", async ({ page }) => {
+  await page.goto("/login");
+
+  await page.fill('input[name="email"]', "test@example.com");
+  await page.fill('input[name="password"]', "password123");
   await page.click('button[type="submit"]');
-  
-  await expect(page).toHaveURL('/dashboard');
-  await expect(page.locator('h1')).toContainText('Dashboard');
+
+  await expect(page).toHaveURL("/dashboard");
+  await expect(page.locator("h1")).toContainText("Dashboard");
 });
 
-test('user can create project', async ({ page }) => {
+test("user can create project", async ({ page }) => {
   // Login first
-  await page.goto('/login');
+  await page.goto("/login");
   // ... login steps
-  
-  await page.goto('/projects/new');
-  await page.fill('input[name="name"]', 'My Project');
-  await page.fill('textarea[name="description"]', 'Description');
+
+  await page.goto("/projects/new");
+  await page.fill('input[name="name"]', "My Project");
+  await page.fill('textarea[name="description"]', "Description");
   await page.click('button[type="submit"]');
-  
+
   await expect(page).toHaveURL(/\/projects\/\w+/);
 });
 ```
@@ -738,28 +734,28 @@ export function ThemeToggle() {
 // app/layout.tsx
 export const metadata: Metadata = {
   title: {
-    default: 'UFC Platform',
-    template: '%s | UFC Platform',
+    default: "UFC Platform",
+    template: "%s | UFC Platform",
   },
-  description: 'Developer community and hiring platform',
-  keywords: ['developers', 'hiring', 'github', 'leetcode'],
-  authors: [{ name: 'UFC Team' }],
+  description: "Developer community and hiring platform",
+  keywords: ["developers", "hiring", "github", "leetcode"],
+  authors: [{ name: "UFC Team" }],
   openGraph: {
-    type: 'website',
-    locale: 'en_US',
-    url: 'https://ufc.example.com',
-    siteName: 'UFC Platform',
+    type: "website",
+    locale: "en_US",
+    url: "https://ufc.example.com",
+    siteName: "UFC Platform",
   },
   twitter: {
-    card: 'summary_large_image',
-    site: '@ufc',
+    card: "summary_large_image",
+    site: "@ufc",
   },
 };
 
 // app/projects/[id]/page.tsx
 export async function generateMetadata({ params }): Promise<Metadata> {
   const project = await getProject(params.id);
-  
+
   return {
     title: project.name,
     description: project.description,
@@ -875,6 +871,7 @@ export default function NotFound() {
 ## Milestones & Timeline
 
 ### Week 1-2: Setup & Design System
+
 - [ ] Next.js project setup
 - [ ] Tailwind configuration
 - [ ] Design system components (packages/ui)
@@ -882,6 +879,7 @@ export default function NotFound() {
 - [ ] Authentication UI
 
 ### Week 3-4: Public Pages
+
 - [ ] Landing page
 - [ ] Projects list/detail
 - [ ] Events list/detail
@@ -889,6 +887,7 @@ export default function NotFound() {
 - [ ] Community feed
 
 ### Week 5-6: Dashboard
+
 - [ ] Dashboard overview
 - [ ] Profile page
 - [ ] Settings page
@@ -896,6 +895,7 @@ export default function NotFound() {
 - [ ] Notifications
 
 ### Week 7-8: Advanced Features
+
 - [ ] Real-time updates
 - [ ] Infinite scroll
 - [ ] Search UI
@@ -903,6 +903,7 @@ export default function NotFound() {
 - [ ] Modals & overlays
 
 ### Week 9-10: Polish
+
 - [ ] Performance optimization
 - [ ] SEO optimization
 - [ ] Accessibility audit

@@ -1,4 +1,5 @@
 # 🚀 UFC Platform V2 - Complete Rebuild Roadmap
+
 ## Scaling to 100K Users + Full UI/UX Revamp
 
 **Timeline:** 6 months (24 weeks)  
@@ -56,6 +57,7 @@ OPSILIA/
 ```
 
 **Commands to run:**
+
 ```bash
 # Initialize monorepo
 npx create-turbo@latest ufc-v2
@@ -102,6 +104,7 @@ git push -u origin main
 ```
 
 **Services to set up:**
+
 1. **Database:** Neon Postgres (free tier: 0.5GB, then $19/month)
 2. **Cache:** Upstash Redis (free tier: 10K requests/day, then $10/month)
 3. **Storage:** Cloudflare R2 ($0.015/GB)
@@ -116,7 +119,7 @@ git push -u origin main
 
 ```yaml
 # docker-compose.yml (for local development)
-version: '3.8'
+version: "3.8"
 
 services:
   postgres:
@@ -150,8 +153,8 @@ services:
   mailhog:
     image: mailhog/mailhog
     ports:
-      - "1025:1025"  # SMTP
-      - "8025:8025"  # Web UI
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
 
   minio:
     image: minio/minio
@@ -173,6 +176,7 @@ volumes:
 ```
 
 **Set up CI/CD:**
+
 ```yaml
 # .github/workflows/ci.yml
 name: CI
@@ -192,7 +196,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'pnpm'
+          cache: "pnpm"
       - run: pnpm install
       - run: pnpm lint
       - run: pnpm type-check
@@ -225,7 +229,6 @@ jobs:
 # packages/database/prisma/schema.prisma
 ```
 
-
 ```prisma
 // Complete schema for 100K users scale
 
@@ -249,7 +252,7 @@ model User {
   password        String
   role            Role      @default(MEMBER)
   status          UserStatus @default(ACTIVE)
-  
+
   // Profile
   avatar          String?
   banner          String?
@@ -257,40 +260,40 @@ model User {
   location        String?
   timezone        String?   @default("UTC")
   website         String?
-  
+
   // Integrations
   githubId        String?   @unique
   githubUsername  String?
   leetcodeUsername String?
   discordId       String?   @unique
   twitterHandle   String?
-  
+
   // Gamification
   level           Int       @default(1)
   experience      Int       @default(0)
   coins           Int       @default(0)
   streak          Int       @default(0)
   lastStreakDate  DateTime?
-  
+
   // Portfolio
   portfolioSlug   String?   @unique
   portfolioPublic Boolean   @default(false)
   portfolioTheme  String?   @default("default")
   customDomain    String?   @unique
-  
+
   // Security
   emailVerified   DateTime?
   phoneVerified   DateTime?
   twoFactorEnabled Boolean  @default(false)
   twoFactorSecret String?
-  
+
   // Metadata
   lastLoginAt     DateTime?
   lastActiveAt    DateTime  @default(now())
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   deletedAt       DateTime?
-  
+
   // Relations
   sessions        Session[]
   githubStats     GitHubStats?
@@ -308,7 +311,7 @@ model User {
   reactions       Reaction[]
   followers       Follow[] @relation("Following")
   following       Follow[] @relation("Follower")
-  
+
   @@index([email])
   @@index([username])
   @@index([githubUsername])
@@ -327,9 +330,9 @@ model Session {
   userAgent    String?
   expiresAt    DateTime
   createdAt    DateTime @default(now())
-  
+
   user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+
   @@index([userId])
   @@index([token])
   @@index([expiresAt])
@@ -347,10 +350,10 @@ model Activity {
   visibility  Visibility   @default(PUBLIC)
   metadata    Json?
   createdAt   DateTime     @default(now())
-  
+
   user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
   reactions   Reaction[]
-  
+
   @@index([userId, createdAt])
   @@index([type, createdAt])
   @@index([createdAt(sort: Desc)])
@@ -370,11 +373,11 @@ model Post {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   publishedAt DateTime?
-  
+
   author      User @relation(fields: [authorId], references: [id])
   comments    Comment[]
   reactions   Reaction[]
-  
+
   @@index([authorId])
   @@index([slug])
   @@index([published, createdAt(sort: Desc)])
@@ -390,13 +393,13 @@ model Comment {
   content   String   @db.Text
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
+
   user      User @relation(fields: [userId], references: [id])
   post      Post? @relation(fields: [postId], references: [id])
   parent    Comment? @relation("CommentReplies", fields: [parentId], references: [id])
   replies   Comment[] @relation("CommentReplies")
   reactions Reaction[]
-  
+
   @@index([userId])
   @@index([postId])
   @@index([parentId])
@@ -410,9 +413,9 @@ model Reaction {
   targetType String
   type       String
   createdAt  DateTime @default(now())
-  
+
   user       User @relation(fields: [userId], references: [id])
-  
+
   @@unique([userId, targetId, targetType])
   @@index([targetId, targetType])
   @@map("reactions")
@@ -423,10 +426,10 @@ model Follow {
   followerId  String
   followingId String
   createdAt   DateTime @default(now())
-  
+
   follower    User @relation("Follower", fields: [followerId], references: [id])
   following   User @relation("Following", fields: [followingId], references: [id])
-  
+
   @@unique([followerId, followingId])
   @@index([followerId])
   @@index([followingId])
@@ -449,19 +452,19 @@ model Project {
   status          ProjectStatus  @default(PLANNING)
   visibility      Visibility     @default(PUBLIC)
   featured        Boolean        @default(false)
-  
+
   stars           Int            @default(0)
   forks           Int            @default(0)
   viewCount       Int            @default(0)
   memberCount     Int            @default(0)
-  
+
   ownerId         String
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
-  
+
   owner           User           @relation("ProjectOwner", fields: [ownerId], references: [id])
   members         ProjectMember[]
-  
+
   @@index([slug])
   @@index([ownerId])
   @@index([status, visibility])
@@ -476,10 +479,10 @@ model ProjectMember {
   projectId String
   role      String   @default("contributor")
   joinedAt  DateTime @default(now())
-  
+
   user      User    @relation(fields: [userId], references: [id])
   project   Project @relation(fields: [projectId], references: [id])
-  
+
   @@unique([userId, projectId])
   @@index([userId])
   @@index([projectId])
@@ -498,30 +501,30 @@ model Event {
   type                 EventType
   status               EventStatus @default(UPCOMING)
   visibility           Visibility  @default(PUBLIC)
-  
+
   startDate            DateTime
   endDate              DateTime
   timezone             String      @default("UTC")
   location             String?
   virtualUrl           String?
-  
+
   maxAttendees         Int?
   currentAttendees     Int         @default(0)
   waitlistEnabled      Boolean     @default(false)
   registrationOpen     Boolean     @default(true)
   registrationDeadline DateTime?
   requiresApproval     Boolean     @default(false)
-  
+
   tags                 String[]
   featured             Boolean     @default(false)
   creatorId            String
-  
+
   createdAt            DateTime    @default(now())
   updatedAt            DateTime    @updatedAt
-  
+
   creator              User        @relation(fields: [creatorId], references: [id])
   attendees            EventAttendee[]
-  
+
   @@index([slug])
   @@index([creatorId])
   @@index([status, startDate])
@@ -536,10 +539,10 @@ model EventAttendee {
   eventId  String
   status   AttendeeStatus @default(REGISTERED)
   joinedAt DateTime @default(now())
-  
+
   user     User  @relation(fields: [userId], references: [id])
   event    Event @relation(fields: [eventId], references: [id])
-  
+
   @@unique([userId, eventId])
   @@index([userId])
   @@index([eventId])
@@ -559,9 +562,9 @@ model GitHubStats {
   contributions Int      @default(0)
   languages     Json?
   lastSynced    DateTime @default(now())
-  
+
   user          User @relation(fields: [userId], references: [id])
-  
+
   @@index([lastSynced])
   @@index([contributions])
   @@map("github_stats")
@@ -579,9 +582,9 @@ model LeetCodeStats {
   reputation        Int      @default(0)
   acceptanceRate    Float?
   lastSynced        DateTime @default(now())
-  
+
   user              User @relation(fields: [userId], references: [id])
-  
+
   @@index([lastSynced])
   @@index([totalSolved])
   @@map("leetcode_stats")
@@ -599,9 +602,9 @@ model Achievement {
   rarity      BadgeRarity @default(COMMON)
   requirement Json
   createdAt   DateTime @default(now())
-  
+
   users       UserAchievement[]
-  
+
   @@index([category])
   @@map("achievements")
 }
@@ -612,10 +615,10 @@ model UserAchievement {
   achievementId String
   unlockedAt    DateTime    @default(now())
   progress      Json?
-  
+
   user          User        @relation(fields: [userId], references: [id])
   achievement   Achievement @relation(fields: [achievementId], references: [id])
-  
+
   @@unique([userId, achievementId])
   @@index([userId])
   @@map("user_achievements")
@@ -629,9 +632,9 @@ model Badge {
   color       String
   rarity      BadgeRarity @default(COMMON)
   createdAt   DateTime   @default(now())
-  
+
   users       UserBadge[]
-  
+
   @@map("badges")
 }
 
@@ -640,10 +643,10 @@ model UserBadge {
   userId   String
   badgeId  String
   earnedAt DateTime @default(now())
-  
+
   user     User  @relation(fields: [userId], references: [id])
   badge    Badge @relation(fields: [badgeId], references: [id])
-  
+
   @@unique([userId, badgeId])
   @@index([userId])
   @@map("user_badges")
@@ -662,10 +665,10 @@ model Bootcamp {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   createdById     String
-  
+
   participants    BootcampParticipant[]
   snapshots       BootcampSnapshot[]
-  
+
   @@index([status, startDate])
   @@index([endDate])
   @@map("bootcamps")
@@ -681,9 +684,9 @@ model BootcampParticipant {
   progressStats   Json?
   finalRank       Int?
   finalPoints     Int      @default(0)
-  
+
   bootcamp        Bootcamp @relation(fields: [bootcampId], references: [id], onDelete: Cascade)
-  
+
   @@unique([bootcampId, userId])
   @@index([bootcampId, finalPoints])
   @@map("bootcamp_participants")
@@ -697,9 +700,9 @@ model BootcampSnapshot {
   points          Int      @default(0)
   rank            Int?
   capturedAt      DateTime @default(now())
-  
+
   bootcamp        Bootcamp @relation(fields: [bootcampId], references: [id], onDelete: Cascade)
-  
+
   @@index([bootcampId, capturedAt])
   @@index([participantId, capturedAt])
   @@map("bootcamp_snapshots")
@@ -717,9 +720,9 @@ model Notification {
   read      Boolean          @default(false)
   priority  Priority         @default(NORMAL)
   createdAt DateTime         @default(now())
-  
+
   user      User @relation(fields: [userId], references: [id])
-  
+
   @@index([userId, read, createdAt(sort: Desc)])
   @@map("notifications")
 }
@@ -847,6 +850,7 @@ enum Priority {
 ```
 
 **Run migrations:**
+
 ```bash
 cd packages/database
 pnpm prisma migrate dev --name init
@@ -863,7 +867,6 @@ pnpm add -D storybook @storybook/react-vite
 pnpm dlx storybook@latest init
 ```
 
-
 **Create base components in packages/ui/src/components/:**
 
 1. **Typography** - Heading, Text, Code, Link
@@ -876,6 +879,7 @@ pnpm dlx storybook@latest init
 8. **Overlays** - Dropdown, Popover, Tooltip, Sheet
 
 **Storybook setup with:**
+
 - Dark/Light theme toggle
 - Responsive viewport testing
 - Accessibility checks (a11y addon)
@@ -889,7 +893,6 @@ pnpm dlx storybook@latest init
 
 **Day 1-2: NestJS Setup**
 
-
 ```bash
 cd apps/api
 nest new . --package-manager pnpm
@@ -901,6 +904,7 @@ pnpm add -D @types/bcryptjs @types/passport-jwt
 ```
 
 **Project structure:**
+
 ```
 apps/api/src/
 ├── modules/
@@ -930,6 +934,7 @@ apps/api/src/
 **Day 3-5: Auth Module (Complete)**
 
 Implement:
+
 - JWT authentication
 - GitHub OAuth
 - Discord OAuth
@@ -942,6 +947,7 @@ Implement:
 **Day 6-7: Core Modules**
 
 Implement:
+
 - Users module (CRUD, search, profile)
 - Projects module (CRUD, members, stats)
 - Events module (CRUD, registration, attendance)
@@ -951,6 +957,7 @@ Implement:
 **Day 1-3: GitHub Service (Optimized)**
 
 Features:
+
 - Token rotation (5 tokens)
 - Rate limit handling
 - Batch user sync
@@ -961,6 +968,7 @@ Features:
 **Day 4-5: LeetCode Service**
 
 Features:
+
 - Stats fetching (with fallback APIs)
 - Problem tracking
 - Contest participation
@@ -969,6 +977,7 @@ Features:
 **Day 6-7: Search Service (Typesense)**
 
 Implement search for:
+
 - Users (by name, username, bio, skills)
 - Projects (by name, description, tags)
 - Events (by title, description, tags)
@@ -979,6 +988,7 @@ Implement search for:
 **Day 1-2: Activity Feed**
 
 Features:
+
 - Global feed (all public activities)
 - User feed (following only)
 - Filtered feeds (by type, date)
@@ -988,6 +998,7 @@ Features:
 **Day 3-4: Gamification System**
 
 Implement:
+
 - XP calculation
 - Level progression
 - Achievement checking
@@ -998,6 +1009,7 @@ Implement:
 **Day 5-7: Notification System**
 
 Features:
+
 - In-app notifications
 - Email notifications (Resend)
 - Push notifications (future)
@@ -1010,6 +1022,7 @@ Features:
 **Day 1-3: BullMQ Workers**
 
 Create workers for:
+
 - GitHub sync (per user)
 - LeetCode sync (per user)
 - Leaderboard updates (scheduled)
@@ -1020,6 +1033,7 @@ Create workers for:
 **Day 4-5: Caching Strategy**
 
 Implement caching for:
+
 - User profiles (5 min TTL)
 - GitHub stats (10 min TTL)
 - LeetCode stats (10 min TTL)
@@ -1041,6 +1055,7 @@ Implement caching for:
 ### Week 7-8: Design System Completion
 
 **Complete all components with:**
+
 - Full TypeScript types
 - Accessibility (ARIA labels, keyboard nav)
 - Dark/Light theme support
@@ -1049,6 +1064,7 @@ Implement caching for:
 - Documentation (Storybook)
 
 **Components to build:**
+
 - 30+ base components
 - 10+ composite components
 - 5+ page templates
@@ -1056,7 +1072,6 @@ Implement caching for:
 ### Week 9-10: Next.js App Structure
 
 **Day 1-3: App Setup**
-
 
 ```bash
 cd apps/web
@@ -1067,6 +1082,7 @@ pnpm add zustand date-fns zod
 ```
 
 **App structure:**
+
 ```
 apps/web/src/
 ├── app/
@@ -1106,7 +1122,7 @@ apps/web/src/
 
 ```typescript
 // lib/api/client.ts
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient } from "@tanstack/react-query";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -1135,14 +1151,14 @@ export const api = {
 // React Query hooks
 export const useUser = () => {
   return useQuery({
-    queryKey: ['user', 'me'],
-    queryFn: () => api.get('/users/me'),
+    queryKey: ["user", "me"],
+    queryFn: () => api.get("/users/me"),
   });
 };
 
 export const useProjects = (filters: ProjectFilters) => {
   return useQuery({
-    queryKey: ['projects', filters],
+    queryKey: ["projects", filters],
     queryFn: () => api.get(`/projects?${new URLSearchParams(filters)}`),
   });
 };
@@ -1235,6 +1251,7 @@ export const useProjects = (filters: ProjectFilters) => {
 **Day 1-3: Pusher Integration**
 
 Implement real-time for:
+
 - Activity feed updates
 - Notifications
 - Leaderboard changes
@@ -1262,6 +1279,7 @@ Implement real-time for:
 ### Week 17-18: Bootcamp System
 
 **Complete bootcamp features:**
+
 - Bootcamp creation (admin)
 - Registration flow
 - Leaderboard (live updates)
@@ -1273,6 +1291,7 @@ Implement real-time for:
 ### Week 19-20: Admin Dashboard
 
 **Build admin app:**
+
 - User management
 - Project approval
 - Event approval
@@ -1287,11 +1306,13 @@ Implement real-time for:
 ### Week 21: Testing
 
 **Day 1-3: Unit Tests**
+
 - Backend services (80% coverage)
 - Frontend components (70% coverage)
 - Utility functions (90% coverage)
 
 **Day 4-7: Integration & E2E Tests**
+
 - API endpoints
 - User flows (Playwright)
 - Critical paths
@@ -1299,6 +1320,7 @@ Implement real-time for:
 ### Week 22: Performance Optimization
 
 **Day 1-3: Frontend**
+
 - Code splitting
 - Image optimization
 - Lazy loading
@@ -1306,6 +1328,7 @@ Implement real-time for:
 - Lighthouse score 90+
 
 **Day 4-7: Backend**
+
 - Query optimization
 - Index tuning
 - Cache warming
@@ -1314,6 +1337,7 @@ Implement real-time for:
 ### Week 23: Security & Compliance
 
 **Day 1-4: Security Audit**
+
 - Penetration testing
 - Dependency audit
 - OWASP Top 10 check
@@ -1321,6 +1345,7 @@ Implement real-time for:
 - Input sanitization
 
 **Day 5-7: Compliance**
+
 - Privacy policy
 - Terms of service
 - GDPR compliance
@@ -1330,18 +1355,21 @@ Implement real-time for:
 ### Week 24: Launch Preparation
 
 **Day 1-3: Staging Deployment**
+
 - Deploy to staging
 - Load testing
 - Bug fixes
 - Documentation
 
 **Day 4-5: Production Deployment**
+
 - Database migration
 - DNS setup
 - CDN configuration
 - Monitoring setup
 
 **Day 6-7: Launch**
+
 - Soft launch (beta users)
 - Monitor metrics
 - Fix critical issues
@@ -1352,7 +1380,6 @@ Implement real-time for:
 ## <a name="infrastructure"></a>Infrastructure & DevOps
 
 ### Production Architecture
-
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -1410,6 +1437,7 @@ Implement real-time for:
 ### Deployment Strategy
 
 **Option 1: Vercel + Serverless (Recommended for MVP)**
+
 ```yaml
 Frontend: Vercel (Next.js)
 API: Vercel Serverless Functions or Fly.io
@@ -1419,18 +1447,19 @@ Storage: Cloudflare R2
 Workers: Vercel Cron + Upstash QStash
 
 Pros:
-- Zero DevOps
-- Auto-scaling
-- Fast deployment
-- Free tier available
+  - Zero DevOps
+  - Auto-scaling
+  - Fast deployment
+  - Free tier available
 
 Cons:
-- Higher cost at scale
-- Less control
-- Cold starts
+  - Higher cost at scale
+  - Less control
+  - Cold starts
 ```
 
 **Option 2: AWS ECS (For 100K users)**
+
 ```yaml
 Frontend: ECS Fargate (Next.js)
 API: ECS Fargate (NestJS)
@@ -1442,20 +1471,21 @@ Load Balancer: ALB
 CDN: CloudFront
 
 Pros:
-- Full control
-- Better pricing at scale
-- No cold starts
-- Advanced features
+  - Full control
+  - Better pricing at scale
+  - No cold starts
+  - Advanced features
 
 Cons:
-- Complex setup
-- Requires DevOps knowledge
-- Higher initial cost
+  - Complex setup
+  - Requires DevOps knowledge
+  - Higher initial cost
 ```
 
 ### Monitoring & Observability
 
 **Metrics to track:**
+
 ```typescript
 // Application metrics
 - API response times (p50, p95, p99)
@@ -1483,6 +1513,7 @@ Cons:
 ```
 
 **Alerting rules:**
+
 ```yaml
 Critical:
   - API error rate > 5%
@@ -1504,6 +1535,7 @@ Warning:
 ### Development Phase (Month 1-6)
 
 **Infrastructure:**
+
 - Neon Postgres: $0 (free tier)
 - Upstash Redis: $0 (free tier)
 - Vercel: $0 (hobby)
@@ -1512,6 +1544,7 @@ Warning:
 - Total: **$0-50/month**
 
 **Tools:**
+
 - GitHub: $0 (free for public repos)
 - Sentry: $0 (free tier)
 - Datadog: $0 (free tier)
@@ -1520,6 +1553,7 @@ Warning:
 ### Production (100K users)
 
 **Infrastructure:**
+
 ```
 Neon Postgres (Scale plan):        $200/month
 Upstash Redis (Pro):                $100/month
@@ -1533,6 +1567,7 @@ Subtotal:                           $490/month
 ```
 
 **Monitoring & Tools:**
+
 ```
 Sentry (Team):                      $26/month
 Datadog (Pro):                      $100/month
@@ -1562,6 +1597,7 @@ Subtotal:                           $130/month
 ### Technical KPIs
 
 **Performance:**
+
 - API response time p95 < 500ms
 - Page load time < 2s
 - Time to Interactive < 3s
@@ -1569,6 +1605,7 @@ Subtotal:                           $130/month
 - Uptime > 99.9%
 
 **Quality:**
+
 - Test coverage > 80%
 - Zero critical bugs
 - Security score A+
@@ -1577,12 +1614,14 @@ Subtotal:                           $130/month
 ### Business KPIs
 
 **Engagement:**
+
 - DAU/MAU ratio > 30%
 - Session duration > 5 min
 - Pages per session > 3
 - Bounce rate < 40%
 
 **Growth:**
+
 - User growth > 20% MoM
 - Retention D7 > 40%
 - Retention D30 > 20%
@@ -1595,24 +1634,29 @@ Subtotal:                           $130/month
 ### Technical Risks
 
 **Risk: Database bottleneck**
+
 - Mitigation: Read replicas, query optimization, caching
 - Fallback: Upgrade to larger instance
 
 **Risk: API rate limits (GitHub)**
+
 - Mitigation: Token rotation, caching, background sync
 - Fallback: Reduce sync frequency
 
 **Risk: High costs**
+
 - Mitigation: Optimize queries, aggressive caching
 - Fallback: Move to self-hosted infrastructure
 
 ### Business Risks
 
 **Risk: Low user adoption**
+
 - Mitigation: Beta testing, user feedback, marketing
 - Fallback: Pivot features based on feedback
 
 **Risk: Competition**
+
 - Mitigation: Unique features, community focus
 - Fallback: Differentiate with better UX
 
@@ -1621,18 +1665,21 @@ Subtotal:                           $130/month
 ## Post-Launch Roadmap (Month 7-12)
 
 ### Month 7-8: Optimization
+
 - Performance tuning
 - Cost optimization
 - Bug fixes
 - User feedback implementation
 
 ### Month 9-10: New Features
+
 - Mobile app (React Native)
 - AI-powered recommendations
 - Advanced analytics
 - Team features
 
 ### Month 11-12: Scale
+
 - Multi-region deployment
 - Advanced caching (CDN)
 - Microservices migration
@@ -1645,18 +1692,21 @@ Subtotal:                           $130/month
 ### Minimum Team (2-3 people)
 
 **Full-stack Developer 1:**
+
 - Backend API (NestJS)
 - Database design
 - Background workers
 - DevOps
 
 **Full-stack Developer 2:**
+
 - Frontend (Next.js)
 - Design system
 - UI/UX implementation
 - Testing
 
 **Optional: Designer**
+
 - UI/UX design
 - Brand identity
 - Marketing materials
@@ -1692,32 +1742,28 @@ This roadmap provides a complete path from scratch to a production-ready platfor
 **Last Updated:** November 27, 2025  
 **Status:** Ready for implementation
 
-
-
 Frontend, backend, workers, databases, ML models, LLM features, search, vector search, analytics, and DevOps — optimized for 2–3 developers, minimal ops burden, maximum scalability (100K+ active users), and aggressive cost efficiency.
 
 This is not generic cloud advice — this is the precise recommended architecture given your stack (Next.js + NestJS + Prisma + Redis + Typesense + Vector DB + ML/LLM inference + workers).
 
-
-| Layer                         | Recommended Hosting                  | Why                                                         |
-|------------------------------|---------------------------------------|-------------------------------------------------------------|
-| Frontend (Next.js 15)        | Vercel                                | Fastest, best DX, zero ops, automatic CDN, edge caching     |
-| Backend API (NestJS)         | Fly.io or AWS ECS Fargate             | Autoscaling, cheap, global, deploy via Docker               |
-| Background Workers (BullMQ)  | Fly.io Machines or AWS ECS Fargate    | Stateless workers run perfectly here                        |
-| Postgres                     | Neon / AWS RDS                        | Modern serverless Postgres with autoscaling                 |
-| Redis                        | Upstash Redis (serverless)            | Automatic scaling, zero ops                                 |
-| File Storage                 | Cloudflare R2                         | S3-compatible, CHEAP, global                                |
-| CDN                          | Cloudflare                            | Enterprise CDN + free WAF                                   |
-| Search (text)                | Typesense Cloud                       | Fast, easy, no DevOps                                       |
-| Vector DB (embeddings)       | Pinecone / Weaviate Cloud             | Handles vector search at scale                              |
-| LLM Features                 | Groq (LLaMA3) or OpenAI               | Cheap, lightning fast, no GPU ops                           |
-| ML Model Inference           | Fly.io (CPU microservice)             | Fast, cheap, isolated                                       |
-| Embeddings GPU Server        | RunPod or LambdaLabs GPU server       | Cheapest GPU hosting on earth                               |
-| Monitoring                   | Datadog / Grafana Cloud               | Logs, metrics, traces                                       |
-| Error Tracking               | Sentry                                | Standard                                                     |
-| CI/CD                        | GitHub Actions                        | Works with monorepo                                         |
-| DNS + SSL                    | Cloudflare                            | Best in the world                                           |
-
+| Layer                       | Recommended Hosting                | Why                                                     |
+| --------------------------- | ---------------------------------- | ------------------------------------------------------- |
+| Frontend (Next.js 15)       | Vercel                             | Fastest, best DX, zero ops, automatic CDN, edge caching |
+| Backend API (NestJS)        | Fly.io or AWS ECS Fargate          | Autoscaling, cheap, global, deploy via Docker           |
+| Background Workers (BullMQ) | Fly.io Machines or AWS ECS Fargate | Stateless workers run perfectly here                    |
+| Postgres                    | Neon / AWS RDS                     | Modern serverless Postgres with autoscaling             |
+| Redis                       | Upstash Redis (serverless)         | Automatic scaling, zero ops                             |
+| File Storage                | Cloudflare R2                      | S3-compatible, CHEAP, global                            |
+| CDN                         | Cloudflare                         | Enterprise CDN + free WAF                               |
+| Search (text)               | Typesense Cloud                    | Fast, easy, no DevOps                                   |
+| Vector DB (embeddings)      | Pinecone / Weaviate Cloud          | Handles vector search at scale                          |
+| LLM Features                | Groq (LLaMA3) or OpenAI            | Cheap, lightning fast, no GPU ops                       |
+| ML Model Inference          | Fly.io (CPU microservice)          | Fast, cheap, isolated                                   |
+| Embeddings GPU Server       | RunPod or LambdaLabs GPU server    | Cheapest GPU hosting on earth                           |
+| Monitoring                  | Datadog / Grafana Cloud            | Logs, metrics, traces                                   |
+| Error Tracking              | Sentry                             | Standard                                                |
+| CI/CD                       | GitHub Actions                     | Works with monorepo                                     |
+| DNS + SSL                   | Cloudflare                         | Best in the world                                       |
 
 Goal: production-grade, autoscaling monorepo architecture that supports 100K+ active users (concurrent peaks), optimized for developer profiles (GitHub+LeetCode+projects), AI hireability scoring, matchmaking, bootcamps & hiring contests.
 Horizon: 6 months (24 weeks). Focus below is backend-heavy, with full mapping to a week-by-week implementation plan.
@@ -1725,34 +1771,33 @@ Horizon: 6 months (24 weeks). Focus below is backend-heavy, with full mapping to
 Short summary: I’ll present a layered architecture (monorepo + infra), a highly detailed backend roadmap (modules, APIs, workers, caching, DB strategy, scaling, resilience), data/ML considerations for hireability scoring, security & compliance, CI/CD, monitoring and a prioritized 24-week work plan for your 2–3 devs. This is implementation-ready; no hand-waving.
 
 1. High-level architecture (layers & responsibilities)
-Clients (Web SSR, SPA, Mobile, Recruiter UI, Admin UI)
-      │
-Edge (CDN, WAF, Edge functions) ──> Auth Edge (rate limit, bot protection)
-      │
-API Gateway / Ingress (ALB / Kong / Traefik / API Gateway)
-      │
-Microservices / Monolith API (NestJS single process or split into logical services)
-      ├─ REST / GraphQL endpoints
-      ├─ WebSocket / Realtime Gateway (Pusher / Ably / Self-hosted Socket)
-      ├─ gRPC(s) (for internal low-latency services, optional)
-      │
-Background workers (BullMQ / RabbitMQ / Celery-style)
-      │
-State & Storage:
-  ├─ Primary DB: Postgres (Neon / RDS) + read replicas + partitioning
-  ├─ Cache: Redis (Upstash / Managed Redis Cluster)
-  ├─ Search & Vector: Typesense (text search) + Vector DB (e.g., Milvus / Pinecone / Weaviate) for embeddings
-  ├─ Object storage: Cloudflare R2 / S3 / MinIO
-  ├─ Message broker: Redis Streams / Kafka (for high-throughput eventing)
-  └─ Queue & Job store: BullMQ backed by Redis
-      │
-Observability & Ops:
-  ├─ Metrics: Prometheus / Datadog
-  ├─ Tracing: Jaeger / Datadog APM
-  ├─ Logs: ELK / Datadog
-  ├─ Errors: Sentry
-  └─ CI/CD: GitHub Actions -> Terraform / Terragrunt / Argo CD
-
+   Clients (Web SSR, SPA, Mobile, Recruiter UI, Admin UI)
+   │
+   Edge (CDN, WAF, Edge functions) ──> Auth Edge (rate limit, bot protection)
+   │
+   API Gateway / Ingress (ALB / Kong / Traefik / API Gateway)
+   │
+   Microservices / Monolith API (NestJS single process or split into logical services)
+   ├─ REST / GraphQL endpoints
+   ├─ WebSocket / Realtime Gateway (Pusher / Ably / Self-hosted Socket)
+   ├─ gRPC(s) (for internal low-latency services, optional)
+   │
+   Background workers (BullMQ / RabbitMQ / Celery-style)
+   │
+   State & Storage:
+   ├─ Primary DB: Postgres (Neon / RDS) + read replicas + partitioning
+   ├─ Cache: Redis (Upstash / Managed Redis Cluster)
+   ├─ Search & Vector: Typesense (text search) + Vector DB (e.g., Milvus / Pinecone / Weaviate) for embeddings
+   ├─ Object storage: Cloudflare R2 / S3 / MinIO
+   ├─ Message broker: Redis Streams / Kafka (for high-throughput eventing)
+   └─ Queue & Job store: BullMQ backed by Redis
+   │
+   Observability & Ops:
+   ├─ Metrics: Prometheus / Datadog
+   ├─ Tracing: Jaeger / Datadog APM
+   ├─ Logs: ELK / Datadog
+   ├─ Errors: Sentry
+   └─ CI/CD: GitHub Actions -> Terraform / Terragrunt / Argo CD
 
 Design decisions (quick rationale)
 
@@ -1765,32 +1810,31 @@ Use managed services where possible for 100K scale (Neon/Upstash/Typesense Cloud
 Use horizontal scaling (stateless API pods + scalable Redis + read replicas) and carefully manage DB connections (pgbouncer / Neon pooler).
 
 2. Monorepo layout (recommended, more detailed than your sketch)
-/ufc-v2 (root)
-├─ apps/
-│  ├─ web/            # Next.js app (public + SSR + client)
-│  ├─ admin/          # Admin dashboard (Next.js or Remix)
-│  ├─ api/            # NestJS monolith (modular)
-│  ├─ workers/        # Node worker process(s) (BullMQ)
-│  └─ docs/           # Nextra / markdown docs
-├─ packages/
-│  ├─ ui/             # React component library + Storybook
-│  ├─ prisma/         # prisma schema, migrations, seed scripts
-│  ├─ db/             # db access layer, repositories (wrap Prisma)
-│  ├─ core/           # shared domain logic (hireability scoring core, validators)
-│  ├─ types/          # shared TS types (API contracts)
-│  ├─ api-contracts/  # OpenAPI/GraphQL schemas + codegen
-│  ├─ infra/          # terraform/helm/k8s manifests
-│  └─ utils/          # logging, metrics wrappers, feature flags
-├─ infra/
-│  ├─ terraform/      # IaC (cloud infra)
-│  └─ k8s/            # optional Kubernetes manifests
-└─ scripts/
-
+   /ufc-v2 (root)
+   ├─ apps/
+   │ ├─ web/ # Next.js app (public + SSR + client)
+   │ ├─ admin/ # Admin dashboard (Next.js or Remix)
+   │ ├─ api/ # NestJS monolith (modular)
+   │ ├─ workers/ # Node worker process(s) (BullMQ)
+   │ └─ docs/ # Nextra / markdown docs
+   ├─ packages/
+   │ ├─ ui/ # React component library + Storybook
+   │ ├─ prisma/ # prisma schema, migrations, seed scripts
+   │ ├─ db/ # db access layer, repositories (wrap Prisma)
+   │ ├─ core/ # shared domain logic (hireability scoring core, validators)
+   │ ├─ types/ # shared TS types (API contracts)
+   │ ├─ api-contracts/ # OpenAPI/GraphQL schemas + codegen
+   │ ├─ infra/ # terraform/helm/k8s manifests
+   │ └─ utils/ # logging, metrics wrappers, feature flags
+   ├─ infra/
+   │ ├─ terraform/ # IaC (cloud infra)
+   │ └─ k8s/ # optional Kubernetes manifests
+   └─ scripts/
 
 Key rules: every package exports typed interfaces; use codegen (openapi/GraphQL/TS) so frontend and backend share types. Keep DB logic in packages/db (thin repo pattern), business logic in packages/core.
 
 3. Backend architecture (deep dive)
-3.1 Core modules (NestJS modular breakdown)
+   3.1 Core modules (NestJS modular breakdown)
 
 Each module maps to a bounded context and can be moved to its own process/service later.
 
@@ -1969,7 +2013,7 @@ Pagination: cursor-based (opaque cursors) for feeds and matches. Use consistent 
 Rate limits: global per-IP and per-user (e.g., 100 req/min user, 1000 req/min recruiter with paid tier). Implement via gateway + Nest Throttler + Redis counters.
 
 4. Hireability scoring & AI architecture
-4.1 Scoring components
+   4.1 Scoring components
 
 Split into deterministic rules + ML model.
 
@@ -2020,7 +2064,7 @@ Return cursor-paginated matches with hireability & explainability metadata.
 Privacy & fairness: expose opt-out for automated scoring; allow manual override; log decisions for audits.
 
 5. Scalability, availability & resilience patterns
-5.1 Horizontal scaling
+   5.1 Horizontal scaling
 
 API = stateless pods behind autoscaling (HPA based on CPU / request latency).
 
@@ -2155,7 +2199,7 @@ Phase 0 — Weeks 1–2 (Foundation)
 
 Week 1 (Monorepo + infra skeleton)
 
-Create Turborepo monorepo; skeleton apps (apps/api, packages/*), commit.
+Create Turborepo monorepo; skeleton apps (apps/api, packages/\*), commit.
 
 Setup CI skeleton (lint/test/build).
 
@@ -2630,7 +2674,6 @@ You host a separate service like:
 
 apps/ml-inference/
 
-
 Running:
 
 FastAPI or Node
@@ -2677,12 +2720,12 @@ Stage 1 — MVP (0–20K users)
 
 Use external LLM API + internal CPU ML inference service.
 
-Next.js → NestJS API → 
-         ├─ External LLM API (OpenAI)  
-         └─ ML-Inference Service (CPU)
-               ├─ Deterministic scoring  
-               ├─ ML ranking (XGBoost)  
-               └─ Embeddings (small model CPU)  
+Next.js → NestJS API →
+├─ External LLM API (OpenAI)  
+ └─ ML-Inference Service (CPU)
+├─ Deterministic scoring  
+ ├─ ML ranking (XGBoost)  
+ └─ Embeddings (small model CPU)
 
 Cost: $50–100/month
 Complexity: Low
@@ -2691,11 +2734,11 @@ Stage 2 — Growth (20K–150K users)
 
 Move embeddings + ranker to GPU inference server.
 
-Next.js → NestJS API → 
-         ├─ External LLM API (optional)
-         ├─ ML-Inference Service (CPU, autoscaling)  
-         └─ Embeddings GPU Server (vLLM / TGI)
-                └─ Sends vectors to Vector DB  
+Next.js → NestJS API →
+├─ External LLM API (optional)
+├─ ML-Inference Service (CPU, autoscaling)  
+ └─ Embeddings GPU Server (vLLM / TGI)
+└─ Sends vectors to Vector DB
 
 When necessary:
 
@@ -2712,11 +2755,10 @@ Stage 3 — Full In-House LLM (150K+ users)
 You run your own LLM with vLLM + autoscaling GPUs + batching.
 
 Next.js → NestJS API
-         ├─ LLM Gateway (vLLM clusters)
-         ├─ ML-Inference Service (CPU)
-         ├─ Embeddings GPU Cluster
-         └─ Vector DB Cluster
-
+├─ LLM Gateway (vLLM clusters)
+├─ ML-Inference Service (CPU)
+├─ Embeddings GPU Cluster
+└─ Vector DB Cluster
 
 This stage unlocks:
 
@@ -2731,8 +2773,7 @@ LLM-powered recommendations
 Context-aware matching
 
 Cost: $1,000–$3,000/month
-Scale: ✔ 1M users
-4. Recommended Hosting Infrastructure For YOU
+Scale: ✔ 1M users 4. Recommended Hosting Infrastructure For YOU
 
 Given your project:
 
@@ -2769,7 +2810,7 @@ ML re-ranker (single model, lightweight)
 embeddings (GPU if needed)
 
 5. Autoscaling Strategy (100K active users)
-API Layer (NestJS)
+   API Layer (NestJS)
 
 Horizontal Pod Autoscaling (HPA)
 
@@ -2809,7 +2850,7 @@ Use vLLM for continuous batching
 Use autoscaler from Kubernetes or load-based scaling script
 
 6. Cost Breakdown
-Low scale (0–20K users)
+   Low scale (0–20K users)
 
 LLM API: $30–100
 
@@ -2837,56 +2878,56 @@ Vector DB cluster: $100–500
 Total: $600–3500/month
 
 7. Final End-to-End Architecture (LLM + ML Hosted)
-                      ┌─────────────────────────┐
-CLIENT (Next.js) ---> │        API Gateway       │
-                      └─────────────┬───────────┘
-                                    │
-                         (Authorization, Rate Limit)
-                                    │
-                     ┌──────────────┴──────────────┐
-                     ▼                             ▼
-        ┌────────────────────┐         ┌────────────────────┐
-        │   NestJS API       │         │  ML Inference CPU   │
-        │  (business logic)  │         │  (XGBoost, scoring) │
-        └───────┬────────────┘         └─────────┬──────────┘
-                │                                 │
-                │                                 │
-                ▼                                 ▼
-     ┌──────────────────┐              ┌──────────────────────────┐
-     │  External LLM     │------>      │   Embeddings GPU Server   │
-     │ (OpenAI / Groq)   │             │  (vLLM / TGI + batching)  │
-     └──────────────────┘              └───────────┬──────────────┘
-                                                   │
-                                                   ▼
-                                    ┌─────────────────────────┐
-                                    │      Vector DB          │
-                                    │ (Milvus / Pinecone)     │
-                                    └─────────────────────────┘
-                                                   │
-                                                   ▼
-                                    ┌─────────────────────────┐
-                                    │   Typesense Search      │
-                                    └─────────────────────────┘
-                                                   │
-                                                   ▼
-                                     ┌────────────────────────┐
-                                     │       Postgres DB      │
-                                     └────────────────────────┘
-                                                   │
-                                                   ▼
-                                    ┌──────────────────────────┐
-                                    │          Redis            │
-                                    └──────────────────────────┘
+   ┌─────────────────────────┐
+   CLIENT (Next.js) ---> │ API Gateway │
+   └─────────────┬───────────┘
+   │
+   (Authorization, Rate Limit)
+   │
+   ┌──────────────┴──────────────┐
+   ▼ ▼
+   ┌────────────────────┐ ┌────────────────────┐
+   │ NestJS API │ │ ML Inference CPU │
+   │ (business logic) │ │ (XGBoost, scoring) │
+   └───────┬────────────┘ └─────────┬──────────┘
+   │ │
+   │ │
+   ▼ ▼
+   ┌──────────────────┐ ┌──────────────────────────┐
+   │ External LLM │------> │ Embeddings GPU Server │
+   │ (OpenAI / Groq) │ │ (vLLM / TGI + batching) │
+   └──────────────────┘ └───────────┬──────────────┘
+   │
+   ▼
+   ┌─────────────────────────┐
+   │ Vector DB │
+   │ (Milvus / Pinecone) │
+   └─────────────────────────┘
+   │
+   ▼
+   ┌─────────────────────────┐
+   │ Typesense Search │
+   └─────────────────────────┘
+   │
+   ▼
+   ┌────────────────────────┐
+   │ Postgres DB │
+   └────────────────────────┘
+   │
+   ▼
+   ┌──────────────────────────┐
+   │ Redis │
+   └──────────────────────────┘
 
 🔥 Final Recommendation for YOUR PLATFORM
 Use this stack for LLM + ML Hosting:
-Component	Hosting Strategy	Why
-LLM features (hireability explanation)	OpenAI/Groq API	Fast, cheap, reliable, zero ops
-Deterministic scoring	Inside NestJS	Fast, no overhead
-ML ranking model (LightGBM)	CPU inference microservice	Easy horizontal scaling
-Embeddings	GPU server (RunPod/LambdaLabs)	Cheap + high throughput
-Vector search	Milvus/Pinecone	Enterprise-grade matching
-Portfolio/job matching	Runs in NestJS + Embedding Server	High speed + modular
+Component Hosting Strategy Why
+LLM features (hireability explanation) OpenAI/Groq API Fast, cheap, reliable, zero ops
+Deterministic scoring Inside NestJS Fast, no overhead
+ML ranking model (LightGBM) CPU inference microservice Easy horizontal scaling
+Embeddings GPU server (RunPod/LambdaLabs) Cheap + high throughput
+Vector search Milvus/Pinecone Enterprise-grade matching
+Portfolio/job matching Runs in NestJS + Embedding Server High speed + modular
 
 If you want, I can now generate:
 
@@ -2910,20 +2951,20 @@ This is not generic cloud advice — this is the precise recommended architectur
 
 This table gives the correct hosting provider for every subsystem.
 
-Layer	Recommended Hosting	Why
-Frontend (Next.js 15)	Vercel	Fastest, best DX, zero ops, automatic CDN, edge caching
-Backend API (NestJS)	Fly.io or AWS ECS Fargate	Autoscaling, cheap, global, deploy via Docker
-Background Workers (BullMQ)	Fly.io Machines or AWS ECS Fargate	Stateless workers run perfectly here
-Postgres	Neon / AWS RDS	Modern serverless Postgres with autoscaling
-Redis	Upstash Redis (serverless)	Automatic scaling, zero ops
-File Storage	Cloudflare R2	S3-compatible, CHEAP, global
-CDN	Cloudflare	Enterprise CDN + free WAF
-Search (text)	Typesense Cloud	Fast, easy, no DevOps
-Vector DB (embeddings)	Pinecone / Weaviate Cloud	Handles vector search at scale
-LLM Features	Groq (LLaMA3) or OpenAI	Cheap, lightning fast, no GPU ops
-ML Model Inference	Fly.io (CPU microservice)	Fast, cheap, isolated
-Embeddings GPU Server	RunPod or LambdaLabs GPU server	Cheapest GPU hosting on earth
-Monitoring	Datadog / Grafana Cloud	Logs, metrics, traces
-Error Tracking	Sentry	Standard
-CI/CD	GitHub Actions	Works with monorepo
-DNS + SSL	Cloudflare	Best in the world
+Layer Recommended Hosting Why
+Frontend (Next.js 15) Vercel Fastest, best DX, zero ops, automatic CDN, edge caching
+Backend API (NestJS) Fly.io or AWS ECS Fargate Autoscaling, cheap, global, deploy via Docker
+Background Workers (BullMQ) Fly.io Machines or AWS ECS Fargate Stateless workers run perfectly here
+Postgres Neon / AWS RDS Modern serverless Postgres with autoscaling
+Redis Upstash Redis (serverless) Automatic scaling, zero ops
+File Storage Cloudflare R2 S3-compatible, CHEAP, global
+CDN Cloudflare Enterprise CDN + free WAF
+Search (text) Typesense Cloud Fast, easy, no DevOps
+Vector DB (embeddings) Pinecone / Weaviate Cloud Handles vector search at scale
+LLM Features Groq (LLaMA3) or OpenAI Cheap, lightning fast, no GPU ops
+ML Model Inference Fly.io (CPU microservice) Fast, cheap, isolated
+Embeddings GPU Server RunPod or LambdaLabs GPU server Cheapest GPU hosting on earth
+Monitoring Datadog / Grafana Cloud Logs, metrics, traces
+Error Tracking Sentry Standard
+CI/CD GitHub Actions Works with monorepo
+DNS + SSL Cloudflare Best in the world
