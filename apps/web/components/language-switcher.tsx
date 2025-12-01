@@ -19,14 +19,23 @@ const localeNames: Record<Locale, string> = {
 };
 
 export function LanguageSwitcher() {
-  const locale = useLocale() as Locale;
+  const currentLocale = useLocale();
+  const locale = (
+    locales.includes(currentLocale as Locale) ? currentLocale : locales[0]
+  ) as Locale;
   const router = useRouter();
   const pathname = usePathname();
 
   const handleLocaleChange = (newLocale: string) => {
-    // Remove current locale from pathname
-    const pathWithoutLocale = pathname.replace(`/${locale}`, "") || "/";
-    // Navigate to new locale
+    let pathWithoutLocale: string;
+    if (pathname.startsWith(`/${locale}/`)) {
+      pathWithoutLocale = pathname.slice(`/${locale}`.length);
+    } else if (pathname === `/${locale}`) {
+      pathWithoutLocale = "/";
+    } else {
+      pathWithoutLocale = pathname;
+    }
+
     router.push(`/${newLocale}${pathWithoutLocale}`);
     router.refresh();
   };

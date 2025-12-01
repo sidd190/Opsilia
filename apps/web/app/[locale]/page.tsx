@@ -15,8 +15,8 @@ const ThemeImage = (props: Props) => {
 
   return (
     <>
-      <Image {...rest} src={srcLight} className="imgLight" />
-      <Image {...rest} src={srcDark} className="imgDark" />
+      <Image {...rest} src={srcLight} className={styles.imgLight} />
+      <Image {...rest} src={srcDark} className={styles.imgDark} />
     </>
   );
 };
@@ -29,8 +29,8 @@ export default function Home() {
       <main className={styles.main}>
         <ThemeImage
           className={styles.logo}
-          srcLight="turborepo-dark.svg"
-          srcDark="turborepo-light.svg"
+          srcLight="/turborepo-dark.svg"
+          srcDark="/turborepo-light.svg"
           alt="Turborepo logo"
           width={180}
           height={38}
@@ -60,7 +60,7 @@ export default function Home() {
             {t("common.deployNow")}
           </a>
           <a
-            href="https://turborepo.com/docs?utm_source"
+            href="https://turborepo.com/docs?utm_source=create-turbo"
             target="_blank"
             rel="noopener noreferrer"
             className={styles.secondary}
