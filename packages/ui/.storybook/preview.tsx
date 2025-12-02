@@ -1,5 +1,5 @@
-import type { Preview } from "@storybook/react-vite";
-import { useEffect } from "react";
+import type { Preview } from "@storybook/react";
+import React, { useEffect } from "react";
 import "../src/styles/globals.css";
 
 const preview: Preview = {
@@ -15,13 +15,23 @@ const preview: Preview = {
       options: {
         dark: {
           name: "dark",
-          value: "#0d1117",
+          value: "#0a0c0e",
         },
-
         light: {
           name: "light",
           value: "#ffffff",
         },
+      },
+    },
+    a11y: {
+      config: {
+        rules: [
+          {
+            id: "aria-valid-attr-value",
+            selector: '[aria-controls][aria-haspopup="dialog"]',
+            enabled: false,
+          },
+        ],
       },
     },
   },

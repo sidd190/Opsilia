@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import uiTailwindConfig from "@repo/ui/tailwind.config";
 
 const config: Config = {
   content: [
@@ -103,6 +104,7 @@ const config: Config = {
       },
     },
   },
+  presets: [uiTailwindConfig],
   plugins: [],
 };
 

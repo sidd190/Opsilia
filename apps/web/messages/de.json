@@ -1,0 +1,42 @@
+{
+  "common": {
+    "welcome": "Willkommen bei Opsilia",
+    "getStarted": "Loslegen",
+    "readDocs": "Unsere Dokumentation lesen",
+    "deployNow": "Jetzt bereitstellen",
+    "examples": "Beispiele",
+    "goTo": "Gehe zu",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "edit": "Bearbeiten",
+    "create": "Erstellen",
+    "submit": "Einreichen",
+    "loading": "Lädt...",
+    "error": "Fehler",
+    "success": "Erfolg"
+  },
+  "home": {
+    "title": "Beginnen Sie mit der Bearbeitung",
+    "subtitle": "Speichern und sehen Sie Ihre Änderungen sofort.",
+    "button": "Editor öffnen"
+  },
+  "navigation": {
+    "home": "Startseite",
+    "about": "Über uns",
+    "projects": "Projekte",
+    "jobs": "Stellenangebote",
+    "community": "Gemeinschaft",
+    "profile": "Profil",
+    "settings": "Einstellungen"
+  },
+  "auth": {
+    "login": "Anmelden",
+    "signup": "Registrieren",
+    "logout": "Abmelden",
+    "email": "E-Mail",
+    "password": "Passwort",
+    "forgotPassword": "Passwort vergessen?",
+    "rememberMe": "Angemeldet bleiben"
+  }
+}

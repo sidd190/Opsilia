@@ -19,6 +19,7 @@
     "@repo/utils": "workspace:*",
     "@repo/validators": "workspace:*",
     "next": "^16.0.1",
+    "next-intl": "^4.5.7",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "zod": "^3.22.4"
