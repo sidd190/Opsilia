@@ -4,5 +4,6 @@
       "mode": "auto"
     }
   ],
-  "coderabbit.autoReviewMode": "auto"
+  "coderabbit.autoReviewMode": "auto",
+  "typescript.autoClosingTags": false
 }
