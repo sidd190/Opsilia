@@ -2,7 +2,6 @@ import {
   Injectable,
   UnauthorizedException,
   ConflictException,
-  BadRequestException,
   Logger,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
@@ -12,6 +11,7 @@ import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { LoginDto, SignupDto, AuthResponseDto } from "./dto";
 import { JwtPayload } from "./strategies/jwt.strategy";
+import { GoogleUser, GithubUser } from "./interfaces/oauth-user.interface";
 
 @Injectable()
 export class AuthService {
@@ -143,7 +143,7 @@ export class AuthService {
           role: user.role,
         },
       };
-    } catch (error) {
+    } catch {
       throw new UnauthorizedException("Invalid refresh token");
     }
   }
@@ -208,7 +208,7 @@ export class AuthService {
     };
   }
 
-  async googleLogin(googleUser: any): Promise<AuthResponseDto> {
+  async googleLogin(googleUser: GoogleUser): Promise<AuthResponseDto> {
     const { email, name, googleId, picture } = googleUser;
 
     let user = await this.prisma.user.findUnique({
@@ -247,7 +247,7 @@ export class AuthService {
     };
   }
 
-  async githubLogin(githubUser: any): Promise<AuthResponseDto> {
+  async githubLogin(githubUser: GithubUser): Promise<AuthResponseDto> {
     const { email, name, githubId, githubUsername, avatar, githubToken } =
       githubUser;
 

@@ -17,15 +17,28 @@ export class GithubStrategy extends PassportStrategy(Strategy, "github") {
   async validate(
     accessToken: string,
     refreshToken: string,
-    profile: any,
-  ): Promise<any> {
+    profile: {
+      id: string;
+      username: string;
+      displayName: string;
+      emails: Array<{ value: string }>;
+      photos?: Array<{ value: string }>;
+    },
+  ): Promise<{
+    githubId: string;
+    githubUsername: string;
+    email: string;
+    name: string;
+    avatar?: string;
+    githubToken: string;
+  }> {
     const { id, username, displayName, emails, photos } = profile;
     const user = {
       githubId: id,
       githubUsername: username,
       email: emails[0].value,
       name: displayName || username,
-      avatar: photos[0]?.value,
+      avatar: photos?.[0]?.value,
       githubToken: accessToken,
     };
     return user;

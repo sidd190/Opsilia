@@ -27,14 +27,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<Request>();
 
     // Prevent sending response if headers already sent
     if (response.headersSent) {
       return;
     }
 
-    const errorInfo = this.extractErrorInfo(exception, request);
+    const request = ctx.getRequest<Request>();
+    const errorInfo = this.extractErrorInfo(exception);
     const errorResponse = this.buildErrorResponse(errorInfo, request);
 
     this.logError(errorInfo, request, exception);
@@ -45,10 +45,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
   /**
    * Extracts error information from various exception types
    */
-  private extractErrorInfo(
-    exception: unknown,
-    request: Request,
-  ): {
+  private extractErrorInfo(exception: unknown): {
     status: number;
     message: string | string[];
     error: string;

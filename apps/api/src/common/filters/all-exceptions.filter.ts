@@ -26,8 +26,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const exceptionResponse = exception.getResponse();
 
       if (typeof exceptionResponse === "object" && exceptionResponse !== null) {
-        message = (exceptionResponse as any).message || exception.message;
-        error = (exceptionResponse as any).error || exception.name;
+        const responseObj = exceptionResponse as Record<string, unknown>;
+        message =
+          (responseObj.message as string | string[]) || exception.message;
+        error = (responseObj.error as string) || exception.name;
       } else {
         message = exceptionResponse as string;
       }
@@ -37,12 +39,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     // Log error details
+    const requestWithUser = request as Request & { user?: { id: string } };
     this.logger.error(`${request.method} ${request.url} - Status: ${status}`, {
       error,
       message,
       stack: exception instanceof Error ? exception.stack : undefined,
       body: request.body,
-      user: (request as any).user?.id,
+      user: requestWithUser.user?.id,
     });
 
     // Send sanitized error response
