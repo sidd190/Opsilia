@@ -1,6 +1,7 @@
 import { Controller, Get, HttpStatus, HttpException } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
+import { Public } from "../auth/decorators/public.decorator";
 
 @Controller("health")
 export class HealthController {
@@ -9,6 +10,7 @@ export class HealthController {
     private readonly redis: RedisService,
   ) {}
 
+  @Public()
   @Get()
   async check() {
     const HEALTH_CHECK_TIMEOUT = 5000;

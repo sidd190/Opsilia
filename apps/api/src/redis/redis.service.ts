@@ -13,7 +13,6 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   async onModuleInit() {
     try {
       await this.client.ping();
-      console.log("Redis ping successful");
     } catch (error) {
       console.error("Failed to connect to Redis:", error);
       throw error;
