@@ -15,9 +15,9 @@
 **Description:** Create docker-compose.yml with Postgres, Redis, Typesense, MailHog, MinIO  
 **Acceptance:**
 
-- [X] All services start with `docker-compose up -d`
-- [X] Health checks passing
-- [X] .env.example created
+- [x] All services start with `docker-compose up -d`
+- [x] Health checks passing
+- [x] .env.example created
 
 ### Issue #2: Prisma Schema - Core Models
 
@@ -26,10 +26,10 @@
 **Description:** Define User, Company, Project, Job, Application models  
 **Acceptance:**
 
-- [X] Schema includes both developer and employer models
-- [X] Relationships defined
-- [X] Enums for roles (DEVELOPER, EMPLOYER, ADMIN)
-- [X] Migration created
+- [x] Schema includes both developer and employer models
+- [x] Relationships defined
+- [x] Enums for roles (DEVELOPER, EMPLOYER, ADMIN)
+- [x] Migration created
 
 ### Issue #3: NestJS Project Setup
 
@@ -38,9 +38,9 @@
 **Description:** Initialize NestJS in apps/api with module structure  
 **Acceptance:**
 
-- [X] Project runs on port 3001
-- [X] Swagger configured
-- [X] Health check endpoint working
+- [x] Project runs on port 3001
+- [x] Swagger configured
+- [x] Health check endpoint working
 
 ### Issue #4: Next.js Project Setup
 
@@ -50,8 +50,8 @@
 **Acceptance:**
 
 - [x] Project runs on port 3000
-- [X] Tailwind configured
-- [X] Basic layout created
+- [x] Tailwind configured
+- [x] Basic layout created
 
 ### Issue #5: CI/CD Pipeline
 
@@ -60,9 +60,9 @@
 **Description:** GitHub Actions for lint, test, build  
 **Acceptance:**
 
-- [X] Runs on PR and push to develop
-- [X] Linting passes
-- [X] Type checking passes
+- [x] Runs on PR and push to develop
+- [x] Linting passes
+- [x] Type checking passes
 
 ### Issue #6: Shared Packages Setup
 
@@ -71,9 +71,9 @@
 **Description:** Initialize @repo/types, @repo/utils, @repo/validators  
 **Acceptance:**
 
-- [X] Package.json files created
-- [X] Basic exports working
-- [X] Imported in apps
+- [x] Package.json files created
+- [x] Basic exports working
+- [x] Imported in apps
 
 ---
 
@@ -86,10 +86,10 @@
 **Description:** JWT token generation, validation, refresh tokens  
 **Acceptance:**
 
-- [X] Generate access token (15min expiry)
-- [X] Generate refresh token (7d expiry)
-- [X] Token validation middleware
-- [X] Unit tests
+- [x] Generate access token (15min expiry)
+- [x] Generate refresh token (7d expiry)
+- [x] Token validation middleware
+- [x] Unit tests
 
 ### Issue #8: Auth Module - GitHub OAuth
 
@@ -98,10 +98,10 @@
 **Description:** GitHub OAuth flow for developers  
 **Acceptance:**
 
-- [X] OAuth callback endpoint
-- [X] Token exchange
-- [X] User creation/update
-- [X] Store GitHub token for sync
+- [x] OAuth callback endpoint
+- [x] Token exchange
+- [x] User creation/update
+- [x] Store GitHub token for sync
 
 ### Issue #9: Auth Module - Password Auth
 
@@ -110,10 +110,10 @@
 **Description:** Email/password login for employers  
 **Acceptance:**
 
-- [X] Password hashing (bcrypt)
-- [X] Login endpoint
-- [X] Register endpoint
-- [X] Password validation
+- [x] Password hashing (bcrypt)
+- [x] Login endpoint
+- [x] Register endpoint
+- [x] Password validation
 
 ### Issue #10: Users API - Developer Profile
 
@@ -146,11 +146,11 @@
 **Description:** Login and signup pages for both user types  
 **Acceptance:**
 
-- [X] /login page with email/password
-- [X] /signup page with role selection (Developer/Employer)
-- [X] GitHub OAuth button for developers
-- [X] Form validation with Zod
-- [X] Error handling
+- [x] /login page with email/password
+- [x] /signup page with role selection (Developer/Employer)
+- [x] GitHub OAuth button for developers
+- [x] Form validation with Zod
+- [x] Error handling
 
 ### Issue #13: Auth Context & Protected Routes
 
@@ -159,10 +159,10 @@
 **Description:** Auth context provider and middleware  
 **Acceptance:**
 
-- [X] AuthProvider with user state
-- [X] useAuth hook
-- [X] Middleware for protected routes
-- [X] Redirect logic
+- [x] AuthProvider with user state
+- [x] useAuth hook
+- [x] Middleware for protected routes
+- [x] Redirect logic
 
 ### Issue #14: Design System - Core Components
 
@@ -171,11 +171,11 @@
 **Description:** Button, Input, Card, Modal components  
 **Acceptance:**
 
-- [X] Button with variants (primary, secondary, ghost)
-- [X] Input with validation states
-- [X] Card component
-- [X] Modal component
-- [X] Storybook stories for each
+- [x] Button with variants (primary, secondary, ghost)
+- [x] Input with validation states
+- [x] Card component
+- [x] Modal component
+- [x] Storybook stories for each
 
 ---
 
@@ -294,10 +294,10 @@
 **Description:** Configure Typesense collections  
 **Acceptance:**
 
-- [ ] Users collection schema
-- [ ] Jobs collection schema
-- [ ] Projects collection schema
-- [ ] Test indexing working
+- [x] Users collection schema
+- [x] Jobs collection schema
+- [x] Projects collection schema
+- [x] Test indexing working
 
 ### Issue #24: Search API - Users
 

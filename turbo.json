@@ -8,7 +8,11 @@
     "CORS_ORIGINS",
     "REDIS_URL",
     "NODE_ENV",
-    "FRONTEND_URL"
+    "FRONTEND_URL",
+    "TYPESENSE_HOST",
+    "TYPESENSE_PORT",
+    "TYPESENSE_PROTOCOL",
+    "TYPESENSE_API_KEY"
   ],
   "tasks": {
     "build": {

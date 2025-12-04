@@ -4,6 +4,7 @@ import { ThrottlerModule } from "@nestjs/throttler";
 import { APP_GUARD } from "@nestjs/core";
 import { PrismaModule } from "./database/prisma.module";
 import { RedisModule } from "./redis/redis.module";
+import { TypesenseModule } from "./typesense/typesense.module";
 import { AuthModule } from "./auth/auth.module";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { HealthController } from "./health/health.controller";
@@ -22,6 +23,7 @@ import { HealthController } from "./health/health.controller";
     ]),
     PrismaModule,
     RedisModule,
+    TypesenseModule,
     AuthModule,
   ],
   controllers: [HealthController],
