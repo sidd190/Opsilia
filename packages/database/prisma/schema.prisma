@@ -47,6 +47,10 @@ model User {
   location  String?
   website   String?
   
+  // OAuth Integration
+  googleId       String?   @unique
+  picture        String?   // Google profile picture
+  
   // GitHub Integration (for developers)
   githubId       String?   @unique
   githubUsername String?
@@ -71,6 +75,7 @@ model User {
   updatedAt        DateTime  @updatedAt
   
   @@index([email])
+  @@index([googleId])
   @@index([githubId])
   @@index([role])
 }

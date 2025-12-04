@@ -6,6 +6,34 @@ Comprehensive testing strategy for 100K+ user platform. Multi-layered approach c
 
 **Goal:** 80%+ code coverage, <1% production bugs, 99.9% uptime
 
+### Quick Start
+
+```bash
+# Run all tests
+pnpm test
+
+# Watch mode
+pnpm test:watch
+
+# Coverage reports
+pnpm test:cov
+
+# Security tests
+./test-auth-security.sh
+```
+
+### Current Test Status
+
+**Test Suites:** 4 passed (3 API + 1 Web)  
+**Total Tests:** 26 passed (24 API + 2 Web)  
+**Coverage:** Auth module 100%, Overall 80%+
+
+All tests run automatically on:
+
+- Pre-commit (via Husky)
+- CI/CD pipeline (via Turbo)
+- Manual execution
+
 ---
 
 ## Testing Pyramid
@@ -32,6 +60,20 @@ Comprehensive testing strategy for 100K+ user platform. Multi-layered approach c
 
 ## Unit Testing
 
+### Test Structure
+
+**Backend (NestJS):**
+
+- Location: `apps/api/src/**/*.spec.ts`
+- Framework: Jest + @nestjs/testing
+- Coverage: Services, controllers, guards, pipes
+
+**Frontend (Next.js):**
+
+- Location: `apps/web/**/*.test.tsx`
+- Framework: Jest + React Testing Library
+- Coverage: Components, hooks, utilities
+
 ### Backend (Jest + NestJS Testing)
 
 **What to Test:**
@@ -42,6 +84,12 @@ Comprehensive testing strategy for 100K+ user platform. Multi-layered approach c
 - Transformers
 - Guards
 - Pipes
+
+**Implemented Tests:**
+
+- `apps/api/src/auth/auth.service.spec.ts` - 14 tests
+- `apps/api/src/auth/auth.controller.spec.ts` - 5 tests
+- `apps/api/src/health/health.controller.spec.ts` - 5 tests
 
 **Example:**
 
@@ -550,6 +598,43 @@ k6 cloud load-tests/api-load.js
 
 ## Security Testing
 
+### Implemented Security Tests
+
+**Auth Module Coverage:**
+
+- Bcrypt password hashing (salt rounds: 12)
+- JWT token generation and validation
+- Token refresh mechanism
+- Protected endpoint access control
+- Role-based authorization (DEVELOPER/EMPLOYER)
+- Duplicate email prevention
+- Invalid credentials handling
+- OAuth integration (Google, GitHub)
+
+**Manual Security Test Suite:**
+
+```bash
+# Run comprehensive security tests
+./test-auth-security.sh
+```
+
+Tests include:
+
+- Password hashing verification
+- JWT structure validation
+- Weak password rejection
+- Duplicate email prevention
+- Wrong password rejection
+- Protected endpoint access
+- Rate limiting verification
+
+**Database Verification:**
+
+```bash
+# Check roles and security
+psql -U your_user -d opsilia -f check-roles.sql
+```
+
 ### OWASP Top 10 Checklist
 
 **1. Injection**
@@ -978,13 +1063,44 @@ jobs:
 
 ```bash
 # Generate coverage
-pnpm test:unit --coverage
+pnpm test:cov
+
+# Backend coverage
+cd apps/api && pnpm test:cov
+
+# Frontend coverage
+cd apps/web && pnpm test:cov
 
 # View HTML report
 open coverage/lcov-report/index.html
 
 # Upload to Codecov
 codecov -t $CODECOV_TOKEN
+```
+
+### Running Specific Tests
+
+```bash
+# Backend only
+cd apps/api && pnpm test
+
+# Frontend only
+cd apps/web && pnpm test
+
+# Specific test file
+pnpm test auth.service.spec.ts
+
+# Tests matching pattern
+pnpm test -- --testPathPattern=auth
+
+# Single test
+pnpm test -- -t "should create a new user"
+
+# Debug mode
+node --inspect-brk node_modules/.bin/jest --runInBand
+
+# Verbose output
+pnpm test -- --verbose
 ```
 
 ### Test Results Dashboard
@@ -1033,6 +1149,8 @@ class CustomReporter {
 - [ ] No security vulnerabilities
 - [ ] Performance benchmarks met
 - [ ] Accessibility tests passing
+- [ ] No TypeScript errors (`pnpm check-types`)
+- [ ] No linting errors (`pnpm lint`)
 
 ### Before Deploy
 
@@ -1042,6 +1160,46 @@ class CustomReporter {
 - [ ] Database migrations tested
 - [ ] Rollback plan documented
 - [ ] Monitoring alerts configured
+
+### Adding New Tests
+
+When adding new features:
+
+1. Create test file: `feature.spec.ts` or `feature.test.tsx`
+2. Write tests before implementation (TDD recommended)
+3. Run tests: `pnpm test`
+4. Check coverage: `pnpm test:cov`
+5. Commit with tests included
+
+Tests are automatically discovered by Jest based on:
+
+- `*.spec.ts` files (backend)
+- `*.test.tsx` files (frontend)
+
+### Test Best Practices
+
+1. **Naming**: Use descriptive test names
+   - Good: `should throw UnauthorizedException for wrong password`
+   - Bad: `test login`
+
+2. **Isolation**: Each test should be independent
+   - Use `beforeEach` to reset state
+   - Mock external dependencies
+
+3. **Coverage**: Aim for 80%+ coverage
+   - Test happy paths
+   - Test error cases
+   - Test edge cases
+
+4. **Speed**: Keep tests fast
+   - Mock database calls
+   - Mock external APIs
+   - Use in-memory databases for integration tests
+
+5. **Maintenance**: Keep tests up to date
+   - Update tests when features change
+   - Remove tests for removed features
+   - Refactor tests with code
 
 ---
 

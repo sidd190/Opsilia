@@ -6,7 +6,9 @@
     "API_RATE_LIMIT_TTL",
     "API_RATE_LIMIT_MAX",
     "CORS_ORIGINS",
-    "REDIS_URL"
+    "REDIS_URL",
+    "NODE_ENV",
+    "FRONTEND_URL"
   ],
   "tasks": {
     "build": {
