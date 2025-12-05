@@ -477,7 +477,7 @@ export default function SignupPage() {
                 </Button>
                 <Button
                   variant="outline"
-                  className="w-full h-11 bg-[#24292e] hover:bg-[#2f363d] text-white border-[#24292e] text-base transition-all duration-200 mb-4"
+                  className="w-full h-11 bg-[#24292e] hover:bg-[#2f363d] text-white border-[#24292e] text-base transition-all duration-200 mb-3"
                   onClick={handleGitHubSignup}
                   leftIcon={
                     <svg
@@ -492,6 +492,33 @@ export default function SignupPage() {
                 >
                   Continue with GitHub
                 </Button>
+
+                {/* GitHub Benefit Message */}
+                <div className="mb-4 p-3 bg-gradient-to-r from-teal-50 to-blue-50 border border-teal-200 rounded-lg">
+                  <div className="flex items-start gap-2">
+                    <svg
+                      className="w-5 h-5 text-teal-600 flex-shrink-0 mt-0.5"
+                      fill="currentColor"
+                      viewBox="0 0 20 20"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-teal-900 mb-1">
+                        Recommended: Sign up with GitHub
+                      </p>
+                      <p className="text-xs text-teal-700 leading-relaxed">
+                        Get instant access to your GitHub stats, contributions,
+                        and projects. We&apos;ll automatically sync your profile
+                        for the best experience.
+                      </p>
+                    </div>
+                  </div>
+                </div>
 
                 <div className="relative my-4">
                   <Separator className="bg-gray-200" />

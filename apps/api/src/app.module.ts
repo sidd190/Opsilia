@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+import { Module, NestModule, MiddlewareConsumer } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { ThrottlerModule } from "@nestjs/throttler";
 import { APP_GUARD } from "@nestjs/core";
@@ -6,8 +6,10 @@ import { PrismaModule } from "./database/prisma.module";
 import { RedisModule } from "./redis/redis.module";
 import { TypesenseModule } from "./typesense/typesense.module";
 import { AuthModule } from "./auth/auth.module";
+import { ProfileModule } from "./profile/profile.module";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { HealthController } from "./health/health.controller";
+import { LoggerMiddleware } from "./common/middleware/logger.middleware";
 
 @Module({
   imports: [
@@ -25,6 +27,7 @@ import { HealthController } from "./health/health.controller";
     RedisModule,
     TypesenseModule,
     AuthModule,
+    ProfileModule,
   ],
   controllers: [HealthController],
   providers: [
@@ -34,4 +37,8 @@ import { HealthController } from "./health/health.controller";
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(LoggerMiddleware).forRoutes("*");
+  }
+}

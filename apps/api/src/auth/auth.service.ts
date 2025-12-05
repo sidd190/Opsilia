@@ -43,6 +43,29 @@ export class AuthService {
         password: hashedPassword,
         name,
         role,
+        // Auto-create profile based on role
+        ...(role === "DEVELOPER" && {
+          developerProfile: {
+            create: {
+              skills: [],
+              languages: [],
+              targetRoles: [],
+              githubDataSource: "none",
+            },
+          },
+        }),
+        ...(role === "EMPLOYER" && {
+          employerProfile: {
+            create: {
+              company: {
+                create: {
+                  name: "My Company", // Placeholder
+                  slug: `company-${Date.now()}`,
+                },
+              },
+            },
+          },
+        }),
       },
       select: {
         id: true,
@@ -51,6 +74,8 @@ export class AuthService {
         role: true,
       },
     });
+
+    this.logger.log(`User created with ${role} profile: ${user.id}`);
 
     const tokens = await this.generateTokens(user.id, user.email);
     await this.storeRefreshToken(user.id, tokens.refreshToken);
@@ -224,13 +249,41 @@ export class AuthService {
           googleId,
           picture,
           role: "DEVELOPER",
+          // Auto-create developer profile
+          developerProfile: {
+            create: {
+              skills: [],
+              languages: [],
+              targetRoles: [],
+              githubDataSource: "none",
+            },
+          },
         },
       });
+      this.logger.log(`Google OAuth user created with profile: ${user.id}`);
     } else if (!user.googleId) {
       user = await this.prisma.user.update({
         where: { id: user.id },
         data: { googleId, picture },
       });
+
+      // Create profile if doesn't exist
+      const profile = await this.prisma.developerProfile.findUnique({
+        where: { userId: user.id },
+      });
+
+      if (!profile && user.role === "DEVELOPER") {
+        await this.prisma.developerProfile.create({
+          data: {
+            userId: user.id,
+            skills: [],
+            languages: [],
+            targetRoles: [],
+            githubDataSource: "none",
+          },
+        });
+        this.logger.log(`Profile created for existing user: ${user.id}`);
+      }
     }
 
     const tokens = await this.generateTokens(user.id, user.email);
@@ -266,13 +319,47 @@ export class AuthService {
           githubToken,
           avatar,
           role: "DEVELOPER",
+          // Auto-create developer profile with GitHub OAuth
+          developerProfile: {
+            create: {
+              skills: [],
+              languages: [],
+              targetRoles: [],
+              githubDataSource: "oauth", // OAuth connection
+            },
+          },
         },
       });
+      this.logger.log(`GitHub OAuth user created with profile: ${user.id}`);
     } else if (!user.githubId) {
       user = await this.prisma.user.update({
         where: { id: user.id },
         data: { githubId, githubUsername, githubToken, avatar },
       });
+
+      // Create or update profile
+      const profile = await this.prisma.developerProfile.findUnique({
+        where: { userId: user.id },
+      });
+
+      if (!profile && user.role === "DEVELOPER") {
+        await this.prisma.developerProfile.create({
+          data: {
+            userId: user.id,
+            skills: [],
+            languages: [],
+            targetRoles: [],
+            githubDataSource: "oauth",
+          },
+        });
+        this.logger.log(`Profile created for existing user: ${user.id}`);
+      } else if (profile) {
+        // Update to OAuth if connecting GitHub
+        await this.prisma.developerProfile.update({
+          where: { userId: user.id },
+          data: { githubDataSource: "oauth" },
+        });
+      }
     } else {
       user = await this.prisma.user.update({
         where: { id: user.id },

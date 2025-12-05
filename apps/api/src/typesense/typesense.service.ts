@@ -52,7 +52,7 @@ export class TypesenseService implements OnModuleInit {
     try {
       await this.client.collections(collectionName).retrieve();
       this.logger.log(`Collection '${collectionName}' already exists`);
-    } catch (error) {
+    } catch {
       this.logger.log(`Creating collection '${collectionName}'`);
       await this.client.collections().create({
         name: collectionName,
@@ -63,14 +63,42 @@ export class TypesenseService implements OnModuleInit {
           { name: "role", type: "string", facet: true },
           { name: "bio", type: "string", optional: true },
           { name: "location", type: "string", optional: true, facet: true },
-          { name: "skills", type: "string[]", optional: true, facet: true },
-          { name: "languages", type: "string[]", optional: true, facet: true },
+
+          // Profile fields
           { name: "title", type: "string", optional: true },
           { name: "experience", type: "int32", optional: true, facet: true },
           { name: "availability", type: "string", optional: true, facet: true },
+
+          // Skills & Languages
+          { name: "skills", type: "string[]", optional: true, facet: true },
+          { name: "languages", type: "string[]", optional: true, facet: true },
+          {
+            name: "targetRoles",
+            type: "string[]",
+            optional: true,
+            facet: true,
+          },
+
+          // GitHub Integration
           { name: "githubUsername", type: "string", optional: true },
+          { name: "githubScore", type: "int32", optional: true },
+
+          // LeetCode Integration
+          { name: "leetcodeUsername", type: "string", optional: true },
+          { name: "leetcodeScore", type: "int32", optional: true },
+
+          // Scoring & Leaderboard
+          { name: "hireabilityScore", type: "int32", optional: true },
+          { name: "combinedScore", type: "int32", optional: true },
+
+          // Premium
+          { name: "isPremium", type: "bool", optional: true, facet: true },
+
+          // Timestamps
           { name: "createdAt", type: "int64" },
         ],
+        // @ts-expect-error - Typesense types may not include this field
+        default_sorting_field: "combinedScore",
       });
       this.logger.log(`Collection '${collectionName}' created successfully`);
     }
@@ -82,7 +110,7 @@ export class TypesenseService implements OnModuleInit {
     try {
       await this.client.collections(collectionName).retrieve();
       this.logger.log(`Collection '${collectionName}' already exists`);
-    } catch (error) {
+    } catch {
       this.logger.log(`Creating collection '${collectionName}'`);
       await this.client.collections().create({
         name: collectionName,
@@ -90,20 +118,35 @@ export class TypesenseService implements OnModuleInit {
           { name: "id", type: "string" },
           { name: "title", type: "string" },
           { name: "description", type: "string" },
+
+          // Company
           { name: "companyName", type: "string", facet: true },
           { name: "companyId", type: "string" },
+
+          // Location & Type
           { name: "location", type: "string", optional: true, facet: true },
           { name: "remote", type: "bool", facet: true },
           { name: "type", type: "string", optional: true, facet: true },
           { name: "experience", type: "string", optional: true, facet: true },
+
+          // Compensation
           { name: "salaryMin", type: "int32", optional: true },
           { name: "salaryMax", type: "int32", optional: true },
           { name: "currency", type: "string", facet: true },
+
+          // Requirements
           { name: "skills", type: "string[]", facet: true },
+          { name: "minHireabilityScore", type: "int32", optional: true },
+
+          // Status
           { name: "status", type: "string", facet: true },
+
+          // Timestamps
           { name: "publishedAt", type: "int64", optional: true },
           { name: "createdAt", type: "int64" },
         ],
+        // @ts-expect-error - Typesense types may not include this field
+        default_sorting_field: "publishedAt",
       });
       this.logger.log(`Collection '${collectionName}' created successfully`);
     }
@@ -115,7 +158,7 @@ export class TypesenseService implements OnModuleInit {
     try {
       await this.client.collections(collectionName).retrieve();
       this.logger.log(`Collection '${collectionName}' already exists`);
-    } catch (error) {
+    } catch {
       this.logger.log(`Creating collection '${collectionName}'`);
       await this.client.collections().create({
         name: collectionName,
@@ -123,18 +166,37 @@ export class TypesenseService implements OnModuleInit {
           { name: "id", type: "string" },
           { name: "name", type: "string" },
           { name: "description", type: "string", optional: true },
+
+          // Owner
           { name: "userId", type: "string" },
           { name: "userName", type: "string", optional: true },
+
+          // Links
           { name: "url", type: "string", optional: true },
           { name: "repoUrl", type: "string", optional: true },
+
+          // Tech Stack
           { name: "languages", type: "string[]", facet: true },
           { name: "technologies", type: "string[]", facet: true },
+
+          // GitHub Stats
           { name: "stars", type: "int32", optional: true },
           { name: "forks", type: "int32", optional: true },
+
+          // Source & Analysis
+          { name: "sourceType", type: "string", facet: true },
+          { name: "complexityScore", type: "int32", optional: true },
+          { name: "qualityScore", type: "int32", optional: true },
+
+          // Status
           { name: "status", type: "string", facet: true },
           { name: "featured", type: "bool", facet: true },
+
+          // Timestamps
           { name: "createdAt", type: "int64" },
         ],
+        // @ts-expect-error - Typesense types may not include this field
+        default_sorting_field: "stars",
       });
       this.logger.log(`Collection '${collectionName}' created successfully`);
     }
@@ -153,6 +215,13 @@ export class TypesenseService implements OnModuleInit {
     experience?: number;
     availability?: string;
     githubUsername?: string;
+    targetRoles?: string[];
+    githubScore?: number;
+    leetcodeUsername?: string;
+    leetcodeScore?: number;
+    hireabilityScore?: number;
+    combinedScore?: number;
+    isPremium?: boolean;
     createdAt: Date;
   }) {
     try {
@@ -172,6 +241,13 @@ export class TypesenseService implements OnModuleInit {
           experience: user.experience || 0,
           availability: user.availability || "",
           githubUsername: user.githubUsername || "",
+          targetRoles: user.targetRoles || [],
+          githubScore: user.githubScore || 0,
+          leetcodeUsername: user.leetcodeUsername || "",
+          leetcodeScore: user.leetcodeScore || 0,
+          hireabilityScore: user.hireabilityScore || 0,
+          combinedScore: user.combinedScore || 0,
+          isPremium: user.isPremium || false,
           createdAt: Math.floor(user.createdAt.getTime() / 1000),
         });
       this.logger.debug(`Indexed user: ${user.id}`);
@@ -195,6 +271,7 @@ export class TypesenseService implements OnModuleInit {
     salaryMax?: number;
     currency: string;
     skills: string[];
+    minHireabilityScore?: number;
     status: string;
     publishedAt?: Date;
     createdAt: Date;
@@ -217,6 +294,7 @@ export class TypesenseService implements OnModuleInit {
           salaryMax: job.salaryMax || 0,
           currency: job.currency,
           skills: job.skills,
+          minHireabilityScore: job.minHireabilityScore || 0,
           status: job.status,
           publishedAt: job.publishedAt
             ? Math.floor(job.publishedAt.getTime() / 1000)
@@ -242,6 +320,9 @@ export class TypesenseService implements OnModuleInit {
     technologies: string[];
     stars: number;
     forks: number;
+    sourceType: string;
+    complexityScore?: number;
+    qualityScore?: number;
     status: string;
     featured: boolean;
     createdAt: Date;
@@ -262,6 +343,9 @@ export class TypesenseService implements OnModuleInit {
           technologies: project.technologies,
           stars: project.stars,
           forks: project.forks,
+          sourceType: project.sourceType,
+          complexityScore: project.complexityScore || 0,
+          qualityScore: project.qualityScore || 0,
           status: project.status,
           featured: project.featured,
           createdAt: Math.floor(project.createdAt.getTime() / 1000),
