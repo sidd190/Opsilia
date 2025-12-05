@@ -20,12 +20,22 @@ enum JobStatus {
   ARCHIVED
 }
 
-enum ApplicationStatus {
+enum FriendshipStatus {
   PENDING
-  REVIEWED
-  SHORTLISTED
-  REJECTED
   ACCEPTED
+  REJECTED
+}
+
+enum ActivityType {
+  GITHUB_COMMIT
+  GITHUB_PR_OPENED
+  GITHUB_PR_MERGED
+  GITHUB_PR_CLOSED
+  GITHUB_ISSUE
+  GITHUB_CODE_REVIEW
+  LEETCODE_SOLVED
+  PROJECT_CREATED
+  PROJECT_UPDATED
 }
 
 enum ProjectStatus {
@@ -35,48 +45,64 @@ enum ProjectStatus {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  password  String?  // Null for OAuth users
-  role      UserRole
-  
+  id       String   @id @default(cuid())
+  email    String   @unique
+  password String? // Null for OAuth users
+  role     UserRole
+
   // Profile
-  name      String?
-  avatar    String?
-  bio       String?
-  location  String?
-  website   String?
-  
+  name     String?
+  avatar   String?
+  bio      String?
+  location String?
+  website  String?
+
   // OAuth Integration
-  googleId       String?   @unique
-  picture        String?   // Google profile picture
-  
+  googleId String? @unique
+  picture  String? // Google profile picture
+
   // GitHub Integration (for developers)
   githubId       String?   @unique
   githubUsername String?
-  githubToken    String?   // Encrypted
+  githubToken    String? // Encrypted
   githubSyncedAt DateTime?
-  
+
+  // LeetCode Integration (for developers)
+  leetcodeUsername String?
+  leetcodeSyncedAt DateTime?
+
   // Embeddings for AI matching
-  profileEmbedding Float[]  // Vector embedding
-  
+  profileEmbedding Float[] // Vector embedding
+
   // Relations
   developerProfile DeveloperProfile?
   employerProfile  EmployerProfile?
   projects         Project[]
-  applications     Application[]
-  savedJobs        SavedJob[]
-  
+
+  // Social Relations
+  sentFriendRequests     Friendship[] @relation("FriendRequestSender")
+  receivedFriendRequests Friendship[] @relation("FriendRequestReceiver")
+  activities             Activity[]
+
+  // Recruiter Interactions
+  receivedLikes     DeveloperLike[]     @relation("DeveloperLikes")
+  receivedBookmarks DeveloperBookmark[] @relation("DeveloperBookmarks")
+
+  // Messaging
+  sentMessages     Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+
   // Metadata
-  emailVerified    Boolean   @default(false)
-  isActive         Boolean   @default(true)
-  lastLoginAt      DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  
+  emailVerified Boolean   @default(false)
+  isActive      Boolean   @default(true)
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
   @@index([email])
   @@index([googleId])
   @@index([githubId])
+  @@index([leetcodeUsername])
   @@index([role])
 }
 
@@ -84,177 +110,304 @@ model DeveloperProfile {
   id     String @id @default(cuid())
   userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+
   // Professional Info
   title          String?
-  experience     Int?           // Years
-  skills         String[]       // Array of skill names
-  languages      String[]       // Programming languages
-  availability   String?        // "full-time", "part-time", "contract"
+  experience     Int? // Years
+  skills         String[] // Array of skill names
+  languages      String[] // Programming languages
+  availability   String? // "full-time", "part-time", "contract"
   expectedSalary Int?
-  
-  // GitHub Stats (synced)
-  githubStats    Json?          // { repos, stars, commits, prs, etc }
-  
+
+  // Target Roles (for analysis)
+  targetRoles String[] @default([])
+
+  // Hireability System
+  hireabilityScore Int       @default(0) // 0-100
+  devReport        Json? // Detailed analysis per role
+  areasToImprove   String[]  @default([]) // Actionable recommendations
+  lastAnalyzedAt   DateTime? // When score was last calculated
+  analysisVersion  Int       @default(1) // Track analysis algorithm version
+
+  // GitHub Stats & Scoring
+  githubStats      Json? // Detailed stats: commits, PRs, issues, reviews
+  githubScore      Int       @default(0) // Calculated score for leaderboard
+  githubAnalyzedAt DateTime? // Last GitHub analysis
+  githubDataSource String    @default("none") // "oauth", "api", "none"
+
+  // LeetCode Integration
+  leetcodeUsername   String?
+  leetcodeStats      Json? // { solved, easy, medium, hard, domains, categories }
+  leetcodeScore      Int       @default(0) // Calculated score for leaderboard
+  leetcodeAnalyzedAt DateTime?
+
+  // Leaderboard
+  combinedScore   Int  @default(0) // GitHub + LeetCode combined
+  leaderboardRank Int? // Overall rank
+  githubRank      Int? // GitHub-only rank
+  leetcodeRank    Int? // LeetCode-only rank
+
   // Portfolio
-  resume         String?        // S3 URL
-  portfolioUrl   String?
-  
+  resume       String? // S3 URL
+  portfolioUrl String?
+
+  // Premium Features
+  isPremium    Boolean   @default(false)
+  premiumUntil DateTime?
+
+  // Job Viewing Limits (reset weekly/daily)
+  jobsViewedThisWeek Int      @default(0)
+  jobsViewedToday    Int      @default(0)
+  lastJobViewReset   DateTime @default(now())
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([hireabilityScore])
+  @@index([combinedScore])
+  @@index([githubScore])
+  @@index([leetcodeScore])
+  @@index([leaderboardRank])
+  @@index([isPremium])
 }
 
 model EmployerProfile {
-  id        String @id @default(cuid())
-  userId    String @unique
-  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   // Company Info
   companyId String
   company   Company @relation(fields: [companyId], references: [id])
-  position  String?  // Job title at company
-  
+  position  String? // Job title at company
+
+  // Subscription/Payment
+  isPaid            Boolean   @default(false)
+  subscriptionTier  String? // "basic", "pro", "enterprise"
+  subscriptionUntil DateTime?
+
+  // Activity Tracking
+  developerLikes     DeveloperLike[]
+  developerBookmarks DeveloperBookmark[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([isPaid])
 }
 
 model Company {
-  id          String @id @default(cuid())
+  id          String  @id @default(cuid())
   name        String
-  slug        String @unique
+  slug        String  @unique
   description String?
   logo        String?
   website     String?
   location    String?
-  size        String?  // "1-10", "11-50", etc
+  size        String? // "1-10", "11-50", etc
   industry    String?
-  
+
   // Relations
-  employees   EmployerProfile[]
-  jobs        Job[]
-  
+  employees EmployerProfile[]
+  jobs      Job[]
+
   // Metadata
-  isVerified  Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
+  isVerified Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
   @@index([slug])
 }
 
 model Project {
-  id          String        @id @default(cuid())
-  userId      String
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   // Project Info
   name        String
   description String?
-  readme      String?       @db.Text
-  url         String?
-  repoUrl     String?
-  demoUrl     String?
-  
+  readme      String? @db.Text
+
+  // Source Type
+  sourceType String @default("manual") // "github" or "manual"
+
+  // Links
+  url     String? // Live demo
+  repoUrl String? // GitHub repo
+  demoUrl String?
+
+  // Manual Project Fields
+  images   String[] @default([]) // S3 URLs for screenshots
+  videoUrl String? // Demo video
+
   // Tech Stack
-  languages   String[]
-  technologies String[]
-  
-  // GitHub Data
-  githubId    String?       @unique
-  stars       Int           @default(0)
-  forks       Int           @default(0)
-  
+  languages    String[] @default([])
+  technologies String[] @default([])
+
+  // GitHub Data (only if sourceType = "github")
+  githubId   String?   @unique
+  stars      Int       @default(0)
+  forks      Int       @default(0)
+  lastCommit DateTime?
+
+  // AI Analysis
+  complexityScore Int? // 0-100, analyzed by LLM
+  qualityScore    Int? // 0-100, code quality
+  analysisReport  Json? // Detailed analysis
+
   // Status
-  status      ProjectStatus @default(ACTIVE)
-  featured    Boolean       @default(false)
-  
+  status   ProjectStatus @default(ACTIVE)
+  featured Boolean       @default(false)
+
   // Metadata
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([userId])
   @@index([githubId])
+  @@index([featured])
+  @@index([sourceType])
 }
 
 model Job {
-  id          String    @id @default(cuid())
-  companyId   String
-  company     Company   @relation(fields: [companyId], references: [id])
-  
+  id        String  @id @default(cuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
   // Job Info
-  title       String
-  description String    @db.Text
-  requirements String?  @db.Text
-  
+  title        String
+  description  String  @db.Text
+  requirements String? @db.Text
+
   // Details
-  location    String?
-  remote      Boolean   @default(false)
-  type        String?   // "full-time", "part-time", "contract"
-  experience  String?   // "junior", "mid", "senior"
-  
+  location   String?
+  remote     Boolean @default(false)
+  type       String? // "full-time", "part-time", "contract"
+  experience String? // "junior", "mid", "senior"
+
   // Compensation
-  salaryMin   Int?
-  salaryMax   Int?
-  currency    String    @default("USD")
-  
+  salaryMin Int?
+  salaryMax Int?
+  currency  String @default("USD")
+
   // Skills
-  skills      String[]
-  
+  skills String[] @default([])
+
+  // Minimum Score Required
+  minHireabilityScore Int @default(50) // Only show to devs with score >= this
+
   // Embeddings for AI matching
-  jobEmbedding Float[]  // Vector embedding
-  
+  jobEmbedding Float[] @default([]) // Vector embedding
+
   // Status
-  status      JobStatus @default(DRAFT)
-  
+  status JobStatus @default(DRAFT)
+
   // Relations
-  applications Application[]
-  savedBy      SavedJob[]
-  
+  messages Message[] // Messages about this job
+
   // Metadata
   views       Int       @default(0)
   publishedAt DateTime?
   expiresAt   DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
-  
+
   @@index([companyId])
   @@index([status])
   @@index([publishedAt])
+  @@index([minHireabilityScore])
 }
 
-model Application {
-  id        String            @id @default(cuid())
-  jobId     String
-  job       Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  // Application Data
-  coverLetter String?         @db.Text
-  resume      String?         // S3 URL
-  
-  // Status
-  status      ApplicationStatus @default(PENDING)
-  
-  // Metadata
-  appliedAt   DateTime         @default(now())
-  reviewedAt  DateTime?
-  updatedAt   DateTime         @updatedAt
-  
-  @@unique([jobId, userId])
-  @@index([userId])
-  @@index([jobId])
+// Social Features
+
+model Friendship {
+  id         String           @id @default(cuid())
+  senderId   String
+  sender     User             @relation("FriendRequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId String
+  receiver   User             @relation("FriendRequestReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  status     FriendshipStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([senderId, receiverId])
+  @@index([senderId])
+  @@index([receiverId])
   @@index([status])
 }
 
-model SavedJob {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  jobId     String
-  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  
-  savedAt   DateTime @default(now())
-  
-  @@unique([userId, jobId])
+model Activity {
+  id     String       @id @default(cuid())
+  userId String
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type   ActivityType
+
+  // Activity Data (flexible JSON for different activity types)
+  data Json // { repo, commits, pr_number, issue_number, problem_title, etc }
+
+  // Metadata
+  activityDate DateTime // When the activity happened (not when we recorded it)
+  createdAt    DateTime @default(now())
+
   @@index([userId])
+  @@index([type])
+  @@index([activityDate])
+}
+
+// Recruiter Features
+
+model DeveloperLike {
+  id          String          @id @default(cuid())
+  recruiterId String
+  recruiter   EmployerProfile @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
+  developerId String
+  developer   User            @relation("DeveloperLikes", fields: [developerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([recruiterId, developerId])
+  @@index([recruiterId])
+  @@index([developerId])
+}
+
+model DeveloperBookmark {
+  id          String          @id @default(cuid())
+  recruiterId String
+  recruiter   EmployerProfile @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
+  developerId String
+  developer   User            @relation("DeveloperBookmarks", fields: [developerId], references: [id], onDelete: Cascade)
+
+  notes String? @db.Text // Recruiter's private notes
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([recruiterId, developerId])
+  @@index([recruiterId])
+  @@index([developerId])
+}
+
+model Message {
+  id         String @id @default(cuid())
+  senderId   String
+  sender     User   @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId String
+  receiver   User   @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  content String    @db.Text
+  isRead  Boolean   @default(false)
+  readAt  DateTime?
+
+  // Optional: Link to job if recruiter is reaching out about a specific role
+  jobId String?
+  job   Job?    @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([isRead])
+  @@index([createdAt])
 }

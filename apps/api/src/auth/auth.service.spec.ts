@@ -30,6 +30,11 @@ describe("AuthService", () => {
         create: jest.fn(),
         update: jest.fn(),
       },
+      developerProfile: {
+        findUnique: jest.fn(),
+        create: jest.fn(),
+        update: jest.fn(),
+      },
     };
 
     const mockJwtService = {
@@ -100,6 +105,14 @@ describe("AuthService", () => {
           password: "$2b$12$hashedpassword",
           name: signupDto.name,
           role: "DEVELOPER",
+          developerProfile: {
+            create: {
+              skills: [],
+              languages: [],
+              targetRoles: [],
+              githubDataSource: "none",
+            },
+          },
         },
         select: { id: true, email: true, name: true, role: true },
       });
@@ -283,6 +296,14 @@ describe("AuthService", () => {
           googleId: googleUser.googleId,
           picture: googleUser.picture,
           role: "DEVELOPER",
+          developerProfile: {
+            create: {
+              skills: [],
+              languages: [],
+              targetRoles: [],
+              githubDataSource: "none",
+            },
+          },
         },
       });
       expect(result).toHaveProperty("accessToken");
@@ -350,9 +371,142 @@ describe("AuthService", () => {
           githubToken: githubUser.githubToken,
           avatar: githubUser.avatar,
           role: "DEVELOPER",
+          developerProfile: {
+            create: {
+              skills: [],
+              languages: [],
+              targetRoles: [],
+              githubDataSource: "oauth",
+            },
+          },
         },
       });
       expect(result).toHaveProperty("accessToken");
+    });
+
+    it("should link GitHub account to existing user", async () => {
+      const githubUser = {
+        email: "existing@example.com",
+        name: "Existing User",
+        githubId: "github-789",
+        githubUsername: "existinguser",
+        avatar: "https://github.com/avatar2.jpg",
+        githubToken: "github-token-789",
+      };
+
+      const existingUser = { ...mockUser, githubId: null };
+      (prismaService.user.findUnique as jest.Mock).mockResolvedValue(
+        existingUser,
+      );
+      (prismaService.user.update as jest.Mock).mockResolvedValue({
+        ...existingUser,
+        githubId: githubUser.githubId,
+      });
+      (jwtService.signAsync as jest.Mock)
+        .mockResolvedValueOnce("access-token")
+        .mockResolvedValueOnce("refresh-token");
+
+      await service.githubLogin(githubUser);
+
+      expect(prismaService.user.update).toHaveBeenCalledWith({
+        where: { id: existingUser.id },
+        data: {
+          githubId: githubUser.githubId,
+          githubUsername: githubUser.githubUsername,
+          githubToken: githubUser.githubToken,
+          avatar: githubUser.avatar,
+        },
+      });
+    });
+  });
+
+  describe("refreshToken", () => {
+    it("should refresh access token with valid refresh token", async () => {
+      const refreshToken = "valid-refresh-token";
+      const payload = {
+        sub: "user-123",
+        email: "test@example.com",
+        type: "refresh" as const,
+      };
+
+      (jwtService.verify as jest.Mock).mockReturnValue(payload);
+      (redisService.get as jest.Mock).mockResolvedValue(refreshToken);
+      (prismaService.user.findUnique as jest.Mock).mockResolvedValue({
+        id: mockUser.id,
+        email: mockUser.email,
+        name: mockUser.name,
+        role: mockUser.role,
+      });
+      (jwtService.signAsync as jest.Mock)
+        .mockResolvedValueOnce("new-access-token")
+        .mockResolvedValueOnce("new-refresh-token");
+
+      const result = await service.refreshToken(refreshToken);
+
+      expect(jwtService.verify).toHaveBeenCalledWith(refreshToken, {
+        secret: "test-refresh-secret",
+      });
+      expect(result).toHaveProperty("accessToken", "new-access-token");
+      expect(result).toHaveProperty("refreshToken", "new-refresh-token");
+    });
+
+    it("should throw UnauthorizedException for invalid token type", async () => {
+      const refreshToken = "invalid-type-token";
+      const payload = {
+        sub: "user-123",
+        email: "test@example.com",
+        type: "access" as const, // Wrong type
+      };
+
+      (jwtService.verify as jest.Mock).mockReturnValue(payload);
+
+      await expect(service.refreshToken(refreshToken)).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it("should throw UnauthorizedException for token not in Redis", async () => {
+      const refreshToken = "not-stored-token";
+      const payload = {
+        sub: "user-123",
+        email: "test@example.com",
+        type: "refresh" as const,
+      };
+
+      (jwtService.verify as jest.Mock).mockReturnValue(payload);
+      (redisService.get as jest.Mock).mockResolvedValue(null);
+
+      await expect(service.refreshToken(refreshToken)).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it("should throw UnauthorizedException for mismatched token", async () => {
+      const refreshToken = "token-1";
+      const payload = {
+        sub: "user-123",
+        email: "test@example.com",
+        type: "refresh" as const,
+      };
+
+      (jwtService.verify as jest.Mock).mockReturnValue(payload);
+      (redisService.get as jest.Mock).mockResolvedValue("token-2"); // Different token
+
+      await expect(service.refreshToken(refreshToken)).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it("should throw UnauthorizedException for expired token", async () => {
+      const refreshToken = "expired-token";
+
+      (jwtService.verify as jest.Mock).mockImplementation(() => {
+        throw new Error("Token expired");
+      });
+
+      await expect(service.refreshToken(refreshToken)).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
   });
 });

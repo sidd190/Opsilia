@@ -1,57 +1,62 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
-import { SignupDto } from "./dto/signup.dto";
-import { LoginDto } from "./dto/login.dto";
+import { LoginDto, SignupDto, RefreshTokenDto } from "./dto";
 
 describe("AuthController", () => {
   let controller: AuthController;
   let authService: jest.Mocked<AuthService>;
 
   const mockAuthResponse = {
-    accessToken: "mock-access-token",
-    refreshToken: "mock-refresh-token",
+    accessToken: "access-token",
+    refreshToken: "refresh-token",
     user: {
       id: "user-123",
       email: "test@example.com",
       name: "Test User",
+      role: "DEVELOPER" as const,
     },
   };
 
-  beforeEach(async () => {
-    const mockAuthService = {
-      signup: jest.fn(),
-      login: jest.fn(),
-      refreshToken: jest.fn(),
-      logout: jest.fn(),
-      getCurrentUser: jest.fn(),
-      googleLogin: jest.fn(),
-      githubLogin: jest.fn(),
-    };
+  const mockAuthService = {
+    signup: jest.fn(),
+    login: jest.fn(),
+    refreshToken: jest.fn(),
+    logout: jest.fn(),
+    getCurrentUser: jest.fn(),
+    googleLogin: jest.fn(),
+    githubLogin: jest.fn(),
+  };
 
+  beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthController],
-      providers: [{ provide: AuthService, useValue: mockAuthService }],
+      providers: [
+        {
+          provide: AuthService,
+          useValue: mockAuthService,
+        },
+      ],
     }).compile();
 
     controller = module.get<AuthController>(AuthController);
     authService = module.get(AuthService);
   });
 
-  it("should be defined", () => {
-    expect(controller).toBeDefined();
+  afterEach(() => {
+    jest.clearAllMocks();
   });
 
   describe("signup", () => {
-    it("should create a new developer user", async () => {
+    it("should register a new user", async () => {
       const signupDto: SignupDto = {
-        email: "dev@example.com",
-        password: "DevPass123!",
-        name: "Developer",
+        email: "new@example.com",
+        password: "Password123!",
+        name: "New User",
         role: "DEVELOPER",
       };
 
-      (authService.signup as jest.Mock).mockResolvedValue(mockAuthResponse);
+      mockAuthService.signup.mockResolvedValue(mockAuthResponse);
 
       const result = await controller.signup(signupDto);
 
@@ -59,20 +64,25 @@ describe("AuthController", () => {
       expect(result).toEqual(mockAuthResponse);
     });
 
-    it("should create a new recruiter user", async () => {
+    it("should register a recruiter", async () => {
       const signupDto: SignupDto = {
         email: "recruiter@example.com",
-        password: "RecPass123!",
+        password: "Password123!",
         name: "Recruiter",
         role: "EMPLOYER",
       };
 
-      (authService.signup as jest.Mock).mockResolvedValue(mockAuthResponse);
+      const recruiterResponse = {
+        ...mockAuthResponse,
+        user: { ...mockAuthResponse.user, role: "EMPLOYER" as const },
+      };
+
+      mockAuthService.signup.mockResolvedValue(recruiterResponse);
 
       const result = await controller.signup(signupDto);
 
       expect(authService.signup).toHaveBeenCalledWith(signupDto);
-      expect(result).toEqual(mockAuthResponse);
+      expect(result.user.role).toBe("EMPLOYER");
     });
   });
 
@@ -83,7 +93,7 @@ describe("AuthController", () => {
         password: "Password123!",
       };
 
-      (authService.login as jest.Mock).mockResolvedValue(mockAuthResponse);
+      mockAuthService.login.mockResolvedValue(mockAuthResponse);
 
       const result = await controller.login(loginDto);
 
@@ -94,16 +104,16 @@ describe("AuthController", () => {
 
   describe("refresh", () => {
     it("should refresh access token", async () => {
-      const refreshTokenDto = { refreshToken: "old-refresh-token" };
+      const refreshTokenDto: RefreshTokenDto = {
+        refreshToken: "valid-refresh-token",
+      };
 
-      (authService.refreshToken as jest.Mock).mockResolvedValue(
-        mockAuthResponse,
-      );
+      mockAuthService.refreshToken.mockResolvedValue(mockAuthResponse);
 
       const result = await controller.refresh(refreshTokenDto);
 
       expect(authService.refreshToken).toHaveBeenCalledWith(
-        "old-refresh-token",
+        refreshTokenDto.refreshToken,
       );
       expect(result).toEqual(mockAuthResponse);
     });
@@ -112,6 +122,8 @@ describe("AuthController", () => {
   describe("logout", () => {
     it("should logout user", async () => {
       const req = { user: { id: "user-123" } };
+
+      mockAuthService.logout.mockResolvedValue(undefined);
 
       await controller.logout(req);
 
@@ -126,14 +138,71 @@ describe("AuthController", () => {
         id: "user-123",
         email: "test@example.com",
         name: "Test User",
+        role: "DEVELOPER" as const,
       };
 
-      (authService.getCurrentUser as jest.Mock).mockResolvedValue(userData);
+      mockAuthService.getCurrentUser.mockResolvedValue(userData);
 
       const result = await controller.getCurrentUser(req);
 
       expect(authService.getCurrentUser).toHaveBeenCalledWith("user-123");
       expect(result).toEqual(userData);
+    });
+  });
+
+  describe("googleAuthCallback", () => {
+    it("should handle Google OAuth callback", async () => {
+      const req = {
+        user: {
+          email: "google@example.com",
+          name: "Google User",
+          googleId: "google-123",
+          picture: "https://example.com/photo.jpg",
+        },
+      };
+
+      const res = {
+        redirect: jest.fn(),
+      };
+
+      mockAuthService.googleLogin.mockResolvedValue(mockAuthResponse);
+
+      await controller.googleAuthCallback(req, res);
+
+      expect(authService.googleLogin).toHaveBeenCalledWith(req.user);
+      expect(res.redirect).toHaveBeenCalled();
+      const redirectUrl = res.redirect.mock.calls[0][0];
+      expect(redirectUrl).toContain("auth-callback");
+      expect(redirectUrl).toContain("accessToken=");
+    });
+  });
+
+  describe("githubAuthCallback", () => {
+    it("should handle GitHub OAuth callback", async () => {
+      const req = {
+        user: {
+          email: "github@example.com",
+          name: "GitHub User",
+          githubId: "github-123",
+          githubUsername: "githubuser",
+          avatar: "https://github.com/avatar.jpg",
+          githubToken: "github-token-123",
+        },
+      };
+
+      const res = {
+        redirect: jest.fn(),
+      };
+
+      mockAuthService.githubLogin.mockResolvedValue(mockAuthResponse);
+
+      await controller.githubAuthCallback(req, res);
+
+      expect(authService.githubLogin).toHaveBeenCalledWith(req.user);
+      expect(res.redirect).toHaveBeenCalled();
+      const redirectUrl = res.redirect.mock.calls[0][0];
+      expect(redirectUrl).toContain("auth-callback");
+      expect(redirectUrl).toContain("refreshToken=");
     });
   });
 });
