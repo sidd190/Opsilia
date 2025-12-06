@@ -1,4 +1,11 @@
-import { Controller, Get, Query, UseGuards, Request } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  Query,
+  UseGuards,
+  Request,
+  ParseIntPipe,
+} from "@nestjs/common";
 import {
   ApiTags,
   ApiOperation,
@@ -56,13 +63,14 @@ export class GitHubController {
   })
   async getRepos(
     @Request() req,
-    @Query("page") page?: number,
-    @Query("per_page") per_page?: number,
+    @Query("page", new ParseIntPipe({ optional: true })) page?: number,
+    @Query("per_page", new ParseIntPipe({ optional: true }))
+    per_page?: number,
     @Query("sort") sort?: "created" | "updated" | "pushed" | "full_name",
   ): Promise<GitHubReposResponseDto> {
     return this.githubService.getUserRepos(req.user.id, {
-      page: page ? Number(page) : undefined,
-      per_page: per_page ? Number(per_page) : undefined,
+      page,
+      per_page,
       sort,
     });
   }

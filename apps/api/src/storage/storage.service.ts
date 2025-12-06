@@ -38,11 +38,8 @@ export class StorageService implements OnModuleInit {
       endPoint: this.endpoint,
       port: parseInt(this.port, 10),
       useSSL,
-      accessKey:
-        this.configService.get<string>("MINIO_ACCESS_KEY") || "opsilia",
-      secretKey:
-        this.configService.get<string>("MINIO_SECRET_KEY") ||
-        "opsilia_minio_dev_password",
+      accessKey: this.configService.getOrThrow<string>("MINIO_ACCESS_KEY"),
+      secretKey: this.configService.getOrThrow<string>("MINIO_SECRET_KEY"),
     });
 
     this.bucketName =
@@ -63,9 +60,12 @@ export class StorageService implements OnModuleInit {
         this.logger.log(`Bucket '${this.bucketName}' already exists`);
       }
     } catch (error) {
-      this.logger.error(`Failed to ensure bucket exists: ${error}`);
-      this.logger.warn(
-        "MinIO bucket creation failed. Make sure MinIO is running and accessible.",
+      this.logger.error(
+        `Failed to ensure bucket exists: ${error instanceof Error ? error.message : String(error)}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+      throw new Error(
+        `MinIO bucket '${this.bucketName}' initialization failed. Make sure MinIO is running and accessible. Original error: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }
@@ -85,10 +85,13 @@ export class StorageService implements OnModuleInit {
   }
 
   private generateFileName(originalName: string, folder: string): string {
-    const extension = originalName.split(".").pop();
+    const parts = originalName.split(".");
+    const extension = parts.length > 1 ? parts.pop() : "";
     const uniqueId = randomUUID();
     const timestamp = Date.now();
-    return `${folder}/${timestamp}-${uniqueId}.${extension}`;
+    return extension
+      ? `${folder}/${timestamp}-${uniqueId}.${extension}`
+      : `${folder}/${timestamp}-${uniqueId}`;
   }
 
   async uploadFile(
@@ -151,6 +154,9 @@ export class StorageService implements OnModuleInit {
     const fileName = this.extractFileNameFromUrl(url);
     if (fileName) {
       await this.deleteFile(fileName);
+    } else {
+      this.logger.warn(`Invalid URL provided for deletion: ${url}`);
+      throw new BadRequestException("Invalid file URL");
     }
   }
 
@@ -158,14 +164,19 @@ export class StorageService implements OnModuleInit {
     try {
       const urlObj = new URL(url);
       const pathParts = urlObj.pathname.split("/");
-      return pathParts.slice(2).join("/"); // Remove bucket name
+      const bucketIndex = pathParts.indexOf(this.bucketName);
+      if (bucketIndex === -1) {
+        return null;
+      }
+      return pathParts.slice(bucketIndex + 1).join("/");
     } catch {
       return null;
     }
   }
 
   getPublicUrl(fileName: string): string {
-    return `${this.protocol}://${this.endpoint}:${this.port}/${this.bucketName}/${fileName}`;
+    const encodedFileName = encodeURIComponent(fileName).replace(/%2F/g, "/");
+    return `${this.protocol}://${this.endpoint}:${this.port}/${this.bucketName}/${encodedFileName}`;
   }
 
   async getFileUrl(

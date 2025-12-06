@@ -75,7 +75,7 @@ describe("GitHubController (e2e)", () => {
         .expect(401);
     });
 
-    it("should accept valid query parameters", async () => {
+    it("should accept valid query parameters without validation errors", async () => {
       // First, add a GitHub token to the user (mock token for testing)
       await prisma.user.update({
         where: { id: userId },
@@ -84,12 +84,15 @@ describe("GitHubController (e2e)", () => {
         },
       });
 
-      // This will fail with 401 (token invalid) but tests the endpoint accepts params
+      // Test that query parameters are accepted without validation errors (400)
+      // Note: Will return 401 (invalid token) or 200 (if token works), but not 400
       const response = await request(app.getHttpServer())
         .get("/api/github/repos?page=1&per_page=10&sort=updated")
         .set("Authorization", `Bearer ${accessToken}`)
         .expect((res) => {
-          // Will either be 401 (invalid token) or 200 (if token works)
+          // Should not be 400 (validation error) - parameters are accepted
+          expect(res.status).not.toBe(400);
+          // Will be 401 (invalid token) or 200 (if token works)
           expect([200, 401]).toContain(res.status);
         });
 

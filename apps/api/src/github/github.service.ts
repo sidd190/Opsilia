@@ -103,15 +103,17 @@ export class GitHubService {
     try {
       const octokit = this.getOctokitClient(token);
 
-      // GitHub API doesn't support filtering forks/archived in list endpoint
-      const response = await octokit.repos.listForAuthenticatedUser({
-        page,
-        per_page: 100,
-        sort: sort as any,
-        type: "all",
-      });
+      // Fetch all repos for accurate client-side filtering and pagination
+      const allRepos = await octokit.paginate(
+        octokit.repos.listForAuthenticatedUser,
+        {
+          per_page: 100,
+          sort: sort as any,
+          type: "all",
+        },
+      );
 
-      const filteredRepos = response.data
+      const filteredRepos = allRepos
         .filter((repo) => !repo.private && !repo.fork && !repo.archived)
         .map((repo) => this.transformRepo(repo));
 

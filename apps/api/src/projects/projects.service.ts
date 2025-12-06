@@ -421,21 +421,17 @@ export class ProjectsService {
   }
 
   private async invalidateUserProjectsCache(userId: string) {
-    const commonPages = [1, 2, 3, 4, 5];
-    const commonLimits = [10, 20, 50];
-    const statuses = [null, "ACTIVE", "COMPLETED", "ARCHIVED"];
+    const userPattern = `projects:list:${userId}:*`;
+    const userKeysDeleted =
+      await this.redisService.deleteByPattern(userPattern);
 
-    const keysToDelete: string[] = [];
-    for (const page of commonPages) {
-      for (const limit of commonLimits) {
-        for (const status of statuses) {
-          keysToDelete.push(
-            `projects:list:${userId}:${page}:${limit}:${status || "all"}`,
-          );
-        }
-      }
+    const allPattern = `projects:list:all:*`;
+    const allKeysDeleted = await this.redisService.deleteByPattern(allPattern);
+
+    if (userKeysDeleted > 0 || allKeysDeleted > 0) {
+      this.logger.debug(
+        `Invalidated ${userKeysDeleted} user-specific and ${allKeysDeleted} all-project cache entries for user ${userId}`,
+      );
     }
-
-    await Promise.all(keysToDelete.map((key) => this.redisService.del(key)));
   }
 }

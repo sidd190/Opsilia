@@ -15,6 +15,7 @@ const mockOctokitInstance = {
     getReadme: jest.fn(),
     listLanguages: jest.fn(),
   },
+  paginate: jest.fn(),
 };
 
 jest.mock("@octokit/rest", () => ({
@@ -63,6 +64,7 @@ describe("GitHubService", () => {
     mockOctokitInstance.repos.get.mockClear();
     mockOctokitInstance.repos.getReadme.mockClear();
     mockOctokitInstance.repos.listLanguages.mockClear();
+    mockOctokitInstance.paginate.mockClear();
   });
 
   describe("getUserGitHubToken", () => {
@@ -122,10 +124,9 @@ describe("GitHubService", () => {
       });
 
       await expect(service.getUserRepos(userId)).rejects.toThrow(
-        BadRequestException,
-      );
-      await expect(service.getUserRepos(userId)).rejects.toThrow(
-        "GitHub not connected",
+        new BadRequestException(
+          "GitHub not connected. Please connect your GitHub account.",
+        ),
       );
     });
 
@@ -260,9 +261,7 @@ describe("GitHubService", () => {
 
       mockRedisService.get.mockResolvedValue(null); // No cache
 
-      mockOctokitInstance.repos.listForAuthenticatedUser.mockResolvedValue({
-        data: mockRepos,
-      });
+      mockOctokitInstance.paginate.mockResolvedValue(mockRepos);
 
       const result = await service.getUserRepos(userId);
 
@@ -277,16 +276,15 @@ describe("GitHubService", () => {
     it("should throw UnauthorizedException on 401 error", async () => {
       mockRedisService.get.mockResolvedValue(null);
 
-      mockOctokitInstance.repos.listForAuthenticatedUser.mockRejectedValue({
+      mockOctokitInstance.paginate.mockRejectedValue({
         status: 401,
         message: "Bad credentials",
       });
 
       await expect(service.getUserRepos(userId)).rejects.toThrow(
-        UnauthorizedException,
-      );
-      await expect(service.getUserRepos(userId)).rejects.toThrow(
-        "GitHub token expired",
+        new UnauthorizedException(
+          "GitHub token expired. Please reconnect your GitHub account.",
+        ),
       );
     });
 
@@ -315,9 +313,7 @@ describe("GitHubService", () => {
       ];
 
       mockRedisService.get.mockResolvedValue(null);
-      mockOctokitInstance.repos.listForAuthenticatedUser.mockResolvedValue({
-        data: mockRepos,
-      });
+      mockOctokitInstance.paginate.mockResolvedValue(mockRepos);
 
       await service.getUserRepos(userId);
 

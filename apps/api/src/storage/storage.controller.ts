@@ -6,6 +6,7 @@ import {
   UploadedFiles,
   UseGuards,
   BadRequestException,
+  Body,
 } from "@nestjs/common";
 import { FileInterceptor, FilesInterceptor } from "@nestjs/platform-express";
 import {
@@ -43,7 +44,7 @@ export class StorageController {
         },
         folder: {
           type: "string",
-          description: "Folder path (optional, default: 'uploads')",
+          description: "Folder path (optional, default: 'projects')",
           example: "projects",
         },
       },
@@ -59,17 +60,36 @@ export class StorageController {
           type: "string",
           example: "http://localhost:9000/opsilia/projects/1234567890-uuid.jpg",
         },
+        fileName: {
+          type: "string",
+          example: "image.jpg",
+        },
+        size: {
+          type: "number",
+          example: 1048576,
+          description: "File size in bytes",
+        },
+        mimetype: {
+          type: "string",
+          example: "image/jpeg",
+        },
       },
     },
   })
   @ApiResponse({ status: 400, description: "Invalid file type or size" })
   @ApiResponse({ status: 401, description: "Unauthorized" })
-  async uploadImage(@UploadedFile() file: Express.Multer.File) {
+  async uploadImage(
+    @UploadedFile() file: Express.Multer.File,
+    @Body("folder") folder?: string,
+  ) {
     if (!file) {
       throw new BadRequestException("No file provided");
     }
 
-    const url = await this.storageService.uploadFile(file, DEFAULT_FOLDER);
+    const url = await this.storageService.uploadFile(
+      file,
+      folder || DEFAULT_FOLDER,
+    );
 
     return {
       url,
@@ -119,6 +139,11 @@ export class StorageController {
             "http://localhost:9000/opsilia/projects/1234567890-uuid2.png",
           ],
         },
+        count: {
+          type: "number",
+          example: 2,
+          description: "Number of successfully uploaded files",
+        },
       },
     },
   })
@@ -127,14 +152,17 @@ export class StorageController {
     description: "Invalid file type, size, or too many files",
   })
   @ApiResponse({ status: 401, description: "Unauthorized" })
-  async uploadImages(@UploadedFiles() files: Express.Multer.File[]) {
+  async uploadImages(
+    @UploadedFiles() files: Express.Multer.File[],
+    @Body("folder") folder?: string,
+  ) {
     if (!files || files.length === 0) {
       throw new BadRequestException("No files provided");
     }
 
     const urls = await this.storageService.uploadMultipleFiles(
       files,
-      DEFAULT_FOLDER,
+      folder || DEFAULT_FOLDER,
     );
 
     return {

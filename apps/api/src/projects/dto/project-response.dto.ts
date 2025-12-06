@@ -71,7 +71,7 @@ export class ProjectResponseDto {
   qualityScore: number | null;
 
   @ApiProperty({ description: "Analysis report (JSON)", nullable: true })
-  analysisReport: any | null;
+  analysisReport: unknown | null;
 
   @ApiProperty({
     description: "Project status",

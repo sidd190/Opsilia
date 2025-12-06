@@ -85,6 +85,12 @@ export class TypesenseService implements OnModuleInit {
         this.logger.log(`Creating collection '${collectionName}'`);
         await this.client.collections().create(schema as any);
         this.logger.log(`Collection '${collectionName}' created successfully`);
+      } else {
+        this.logger.error(
+          `Failed to validate/create collection '${collectionName}'`,
+          error,
+        );
+        throw error;
       }
     }
   }

@@ -7,6 +7,7 @@ import {
   IsArray,
   ArrayMinSize,
   ValidateNested,
+  IsNotEmpty,
 } from "class-validator";
 import { Type } from "class-transformer";
 
@@ -22,6 +23,7 @@ export class ImportGitHubProjectDto {
     example: "my-awesome-repo",
     description: "Repository name",
   })
+  @IsNotEmpty()
   @IsString()
   repositoryName: string;
 
@@ -58,7 +60,7 @@ export class ImportGitHubProjectDto {
   })
   @IsOptional()
   @IsBoolean()
-  importReadme?: boolean;
+  importReadme?: boolean = true;
 }
 
 export class BulkImportGitHubProjectsDto {
