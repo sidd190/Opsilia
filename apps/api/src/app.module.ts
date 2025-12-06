@@ -7,6 +7,9 @@ import { RedisModule } from "./redis/redis.module";
 import { TypesenseModule } from "./typesense/typesense.module";
 import { AuthModule } from "./auth/auth.module";
 import { ProfileModule } from "./profile/profile.module";
+import { GitHubModule } from "./github/github.module";
+import { ProjectsModule } from "./projects/projects.module";
+import { StorageModule } from "./storage/storage.module";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { HealthController } from "./health/health.controller";
 import { LoggerMiddleware } from "./common/middleware/logger.middleware";
@@ -28,6 +31,9 @@ import { LoggerMiddleware } from "./common/middleware/logger.middleware";
     TypesenseModule,
     AuthModule,
     ProfileModule,
+    GitHubModule,
+    ProjectsModule,
+    StorageModule,
   ],
   controllers: [HealthController],
   providers: [

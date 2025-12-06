@@ -4,7 +4,6 @@ import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
 import { HttpExceptionFilter } from "./common/filters/http-exception.filter";
-import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -28,8 +27,8 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Global exception filters (order matters - most specific first)
-  app.useGlobalFilters(new HttpExceptionFilter(), new AllExceptionsFilter());
+  // Global exception filter
+  app.useGlobalFilters(new HttpExceptionFilter());
 
   // Validation with detailed error messages
   app.useGlobalPipes(
