@@ -46,16 +46,79 @@ export class TypesenseService implements OnModuleInit {
     await this.createProjectsCollection();
   }
 
-  private async createUsersCollection() {
-    const collectionName = "users";
+  /**
+   * Convert Date to Unix timestamp (seconds)
+   */
+  private toUnixTimestamp(date: Date): number {
+    return Math.floor(date.getTime() / 1000);
+  }
 
+  /**
+   * Generic method to create or validate a Typesense collection
+   */
+  private async createCollectionIfNotExists(
+    collectionName: string,
+    schema: {
+      name: string;
+      fields: any[];
+      default_sorting_field: string;
+    },
+    requiredFieldForSorting: string,
+  ): Promise<void> {
     try {
-      await this.client.collections(collectionName).retrieve();
+      const existing = await this.client.collections(collectionName).retrieve();
       this.logger.log(`Collection '${collectionName}' already exists`);
-    } catch {
-      this.logger.log(`Creating collection '${collectionName}'`);
-      await this.client.collections().create({
-        name: collectionName,
+
+      const hasRequiredField = existing.fields?.some(
+        (f: any) => f.name === requiredFieldForSorting && !f.optional,
+      );
+
+      if (!hasRequiredField) {
+        this.logger.warn(
+          `Collection '${collectionName}' has incorrect schema. Deleting and recreating...`,
+        );
+        await this.client.collections(collectionName).delete();
+        throw new Error("Schema mismatch - will recreate");
+      }
+    } catch (error: any) {
+      if (error.message?.includes("Schema mismatch") || error.status === 404) {
+        this.logger.log(`Creating collection '${collectionName}'`);
+        await this.client.collections().create(schema as any);
+        this.logger.log(`Collection '${collectionName}' created successfully`);
+      } else {
+        this.logger.error(
+          `Failed to validate/create collection '${collectionName}'`,
+          error,
+        );
+        throw error;
+      }
+    }
+  }
+
+  /**
+   * Generic method to delete a document from a collection
+   */
+  private async deleteDocument(
+    collectionName: string,
+    documentId: string,
+    entityType: string,
+  ): Promise<void> {
+    try {
+      await this.client
+        .collections(collectionName)
+        .documents(documentId)
+        .delete();
+      this.logger.debug(`Deleted ${entityType} from index: ${documentId}`);
+    } catch (error) {
+      this.logger.error(`Failed to delete ${entityType} ${documentId}`, error);
+    }
+  }
+
+  private async createUsersCollection() {
+    await this.createCollectionIfNotExists(
+      "users",
+      {
+        name: "users",
         fields: [
           { name: "id", type: "string" },
           { name: "name", type: "string", optional: true },
@@ -89,7 +152,7 @@ export class TypesenseService implements OnModuleInit {
 
           // Scoring & Leaderboard
           { name: "hireabilityScore", type: "int32", optional: true },
-          { name: "combinedScore", type: "int32", optional: true },
+          { name: "combinedScore", type: "int32" },
 
           // Premium
           { name: "isPremium", type: "bool", optional: true, facet: true },
@@ -97,23 +160,17 @@ export class TypesenseService implements OnModuleInit {
           // Timestamps
           { name: "createdAt", type: "int64" },
         ],
-        // @ts-expect-error - Typesense types may not include this field
         default_sorting_field: "combinedScore",
-      });
-      this.logger.log(`Collection '${collectionName}' created successfully`);
-    }
+      },
+      "combinedScore",
+    );
   }
 
   private async createJobsCollection() {
-    const collectionName = "jobs";
-
-    try {
-      await this.client.collections(collectionName).retrieve();
-      this.logger.log(`Collection '${collectionName}' already exists`);
-    } catch {
-      this.logger.log(`Creating collection '${collectionName}'`);
-      await this.client.collections().create({
-        name: collectionName,
+    await this.createCollectionIfNotExists(
+      "jobs",
+      {
+        name: "jobs",
         fields: [
           { name: "id", type: "string" },
           { name: "title", type: "string" },
@@ -142,26 +199,20 @@ export class TypesenseService implements OnModuleInit {
           { name: "status", type: "string", facet: true },
 
           // Timestamps
-          { name: "publishedAt", type: "int64", optional: true },
+          { name: "publishedAt", type: "int64" },
           { name: "createdAt", type: "int64" },
         ],
-        // @ts-expect-error - Typesense types may not include this field
         default_sorting_field: "publishedAt",
-      });
-      this.logger.log(`Collection '${collectionName}' created successfully`);
-    }
+      },
+      "publishedAt",
+    );
   }
 
   private async createProjectsCollection() {
-    const collectionName = "projects";
-
-    try {
-      await this.client.collections(collectionName).retrieve();
-      this.logger.log(`Collection '${collectionName}' already exists`);
-    } catch {
-      this.logger.log(`Creating collection '${collectionName}'`);
-      await this.client.collections().create({
-        name: collectionName,
+    await this.createCollectionIfNotExists(
+      "projects",
+      {
+        name: "projects",
         fields: [
           { name: "id", type: "string" },
           { name: "name", type: "string" },
@@ -180,7 +231,7 @@ export class TypesenseService implements OnModuleInit {
           { name: "technologies", type: "string[]", facet: true },
 
           // GitHub Stats
-          { name: "stars", type: "int32", optional: true },
+          { name: "stars", type: "int32" },
           { name: "forks", type: "int32", optional: true },
 
           // Source & Analysis
@@ -195,11 +246,10 @@ export class TypesenseService implements OnModuleInit {
           // Timestamps
           { name: "createdAt", type: "int64" },
         ],
-        // @ts-expect-error - Typesense types may not include this field
         default_sorting_field: "stars",
-      });
-      this.logger.log(`Collection '${collectionName}' created successfully`);
-    }
+      },
+      "stars",
+    );
   }
 
   async indexUser(user: {
@@ -248,7 +298,7 @@ export class TypesenseService implements OnModuleInit {
           hireabilityScore: user.hireabilityScore || 0,
           combinedScore: user.combinedScore || 0,
           isPremium: user.isPremium || false,
-          createdAt: Math.floor(user.createdAt.getTime() / 1000),
+          createdAt: this.toUnixTimestamp(user.createdAt),
         });
       this.logger.debug(`Indexed user: ${user.id}`);
     } catch (error) {
@@ -297,9 +347,9 @@ export class TypesenseService implements OnModuleInit {
           minHireabilityScore: job.minHireabilityScore || 0,
           status: job.status,
           publishedAt: job.publishedAt
-            ? Math.floor(job.publishedAt.getTime() / 1000)
-            : 0,
-          createdAt: Math.floor(job.createdAt.getTime() / 1000),
+            ? this.toUnixTimestamp(job.publishedAt)
+            : this.toUnixTimestamp(job.createdAt),
+          createdAt: this.toUnixTimestamp(job.createdAt),
         });
       this.logger.debug(`Indexed job: ${job.id}`);
     } catch (error) {
@@ -341,14 +391,14 @@ export class TypesenseService implements OnModuleInit {
           repoUrl: project.repoUrl || "",
           languages: project.languages,
           technologies: project.technologies,
-          stars: project.stars,
-          forks: project.forks,
+          stars: project.stars || 0,
+          forks: project.forks || 0,
           sourceType: project.sourceType,
           complexityScore: project.complexityScore || 0,
           qualityScore: project.qualityScore || 0,
           status: project.status,
           featured: project.featured,
-          createdAt: Math.floor(project.createdAt.getTime() / 1000),
+          createdAt: this.toUnixTimestamp(project.createdAt),
         });
       this.logger.debug(`Indexed project: ${project.id}`);
     } catch (error) {
@@ -358,29 +408,14 @@ export class TypesenseService implements OnModuleInit {
   }
 
   async deleteUser(userId: string) {
-    try {
-      await this.client.collections("users").documents(userId).delete();
-      this.logger.debug(`Deleted user from index: ${userId}`);
-    } catch (error) {
-      this.logger.error(`Failed to delete user ${userId}`, error);
-    }
+    return this.deleteDocument("users", userId, "user");
   }
 
   async deleteJob(jobId: string) {
-    try {
-      await this.client.collections("jobs").documents(jobId).delete();
-      this.logger.debug(`Deleted job from index: ${jobId}`);
-    } catch (error) {
-      this.logger.error(`Failed to delete job ${jobId}`, error);
-    }
+    return this.deleteDocument("jobs", jobId, "job");
   }
 
   async deleteProject(projectId: string) {
-    try {
-      await this.client.collections("projects").documents(projectId).delete();
-      this.logger.debug(`Deleted project from index: ${projectId}`);
-    } catch (error) {
-      this.logger.error(`Failed to delete project ${projectId}`, error);
-    }
+    return this.deleteDocument("projects", projectId, "project");
   }
 }

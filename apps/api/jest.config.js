@@ -3,7 +3,15 @@ module.exports = {
   rootDir: "src",
   testRegex: ".*\\.spec\\.ts$",
   transform: {
-    "^.+\\.(t|j)s$": "ts-jest",
+    "^.+\\.(t|j)s$": [
+      "ts-jest",
+      {
+        tsconfig: {
+          esModuleInterop: true,
+          allowSyntheticDefaultImports: true,
+        },
+      },
+    ],
   },
   collectCoverageFrom: ["**/*.(t|j)s", "!**/*.spec.ts", "!**/node_modules/**"],
   coverageDirectory: "../coverage",
@@ -11,4 +19,5 @@ module.exports = {
   moduleNameMapper: {
     "^@repo/(.*)$": "<rootDir>/../../packages/$1/src",
   },
+  transformIgnorePatterns: ["node_modules/(?!(@octokit|@octokit/rest)/)"],
 };

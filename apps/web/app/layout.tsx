@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import { NextIntlClientProvider } from "next-intl";
-import { getMessages } from "next-intl/server";
 import { AuthProvider } from "@/contexts/auth-context";
 import "./globals.css";
 
@@ -16,19 +14,15 @@ export const metadata: Metadata = {
   description: "Connect with developers and build amazing things",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const messages = await getMessages();
-
   return (
     <html lang="en">
       <body className={`${inter.variable} font-sans antialiased`}>
-        <NextIntlClientProvider messages={messages}>
-          <AuthProvider>{children}</AuthProvider>
-        </NextIntlClientProvider>
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );
