@@ -8,6 +8,7 @@ interface User {
   email: string;
   name: string;
   role?: "DEVELOPER" | "EMPLOYER";
+  avatar?: string;
 }
 
 interface AuthContextType {
