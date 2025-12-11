@@ -22,6 +22,7 @@ export class GitHubService {
 
   /**
    * Get user's GitHub token from database
+   * @deprecated Use GitHubTokenService.getToken() instead
    */
   async getUserGitHubToken(userId: string): Promise<string | null> {
     const user = await this.prisma.user.findUnique({

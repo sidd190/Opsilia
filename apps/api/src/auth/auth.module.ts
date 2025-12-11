@@ -4,11 +4,18 @@ import { PassportModule } from "@nestjs/passport";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
+import { JwtService } from "./services/jwt.service";
+import { PasswordService } from "./services/password.service";
+import { AccountLockoutService } from "./services/account-lockout.service";
+import { EmailVerificationService } from "./services/email-verification.service";
 import { JwtStrategy } from "./strategies/jwt.strategy";
 import { GoogleStrategy } from "./strategies/google.strategy";
 import { GithubStrategy } from "./strategies/github.strategy";
+import { RolesGuard } from "./guards/roles.guard";
 import { PrismaModule } from "../database/prisma.module";
 import { RedisModule } from "../redis/redis.module";
+import { GitHubModule } from "../github/github.module";
+import { EmailService } from "../common/services/email.service";
 
 @Module({
   imports: [
@@ -25,9 +32,28 @@ import { RedisModule } from "../redis/redis.module";
     }),
     PrismaModule,
     RedisModule,
+    GitHubModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, GoogleStrategy, GithubStrategy],
-  exports: [AuthService],
+  providers: [
+    AuthService,
+    JwtService,
+    PasswordService,
+    AccountLockoutService,
+    EmailVerificationService,
+    EmailService,
+    JwtStrategy,
+    GoogleStrategy,
+    GithubStrategy,
+    RolesGuard,
+  ],
+  exports: [
+    AuthService,
+    JwtService,
+    PasswordService,
+    AccountLockoutService,
+    EmailVerificationService,
+    RolesGuard,
+  ],
 })
 export class AuthModule {}

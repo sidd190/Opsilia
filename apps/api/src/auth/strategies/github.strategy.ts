@@ -1,10 +1,17 @@
-import { Injectable } from "@nestjs/common";
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  UnauthorizedException,
+} from "@nestjs/common";
 import { PassportStrategy } from "@nestjs/passport";
 import { Strategy } from "passport-github2";
 import { ConfigService } from "@nestjs/config";
 
 @Injectable()
 export class GithubStrategy extends PassportStrategy(Strategy, "github") {
+  private readonly logger = new Logger(GithubStrategy.name);
+
   constructor(private configService: ConfigService) {
     super({
       clientID: configService.get<string>("GITHUB_CLIENT_ID"),
@@ -32,6 +39,38 @@ export class GithubStrategy extends PassportStrategy(Strategy, "github") {
     avatar?: string;
     githubToken: string;
   }> {
+    if (!accessToken || accessToken.trim().length === 0) {
+      this.logger.warn("GitHub OAuth returned empty access token");
+      throw new UnauthorizedException(
+        "GitHub authentication failed: No access token received",
+      );
+    }
+
+    if (!profile || !profile.id) {
+      this.logger.warn("GitHub OAuth returned invalid profile");
+      throw new BadRequestException(
+        "GitHub authentication failed: Invalid user profile",
+      );
+    }
+
+    if (
+      !profile.emails ||
+      profile.emails.length === 0 ||
+      !profile.emails[0]?.value
+    ) {
+      this.logger.warn("GitHub OAuth profile missing email");
+      throw new BadRequestException(
+        "GitHub authentication failed: Email is required. Please ensure your GitHub account has a verified email address.",
+      );
+    }
+
+    if (!profile.username) {
+      this.logger.warn("GitHub OAuth profile missing username");
+      throw new BadRequestException(
+        "GitHub authentication failed: Username is required",
+      );
+    }
+
     const { id, username, displayName, emails, photos } = profile;
     const user = {
       githubId: id,
@@ -41,6 +80,10 @@ export class GithubStrategy extends PassportStrategy(Strategy, "github") {
       avatar: photos?.[0]?.value,
       githubToken: accessToken,
     };
+
+    this.logger.debug(
+      `GitHub OAuth validation successful for GitHub user: ${username}`,
+    );
     return user;
   }
 }

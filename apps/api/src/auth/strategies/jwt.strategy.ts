@@ -3,10 +3,12 @@ import { PassportStrategy } from "@nestjs/passport";
 import { ExtractJwt, Strategy } from "passport-jwt";
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../../database/prisma.service";
+import { DEFAULT_USER_SELECT } from "../constants/auth.constants";
 
 export interface JwtPayload {
   sub: string;
   email: string;
+  role?: string;
   type: "access" | "refresh";
 }
 
@@ -31,9 +33,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
       select: {
-        id: true,
-        email: true,
-        name: true,
+        ...DEFAULT_USER_SELECT,
         createdAt: true,
         updatedAt: true,
       },

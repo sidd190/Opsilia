@@ -3,6 +3,7 @@ import {
   Post,
   Get,
   Body,
+  Param,
   HttpCode,
   HttpStatus,
   UseGuards,
@@ -18,6 +19,7 @@ import {
 } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import { AuthService } from "./auth.service";
+import { EmailVerificationService } from "./services/email-verification.service";
 import { LoginDto, SignupDto, RefreshTokenDto, AuthResponseDto } from "./dto";
 import { Public } from "./decorators/public.decorator";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
@@ -28,7 +30,26 @@ import { GithubAuthGuard } from "./guards/github-auth.guard";
 @Controller("auth")
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
-  constructor(private readonly authService: AuthService) {}
+  private readonly frontendUrl: string;
+
+  constructor(
+    private readonly authService: AuthService,
+    private readonly emailVerificationService: EmailVerificationService,
+  ) {
+    this.frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+  }
+
+  private buildSuccessUrl(
+    accessToken: string,
+    refreshToken: string,
+    user: unknown,
+  ): string {
+    return `${this.frontendUrl}/auth-callback?accessToken=${accessToken}&refreshToken=${refreshToken}&user=${encodeURIComponent(JSON.stringify(user))}`;
+  }
+
+  private buildErrorUrl(error: string, message: string): string {
+    return `${this.frontendUrl}/auth-callback?error=${error}&message=${encodeURIComponent(message)}`;
+  }
 
   @Public()
   @Post("signup")
@@ -41,7 +62,7 @@ export class AuthController {
   })
   @ApiResponse({ status: 409, description: "User already exists" })
   async signup(@Body() signupDto: SignupDto): Promise<AuthResponseDto> {
-    this.logger.log(`Signup attempt for email: ${signupDto.email}`);
+    this.logger.log(`Signup attempt`);
     const result = await this.authService.signup(signupDto);
     this.logger.log(`Signup successful for user: ${result.user.id}`);
     return result;
@@ -59,7 +80,7 @@ export class AuthController {
   })
   @ApiResponse({ status: 401, description: "Invalid credentials" })
   async login(@Body() loginDto: LoginDto): Promise<AuthResponseDto> {
-    this.logger.log(`Login attempt for email: ${loginDto.email}`);
+    this.logger.log(`Login attempt`);
     const result = await this.authService.login(loginDto);
     this.logger.log(`Login successful for user: ${result.user.id}`);
     return result;
@@ -113,10 +134,21 @@ export class AuthController {
   @UseGuards(GoogleAuthGuard)
   @ApiOperation({ summary: "Google OAuth callback" })
   async googleAuthCallback(@Request() req, @Res() res) {
-    const authResponse = await this.authService.googleLogin(req.user);
-    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
-    const redirectUrl = `${frontendUrl}/auth-callback?accessToken=${authResponse.accessToken}&refreshToken=${authResponse.refreshToken}&user=${encodeURIComponent(JSON.stringify(authResponse.user))}`;
-    return res.redirect(redirectUrl);
+    try {
+      const authResponse = await this.authService.googleLogin(req.user);
+      return res.redirect(
+        this.buildSuccessUrl(
+          authResponse.accessToken,
+          authResponse.refreshToken,
+          authResponse.user,
+        ),
+      );
+    } catch (error) {
+      this.logger.error("Google OAuth callback error", error);
+      const errorMessage =
+        error instanceof Error ? error.message : "An unexpected error occurred";
+      return res.redirect(this.buildErrorUrl("server_error", errorMessage));
+    }
   }
 
   @Public()
@@ -129,10 +161,95 @@ export class AuthController {
   @Get("github/callback")
   @UseGuards(GithubAuthGuard)
   @ApiOperation({ summary: "GitHub OAuth callback" })
+  @ApiResponse({
+    status: 302,
+    description: "Redirect to frontend with tokens",
+  })
+  @ApiResponse({
+    status: 400,
+    description: "Invalid OAuth code or user cancellation",
+  })
+  @ApiResponse({ status: 401, description: "GitHub authentication failed" })
   async githubAuthCallback(@Request() req, @Res() res) {
-    const authResponse = await this.authService.githubLogin(req.user);
-    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
-    const redirectUrl = `${frontendUrl}/auth-callback?accessToken=${authResponse.accessToken}&refreshToken=${authResponse.refreshToken}&user=${encodeURIComponent(JSON.stringify(authResponse.user))}`;
-    return res.redirect(redirectUrl);
+    try {
+      const error = req.query.error;
+      const errorDescription = req.query.error_description;
+
+      if (error) {
+        this.logger.warn(`GitHub OAuth error: ${error} - ${errorDescription}`);
+
+        if (error === "access_denied") {
+          return res.redirect(
+            this.buildErrorUrl(
+              "access_denied",
+              "GitHub authentication was cancelled",
+            ),
+          );
+        }
+
+        return res.redirect(
+          this.buildErrorUrl(
+            "oauth_error",
+            errorDescription || "GitHub authentication failed",
+          ),
+        );
+      }
+
+      if (!req.user) {
+        this.logger.error("GitHub OAuth callback: No user data received");
+        return res.redirect(
+          this.buildErrorUrl(
+            "no_user",
+            "GitHub authentication failed: No user data received",
+          ),
+        );
+      }
+
+      const authResponse = await this.authService.githubLogin(req.user);
+      return res.redirect(
+        this.buildSuccessUrl(
+          authResponse.accessToken,
+          authResponse.refreshToken,
+          authResponse.user,
+        ),
+      );
+    } catch (error) {
+      this.logger.error("GitHub OAuth callback error", error);
+
+      const errorMessage =
+        error instanceof Error ? error.message : "An unexpected error occurred";
+      return res.redirect(this.buildErrorUrl("server_error", errorMessage));
+    }
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } }) // 10 requests per minute
+  @Get("verify-email/:token")
+  @ApiOperation({ summary: "Verify email address with token" })
+  @ApiResponse({
+    status: 200,
+    description: "Email successfully verified",
+  })
+  @ApiResponse({ status: 400, description: "Invalid or expired token" })
+  async verifyEmail(@Param("token") token: string) {
+    await this.emailVerificationService.verifyEmail(token);
+    return { message: "Email verified successfully" };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 3, ttl: 300000 } }) // 3 requests per 5 minutes
+  @Post("resend-verification")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Resend verification email" })
+  @ApiResponse({
+    status: 200,
+    description: "Verification email sent",
+  })
+  @ApiResponse({ status: 400, description: "Email already verified" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  async resendVerificationEmail(@Request() req) {
+    await this.emailVerificationService.resendVerificationEmail(req.user.id);
+    return { message: "Verification email sent" };
   }
 }
