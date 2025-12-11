@@ -1,6 +1,18 @@
 import axios from "axios";
+import { logError } from "@/lib/error-handler";
+import { isDevelopment } from "@/lib/utils/env";
+import { storage } from "@/lib/utils/storage";
+import { ROUTES, isAuthRoute } from "@/lib/utils/routes";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+
+const refreshClient = axios.create({
+  baseURL: API_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+  withCredentials: true,
+});
 
 export const apiClient = axios.create({
   baseURL: API_URL,
@@ -11,18 +23,13 @@ export const apiClient = axios.create({
 });
 
 // Request interceptor to add auth token
-apiClient.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem("accessToken");
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  },
-);
+apiClient.interceptors.request.use((config) => {
+  const token = storage.getAccessToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
 
 // Response interceptor to handle token refresh
 apiClient.interceptors.response.use(
@@ -30,50 +37,40 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    // Log API errors in development
-    if (process.env.NODE_ENV === "development") {
-      console.error("[API Error]", {
+    if (isDevelopment) {
+      logError("API Error", error, {
         url: error.config?.url,
         method: error.config?.method,
         status: error.response?.status,
-        data: error.response?.data,
       });
     }
 
-    // If error is 401 and we haven't tried to refresh yet
+    // Handle 401 with token refresh
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
 
       try {
-        const refreshToken = localStorage.getItem("refreshToken");
+        const refreshToken = storage.getRefreshToken();
         if (!refreshToken) {
           throw new Error("No refresh token available");
         }
 
-        const response = await axios.post(`${API_URL}/auth/refresh`, {
+        const response = await refreshClient.post("/auth/refresh", {
           refreshToken,
         });
 
         const { accessToken, refreshToken: newRefreshToken } = response.data;
-
-        localStorage.setItem("accessToken", accessToken);
-        localStorage.setItem("refreshToken", newRefreshToken);
+        storage.setAccessToken(accessToken);
+        storage.setRefreshToken(newRefreshToken);
 
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return apiClient(originalRequest);
       } catch (refreshError) {
-        // Refresh failed, clear tokens and redirect to login
-        console.error("[Token Refresh Failed]", refreshError);
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("refreshToken");
-        localStorage.removeItem("user");
+        logError("Token Refresh Failed", refreshError);
+        storage.clearAuth();
 
-        // Only redirect if not already on auth pages
-        if (
-          !window.location.pathname.startsWith("/login") &&
-          !window.location.pathname.startsWith("/signup")
-        ) {
-          window.location.href = "/login?session=expired";
+        if (!isAuthRoute(window.location.pathname)) {
+          window.location.href = `${ROUTES.LOGIN}?session=expired`;
         }
         return Promise.reject(refreshError);
       }

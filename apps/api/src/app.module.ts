@@ -13,6 +13,7 @@ import { StorageModule } from "./storage/storage.module";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { HealthController } from "./health/health.controller";
 import { LoggerMiddleware } from "./common/middleware/logger.middleware";
+import { SessionService } from "./common/services/session.service";
 
 @Module({
   imports: [
@@ -41,7 +42,9 @@ import { LoggerMiddleware } from "./common/middleware/logger.middleware";
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
     },
+    SessionService,
   ],
+  exports: [SessionService],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

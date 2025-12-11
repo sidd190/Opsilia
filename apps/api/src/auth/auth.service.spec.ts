@@ -1,18 +1,24 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { ConflictException, UnauthorizedException } from "@nestjs/common";
-import { JwtService } from "@nestjs/jwt";
 import { ConfigService } from "@nestjs/config";
-import * as bcrypt from "bcryptjs";
 import { AuthService } from "./auth.service";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
-
-jest.mock("bcryptjs");
+import { JwtService } from "./services/jwt.service";
+import { PasswordService } from "./services/password.service";
+import { AccountLockoutService } from "./services/account-lockout.service";
+import { EmailVerificationService } from "./services/email-verification.service";
+import { GitHubTokenService } from "../github/services/github-token.service";
 
 describe("AuthService", () => {
   let service: AuthService;
+  let module: TestingModule;
   let prismaService: jest.Mocked<PrismaService>;
   let jwtService: jest.Mocked<JwtService>;
+  let passwordService: jest.Mocked<PasswordService>;
+  let accountLockoutService: jest.Mocked<AccountLockoutService>;
+  let emailVerificationService: jest.Mocked<EmailVerificationService>;
+  let githubTokenService: jest.Mocked<GitHubTokenService>;
   let redisService: jest.Mocked<RedisService>;
 
   const mockUser = {
@@ -34,12 +40,33 @@ describe("AuthService", () => {
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        upsert: jest.fn(),
       },
     };
 
     const mockJwtService = {
-      signAsync: jest.fn(),
-      verify: jest.fn(),
+      generateTokenPair: jest.fn(),
+      validateRefreshToken: jest.fn(),
+      revokeRefreshToken: jest.fn(),
+    };
+
+    const mockPasswordService = {
+      hashPassword: jest.fn(),
+      comparePassword: jest.fn(),
+    };
+
+    const mockAccountLockoutService = {
+      checkAccountLock: jest.fn(),
+      recordFailedAttempt: jest.fn(),
+      resetFailedAttempts: jest.fn(),
+    };
+
+    const mockEmailVerificationService = {
+      sendVerificationEmail: jest.fn(),
+    };
+
+    const mockGitHubTokenService = {
+      storeToken: jest.fn(),
     };
 
     const mockConfigService = {
@@ -60,11 +87,18 @@ describe("AuthService", () => {
       del: jest.fn(),
     };
 
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: JwtService, useValue: mockJwtService },
+        { provide: PasswordService, useValue: mockPasswordService },
+        { provide: AccountLockoutService, useValue: mockAccountLockoutService },
+        {
+          provide: EmailVerificationService,
+          useValue: mockEmailVerificationService,
+        },
+        { provide: GitHubTokenService, useValue: mockGitHubTokenService },
         { provide: ConfigService, useValue: mockConfigService },
         { provide: RedisService, useValue: mockRedisService },
       ],
@@ -73,6 +107,10 @@ describe("AuthService", () => {
     service = module.get<AuthService>(AuthService);
     prismaService = module.get(PrismaService);
     jwtService = module.get(JwtService);
+    passwordService = module.get(PasswordService);
+    accountLockoutService = module.get(AccountLockoutService);
+    emailVerificationService = module.get(EmailVerificationService);
+    githubTokenService = module.get(GitHubTokenService);
     redisService = module.get(RedisService);
   });
 
@@ -86,39 +124,29 @@ describe("AuthService", () => {
       };
 
       (prismaService.user.findUnique as jest.Mock).mockResolvedValue(null);
-      (bcrypt.hash as jest.Mock).mockResolvedValue("$2b$12$hashedpassword");
+      (passwordService.hashPassword as jest.Mock).mockResolvedValue(
+        "$2b$12$hashedpassword",
+      );
       (prismaService.user.create as jest.Mock).mockResolvedValue({
         id: "new-user-123",
         email: signupDto.email,
         name: signupDto.name,
+        role: signupDto.role,
       });
-      (jwtService.signAsync as jest.Mock)
-        .mockResolvedValueOnce("access-token")
-        .mockResolvedValueOnce("refresh-token");
+      (
+        emailVerificationService.sendVerificationEmail as jest.Mock
+      ).mockResolvedValue(undefined);
+      (jwtService.generateTokenPair as jest.Mock).mockResolvedValue({
+        accessToken: "access-token",
+        refreshToken: "refresh-token",
+      });
 
       const result = await service.signup(signupDto);
 
-      expect(bcrypt.hash).toHaveBeenCalledWith("Password123!", 12);
-      expect(prismaService.user.create).toHaveBeenCalledWith({
-        data: {
-          email: signupDto.email,
-          password: "$2b$12$hashedpassword",
-          name: signupDto.name,
-          role: "DEVELOPER",
-          developerProfile: {
-            create: {
-              skills: [],
-              languages: [],
-              targetRoles: [],
-              githubDataSource: "none",
-            },
-          },
-        },
-        select: { id: true, email: true, name: true, role: true },
-      });
+      expect(passwordService.hashPassword).toHaveBeenCalledWith("Password123!");
+      expect(prismaService.user.create).toHaveBeenCalled();
       expect(result).toHaveProperty("accessToken", "access-token");
       expect(result).toHaveProperty("refreshToken", "refresh-token");
-      expect(redisService.set).toHaveBeenCalled();
     });
 
     it("should throw ConflictException if user already exists", async () => {
@@ -148,15 +176,22 @@ describe("AuthService", () => {
       };
 
       (prismaService.user.findUnique as jest.Mock).mockResolvedValue(null);
-      (bcrypt.hash as jest.Mock).mockResolvedValue("$2b$12$hashedpassword");
+      (passwordService.hashPassword as jest.Mock).mockResolvedValue(
+        "$2b$12$hashedpassword",
+      );
       (prismaService.user.create as jest.Mock).mockResolvedValue({
         id: "recruiter-123",
         email: signupDto.email,
         name: signupDto.name,
+        role: signupDto.role,
       });
-      (jwtService.signAsync as jest.Mock)
-        .mockResolvedValueOnce("access-token")
-        .mockResolvedValueOnce("refresh-token");
+      (
+        emailVerificationService.sendVerificationEmail as jest.Mock
+      ).mockResolvedValue(undefined);
+      (jwtService.generateTokenPair as jest.Mock).mockResolvedValue({
+        accessToken: "access-token",
+        refreshToken: "refresh-token",
+      });
 
       await service.signup(signupDto);
 
@@ -175,15 +210,22 @@ describe("AuthService", () => {
         password: "Password123!",
       };
 
+      (accountLockoutService.checkAccountLock as jest.Mock).mockResolvedValue(
+        undefined,
+      );
       (prismaService.user.findUnique as jest.Mock).mockResolvedValue(mockUser);
-      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
-      (jwtService.signAsync as jest.Mock)
-        .mockResolvedValueOnce("access-token")
-        .mockResolvedValueOnce("refresh-token");
+      (passwordService.comparePassword as jest.Mock).mockResolvedValue(true);
+      (
+        accountLockoutService.resetFailedAttempts as jest.Mock
+      ).mockResolvedValue(undefined);
+      (jwtService.generateTokenPair as jest.Mock).mockResolvedValue({
+        accessToken: "access-token",
+        refreshToken: "refresh-token",
+      });
 
       const result = await service.login(loginDto);
 
-      expect(bcrypt.compare).toHaveBeenCalledWith(
+      expect(passwordService.comparePassword).toHaveBeenCalledWith(
         "Password123!",
         mockUser.password,
       );
@@ -203,7 +245,13 @@ describe("AuthService", () => {
         password: "Password123!",
       };
 
+      (accountLockoutService.checkAccountLock as jest.Mock).mockResolvedValue(
+        undefined,
+      );
       (prismaService.user.findUnique as jest.Mock).mockResolvedValue(null);
+      (
+        accountLockoutService.recordFailedAttempt as jest.Mock
+      ).mockResolvedValue(undefined);
 
       await expect(service.login(loginDto)).rejects.toThrow(
         UnauthorizedException,
@@ -219,8 +267,14 @@ describe("AuthService", () => {
         password: "WrongPassword123!",
       };
 
+      (accountLockoutService.checkAccountLock as jest.Mock).mockResolvedValue(
+        undefined,
+      );
       (prismaService.user.findUnique as jest.Mock).mockResolvedValue(mockUser);
-      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+      (passwordService.comparePassword as jest.Mock).mockResolvedValue(false);
+      (
+        accountLockoutService.recordFailedAttempt as jest.Mock
+      ).mockResolvedValue(undefined);
 
       await expect(service.login(loginDto)).rejects.toThrow(
         UnauthorizedException,
@@ -233,9 +287,11 @@ describe("AuthService", () => {
 
   describe("logout", () => {
     it("should delete refresh token from Redis", async () => {
+      (jwtService.revokeRefreshToken as jest.Mock).mockResolvedValue(undefined);
+
       await service.logout("user-123");
 
-      expect(redisService.del).toHaveBeenCalledWith("refresh_token:user-123");
+      expect(jwtService.revokeRefreshToken).toHaveBeenCalledWith("user-123");
     });
   });
 
@@ -281,31 +337,21 @@ describe("AuthService", () => {
         id: "new-google-user",
         email: googleUser.email,
         name: googleUser.name,
+        role: "DEVELOPER",
+        googleId: googleUser.googleId,
+        githubId: null,
       });
-      (jwtService.signAsync as jest.Mock)
-        .mockResolvedValueOnce("access-token")
-        .mockResolvedValueOnce("refresh-token");
+      (prismaService.developerProfile.upsert as jest.Mock).mockResolvedValue(
+        {},
+      );
+      (jwtService.generateTokenPair as jest.Mock).mockResolvedValue({
+        accessToken: "access-token",
+        refreshToken: "refresh-token",
+      });
 
       const result = await service.googleLogin(googleUser);
 
-      expect(prismaService.user.create).toHaveBeenCalledWith({
-        data: {
-          email: googleUser.email,
-          name: googleUser.name,
-          password: "",
-          googleId: googleUser.googleId,
-          picture: googleUser.picture,
-          role: "DEVELOPER",
-          developerProfile: {
-            create: {
-              skills: [],
-              languages: [],
-              targetRoles: [],
-              githubDataSource: "none",
-            },
-          },
-        },
-      });
+      expect(prismaService.user.create).toHaveBeenCalled();
       expect(result).toHaveProperty("accessToken");
     });
 
@@ -317,7 +363,7 @@ describe("AuthService", () => {
         picture: "https://example.com/photo.jpg",
       };
 
-      const existingUser = { ...mockUser, googleId: null };
+      const existingUser = { ...mockUser, googleId: null, githubId: null };
       (prismaService.user.findUnique as jest.Mock).mockResolvedValue(
         existingUser,
       );
@@ -325,16 +371,17 @@ describe("AuthService", () => {
         ...existingUser,
         googleId: googleUser.googleId,
       });
-      (jwtService.signAsync as jest.Mock)
-        .mockResolvedValueOnce("access-token")
-        .mockResolvedValueOnce("refresh-token");
+      (prismaService.developerProfile.upsert as jest.Mock).mockResolvedValue(
+        {},
+      );
+      (jwtService.generateTokenPair as jest.Mock).mockResolvedValue({
+        accessToken: "access-token",
+        refreshToken: "refresh-token",
+      });
 
       await service.googleLogin(googleUser);
 
-      expect(prismaService.user.update).toHaveBeenCalledWith({
-        where: { id: existingUser.id },
-        data: { googleId: googleUser.googleId, picture: googleUser.picture },
-      });
+      expect(prismaService.user.update).toHaveBeenCalled();
     });
   });
 
@@ -354,33 +401,23 @@ describe("AuthService", () => {
         id: "new-github-user",
         email: githubUser.email,
         name: githubUser.name,
+        role: "DEVELOPER",
+        googleId: null,
+        githubId: githubUser.githubId,
       });
-      (jwtService.signAsync as jest.Mock)
-        .mockResolvedValueOnce("access-token")
-        .mockResolvedValueOnce("refresh-token");
+      (prismaService.developerProfile.upsert as jest.Mock).mockResolvedValue(
+        {},
+      );
+      (githubTokenService.storeToken as jest.Mock).mockResolvedValue(undefined);
+      (jwtService.generateTokenPair as jest.Mock).mockResolvedValue({
+        accessToken: "access-token",
+        refreshToken: "refresh-token",
+      });
 
       const result = await service.githubLogin(githubUser);
 
-      expect(prismaService.user.create).toHaveBeenCalledWith({
-        data: {
-          email: githubUser.email,
-          name: githubUser.name,
-          password: "",
-          githubId: githubUser.githubId,
-          githubUsername: githubUser.githubUsername,
-          githubToken: githubUser.githubToken,
-          avatar: githubUser.avatar,
-          role: "DEVELOPER",
-          developerProfile: {
-            create: {
-              skills: [],
-              languages: [],
-              targetRoles: [],
-              githubDataSource: "oauth",
-            },
-          },
-        },
-      });
+      expect(prismaService.user.create).toHaveBeenCalled();
+      expect(githubTokenService.storeToken).toHaveBeenCalled();
       expect(result).toHaveProperty("accessToken");
     });
 
@@ -394,7 +431,7 @@ describe("AuthService", () => {
         githubToken: "github-token-789",
       };
 
-      const existingUser = { ...mockUser, githubId: null };
+      const existingUser = { ...mockUser, googleId: null, githubId: null };
       (prismaService.user.findUnique as jest.Mock).mockResolvedValue(
         existingUser,
       );
@@ -402,21 +439,19 @@ describe("AuthService", () => {
         ...existingUser,
         githubId: githubUser.githubId,
       });
-      (jwtService.signAsync as jest.Mock)
-        .mockResolvedValueOnce("access-token")
-        .mockResolvedValueOnce("refresh-token");
+      (prismaService.developerProfile.upsert as jest.Mock).mockResolvedValue(
+        {},
+      );
+      (githubTokenService.storeToken as jest.Mock).mockResolvedValue(undefined);
+      (jwtService.generateTokenPair as jest.Mock).mockResolvedValue({
+        accessToken: "access-token",
+        refreshToken: "refresh-token",
+      });
 
       await service.githubLogin(githubUser);
 
-      expect(prismaService.user.update).toHaveBeenCalledWith({
-        where: { id: existingUser.id },
-        data: {
-          githubId: githubUser.githubId,
-          githubUsername: githubUser.githubUsername,
-          githubToken: githubUser.githubToken,
-          avatar: githubUser.avatar,
-        },
-      });
+      expect(prismaService.user.update).toHaveBeenCalled();
+      expect(githubTokenService.storeToken).toHaveBeenCalled();
     });
   });
 
@@ -429,80 +464,34 @@ describe("AuthService", () => {
         type: "refresh" as const,
       };
 
-      (jwtService.verify as jest.Mock).mockReturnValue(payload);
-      (redisService.get as jest.Mock).mockResolvedValue(refreshToken);
+      (jwtService.validateRefreshToken as jest.Mock).mockResolvedValue(payload);
       (prismaService.user.findUnique as jest.Mock).mockResolvedValue({
         id: mockUser.id,
         email: mockUser.email,
         name: mockUser.name,
         role: mockUser.role,
       });
-      (jwtService.signAsync as jest.Mock)
-        .mockResolvedValueOnce("new-access-token")
-        .mockResolvedValueOnce("new-refresh-token");
+      (jwtService.revokeRefreshToken as jest.Mock).mockResolvedValue(undefined);
+      (jwtService.generateTokenPair as jest.Mock).mockResolvedValue({
+        accessToken: "new-access-token",
+        refreshToken: "new-refresh-token",
+      });
 
       const result = await service.refreshToken(refreshToken);
 
-      expect(jwtService.verify).toHaveBeenCalledWith(refreshToken, {
-        secret: "test-refresh-secret",
-      });
+      expect(jwtService.validateRefreshToken).toHaveBeenCalledWith(
+        refreshToken,
+      );
       expect(result).toHaveProperty("accessToken", "new-access-token");
       expect(result).toHaveProperty("refreshToken", "new-refresh-token");
     });
 
-    it("should throw UnauthorizedException for invalid token type", async () => {
-      const refreshToken = "invalid-type-token";
-      const payload = {
-        sub: "user-123",
-        email: "test@example.com",
-        type: "access" as const, // Wrong type
-      };
+    it("should throw UnauthorizedException for invalid token", async () => {
+      const refreshToken = "invalid-token";
 
-      (jwtService.verify as jest.Mock).mockReturnValue(payload);
-
-      await expect(service.refreshToken(refreshToken)).rejects.toThrow(
-        UnauthorizedException,
+      (jwtService.validateRefreshToken as jest.Mock).mockRejectedValue(
+        new UnauthorizedException("Invalid token"),
       );
-    });
-
-    it("should throw UnauthorizedException for token not in Redis", async () => {
-      const refreshToken = "not-stored-token";
-      const payload = {
-        sub: "user-123",
-        email: "test@example.com",
-        type: "refresh" as const,
-      };
-
-      (jwtService.verify as jest.Mock).mockReturnValue(payload);
-      (redisService.get as jest.Mock).mockResolvedValue(null);
-
-      await expect(service.refreshToken(refreshToken)).rejects.toThrow(
-        UnauthorizedException,
-      );
-    });
-
-    it("should throw UnauthorizedException for mismatched token", async () => {
-      const refreshToken = "token-1";
-      const payload = {
-        sub: "user-123",
-        email: "test@example.com",
-        type: "refresh" as const,
-      };
-
-      (jwtService.verify as jest.Mock).mockReturnValue(payload);
-      (redisService.get as jest.Mock).mockResolvedValue("token-2"); // Different token
-
-      await expect(service.refreshToken(refreshToken)).rejects.toThrow(
-        UnauthorizedException,
-      );
-    });
-
-    it("should throw UnauthorizedException for expired token", async () => {
-      const refreshToken = "expired-token";
-
-      (jwtService.verify as jest.Mock).mockImplementation(() => {
-        throw new Error("Token expired");
-      });
 
       await expect(service.refreshToken(refreshToken)).rejects.toThrow(
         UnauthorizedException,

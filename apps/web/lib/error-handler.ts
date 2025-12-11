@@ -1,4 +1,5 @@
 import { AxiosError } from "axios";
+import { isDevelopment } from "./utils/env";
 
 export interface ApiError {
   message: string;
@@ -48,7 +49,7 @@ export function handleApiError(error: unknown): string {
     }
 
     if (status >= 500) {
-      console.error("[Server Error]", {
+      logError("Server Error", error, {
         status,
         url: error.config?.url,
         method: error.config?.method,
@@ -66,11 +67,11 @@ export function handleApiError(error: unknown): string {
   }
 
   if (error instanceof Error) {
-    console.error("[Application Error]", error);
+    logError("Application Error", error);
     return error.message;
   }
 
-  console.error("[Unknown Error]", error);
+  logError("Unknown Error", error);
   return "An unexpected error occurred. Please try again.";
 }
 
@@ -94,7 +95,7 @@ export function logError(
     ...additionalData,
   };
 
-  if (process.env.NODE_ENV === "development") {
+  if (isDevelopment) {
     console.error(`[${timestamp}] ${context}:`, errorInfo);
   }
 }
