@@ -44,7 +44,9 @@ export const storage = {
     if (storedAt) {
       const age = Date.now() - parseInt(storedAt, 10);
       if (age > ACCESS_TOKEN_TTL) {
-        storage.clearAuth();
+        // Only clear access token, keep refresh token for refresh flow
+        localStorage.removeItem(TOKEN_KEYS.ACCESS_TOKEN);
+        localStorage.removeItem(`${TOKEN_KEYS.ACCESS_TOKEN}_storedAt`);
         return null;
       }
     }

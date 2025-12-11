@@ -63,18 +63,50 @@ export class HealthController {
               type: "object",
               properties: {
                 database: {
-                  type: "object",
-                  properties: {
-                    status: { type: "string", example: "unhealthy" },
-                    error: { type: "string", example: "Connection timeout" },
-                  },
+                  oneOf: [
+                    {
+                      type: "object",
+                      required: ["status", "error"],
+                      properties: {
+                        status: { type: "string", example: "unhealthy" },
+                        error: {
+                          type: "string",
+                          example: "Connection timeout",
+                        },
+                      },
+                    },
+                    {
+                      type: "object",
+                      required: ["status", "responseTime"],
+                      properties: {
+                        status: { type: "string", example: "healthy" },
+                        responseTime: { type: "string", example: "5ms" },
+                      },
+                    },
+                  ],
                 },
                 redis: {
-                  type: "object",
-                  properties: {
-                    status: { type: "string", example: "unhealthy" },
-                    error: { type: "string", example: "Connection refused" },
-                  },
+                  oneOf: [
+                    {
+                      type: "object",
+                      required: ["status", "error"],
+                      properties: {
+                        status: { type: "string", example: "unhealthy" },
+                        error: {
+                          type: "string",
+                          example: "Connection refused",
+                        },
+                      },
+                    },
+                    {
+                      type: "object",
+                      required: ["status", "responseTime"],
+                      properties: {
+                        status: { type: "string", example: "healthy" },
+                        responseTime: { type: "string", example: "2ms" },
+                      },
+                    },
+                  ],
                 },
               },
             },
