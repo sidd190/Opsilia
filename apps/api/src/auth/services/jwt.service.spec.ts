@@ -255,7 +255,7 @@ describe("JwtService", () => {
       await service.revokeRefreshToken(mockUserId);
 
       expect(redisService.del).toHaveBeenCalledWith(
-        `refresh_token:${mockUserId}`,
+        REDIS_KEYS.refreshToken(mockUserId),
       );
     });
   });

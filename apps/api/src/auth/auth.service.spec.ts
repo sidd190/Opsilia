@@ -40,6 +40,7 @@ describe("AuthService", () => {
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        upsert: jest.fn(),
       },
     };
 
@@ -86,7 +87,7 @@ describe("AuthService", () => {
       del: jest.fn(),
     };
 
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: PrismaService, useValue: mockPrismaService },
@@ -340,10 +341,7 @@ describe("AuthService", () => {
         googleId: googleUser.googleId,
         githubId: null,
       });
-      (
-        prismaService.developerProfile.findUnique as jest.Mock
-      ).mockResolvedValue(null);
-      (prismaService.developerProfile.create as jest.Mock).mockResolvedValue(
+      (prismaService.developerProfile.upsert as jest.Mock).mockResolvedValue(
         {},
       );
       (jwtService.generateTokenPair as jest.Mock).mockResolvedValue({
@@ -373,10 +371,7 @@ describe("AuthService", () => {
         ...existingUser,
         googleId: googleUser.googleId,
       });
-      (
-        prismaService.developerProfile.findUnique as jest.Mock
-      ).mockResolvedValue(null);
-      (prismaService.developerProfile.create as jest.Mock).mockResolvedValue(
+      (prismaService.developerProfile.upsert as jest.Mock).mockResolvedValue(
         {},
       );
       (jwtService.generateTokenPair as jest.Mock).mockResolvedValue({
@@ -410,10 +405,7 @@ describe("AuthService", () => {
         googleId: null,
         githubId: githubUser.githubId,
       });
-      (
-        prismaService.developerProfile.findUnique as jest.Mock
-      ).mockResolvedValue(null);
-      (prismaService.developerProfile.create as jest.Mock).mockResolvedValue(
+      (prismaService.developerProfile.upsert as jest.Mock).mockResolvedValue(
         {},
       );
       (githubTokenService.storeToken as jest.Mock).mockResolvedValue(undefined);
@@ -447,10 +439,7 @@ describe("AuthService", () => {
         ...existingUser,
         githubId: githubUser.githubId,
       });
-      (
-        prismaService.developerProfile.findUnique as jest.Mock
-      ).mockResolvedValue(null);
-      (prismaService.developerProfile.create as jest.Mock).mockResolvedValue(
+      (prismaService.developerProfile.upsert as jest.Mock).mockResolvedValue(
         {},
       );
       (githubTokenService.storeToken as jest.Mock).mockResolvedValue(undefined);

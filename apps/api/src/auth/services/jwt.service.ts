@@ -93,24 +93,28 @@ export class JwtService {
     token: string,
     type: "access" | "refresh",
   ): Promise<JwtPayload> {
+    let payload: JwtPayload;
     try {
       const secret =
         type === "access" ? this.accessTokenSecret : this.refreshTokenSecret;
-      const payload = this.nestJwtService.verify<JwtPayload>(token, {
+      payload = this.nestJwtService.verify<JwtPayload>(token, {
         secret,
       });
-
-      if (payload.type !== type) {
-        throw new UnauthorizedException("Invalid token type");
-      }
-
-      return payload;
     } catch (error) {
       this.logger.warn(
         `Token validation failed: ${error instanceof Error ? error.message : String(error)}`,
       );
       throw new UnauthorizedException("Invalid or expired token");
     }
+
+    if (payload.type !== type) {
+      this.logger.warn(
+        `Token type mismatch: expected ${type}, got ${payload.type}`,
+      );
+      throw new UnauthorizedException("Invalid token type");
+    }
+
+    return payload;
   }
 
   async validateRefreshToken(refreshToken: string): Promise<JwtPayload> {

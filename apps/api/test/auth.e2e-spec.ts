@@ -1,6 +1,6 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { INestApplication, ValidationPipe } from "@nestjs/common";
-import * as request from "supertest";
+import request from "supertest";
 import { AppModule } from "../src/app.module";
 import { PrismaService } from "../src/database/prisma.service";
 
@@ -234,9 +234,21 @@ describe("AuthController (e2e)", () => {
     });
 
     it("should rotate refresh token on refresh", async () => {
+      // Create a fresh user to ensure test isolation
+      const setupResponse = await request(app.getHttpServer())
+        .post("/api/auth/signup")
+        .send({
+          email: `e2e-test-rotation-${Date.now()}@test.com`,
+          password: "Test123!",
+          name: "Rotation Test User",
+          role: "DEVELOPER",
+        });
+
+      const initialRefreshToken = setupResponse.body.refreshToken;
+
       const firstResponse = await request(app.getHttpServer())
         .post("/api/auth/refresh")
-        .send({ refreshToken })
+        .send({ refreshToken: initialRefreshToken })
         .expect(200);
 
       const newRefreshToken = firstResponse.body.refreshToken;
@@ -244,7 +256,7 @@ describe("AuthController (e2e)", () => {
       // Old refresh token should be invalid
       await request(app.getHttpServer())
         .post("/api/auth/refresh")
-        .send({ refreshToken })
+        .send({ refreshToken: initialRefreshToken })
         .expect(401);
 
       // New refresh token should work

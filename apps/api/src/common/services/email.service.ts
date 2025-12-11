@@ -27,28 +27,33 @@ export class EmailService {
       verificationUrl,
     );
 
-    this.logger.log(`Sending verification email to: ${email}`);
-    this.logger.debug(`Verification URL: ${verificationUrl}`);
+    this.logger.log(`Sending verification email`);
 
     // In development, log the email instead of sending
     if (process.env.NODE_ENV === "development") {
-      this.logger.log(`[DEV] Email would be sent to ${email}`);
+      this.logger.log(`[DEV] Verification email would be sent`);
       this.logger.log(`[DEV] Subject: ${subject}`);
-      this.logger.log(`[DEV] Verification URL: ${verificationUrl}`);
       return;
     }
 
     // TODO: Integrate with email provider (Resend, SendGrid, etc.)
-    // Example with Resend:
-    // await resend.emails.send({
-    //   from: this.fromEmail,
-    //   to: email,
-    //   subject,
-    //   html,
-    // });
+    this.logger.error(`Email provider not configured. Cannot send email`);
+    throw new Error(
+      "Email provider not configured. Please configure an email service provider.",
+    );
+  }
+
+  private escapeHtml(text: string): string {
+    return text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
   }
 
   private getVerificationEmailTemplate(name: string, url: string): string {
+    const escapedName = this.escapeHtml(name);
     return `
 <!DOCTYPE html>
 <html>
@@ -63,7 +68,7 @@ export class EmailService {
   </div>
   
   <div style="background: #f7fafc; padding: 30px; border-radius: 0 0 8px 8px;">
-    <p>Hi ${name},</p>
+    <p>Hi ${escapedName},</p>
     
     <p>Thank you for signing up for Opsilia! Please verify your email address by clicking the button below:</p>
     

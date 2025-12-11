@@ -2,6 +2,7 @@ import {
   Injectable,
   CanActivate,
   ExecutionContext,
+  UnauthorizedException,
   ForbiddenException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
@@ -26,7 +27,7 @@ export class RolesGuard implements CanActivate {
     const user = request.user;
 
     if (!user) {
-      throw new ForbiddenException("User not authenticated");
+      throw new UnauthorizedException("User not authenticated");
     }
 
     const hasRole = requiredRoles.some((role) => user.role === role);

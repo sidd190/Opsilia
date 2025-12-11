@@ -3,17 +3,30 @@ import {
   BadRequestException,
   InternalServerErrorException,
 } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { GitHubTokenService } from "./github-token.service";
 import { PrismaService } from "../../database/prisma.service";
 
 describe("GitHubTokenService", () => {
   let service: GitHubTokenService;
   let prismaService: PrismaService;
+  let configService: ConfigService;
 
   const mockUserId = "user-123";
   const mockToken = "ghp_test_token_12345";
+  const mockEncryptionKey =
+    "test-encryption-key-at-least-32-bytes-long-for-aes-256";
 
   beforeEach(async () => {
+    const mockConfigService = {
+      getOrThrow: jest.fn((key: string) => {
+        if (key === "GITHUB_TOKEN_ENCRYPTION_KEY") {
+          return mockEncryptionKey;
+        }
+        throw new Error(`Unknown config key: ${key}`);
+      }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         GitHubTokenService,
@@ -26,11 +39,16 @@ describe("GitHubTokenService", () => {
             },
           },
         },
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
+        },
       ],
     }).compile();
 
     service = module.get<GitHubTokenService>(GitHubTokenService);
     prismaService = module.get<PrismaService>(PrismaService);
+    configService = module.get<ConfigService>(ConfigService);
   });
 
   afterEach(() => {
@@ -38,20 +56,25 @@ describe("GitHubTokenService", () => {
   });
 
   describe("storeToken", () => {
-    it("should store token successfully", async () => {
+    it("should store encrypted token successfully", async () => {
       const updateSpy = jest
         .spyOn(prismaService.user, "update")
         .mockResolvedValue({
           id: mockUserId,
-          githubToken: mockToken,
+          githubToken: "encrypted-token",
         } as any);
 
       await service.storeToken(mockUserId, mockToken);
 
       expect(updateSpy).toHaveBeenCalledWith({
         where: { id: mockUserId },
-        data: { githubToken: mockToken },
+        data: { githubToken: expect.any(String) },
       });
+
+      // Verify the stored token is encrypted (format: iv:authTag:encryptedData)
+      const storedToken = updateSpy.mock.calls[0][0].data.githubToken;
+      expect(storedToken).toMatch(/^[a-f0-9]+:[a-f0-9]+:[a-f0-9]+$/);
+      expect(storedToken).not.toBe(mockToken);
     });
 
     it("should throw BadRequestException for empty token", async () => {
@@ -84,10 +107,22 @@ describe("GitHubTokenService", () => {
   });
 
   describe("getToken", () => {
-    it("should return token when user has one", async () => {
+    it("should decrypt and return token when user has encrypted one", async () => {
+      // First, store a token to get the encrypted format
+      const updateSpy = jest
+        .spyOn(prismaService.user, "update")
+        .mockResolvedValue({
+          id: mockUserId,
+          githubToken: "encrypted-token",
+        } as any);
+
+      await service.storeToken(mockUserId, mockToken);
+      const encryptedToken = updateSpy.mock.calls[0][0].data.githubToken;
+
+      // Now retrieve it
       jest.spyOn(prismaService.user, "findUnique").mockResolvedValue({
         id: mockUserId,
-        githubToken: mockToken,
+        githubToken: encryptedToken,
       } as any);
 
       const result = await service.getToken(mockUserId);
@@ -97,6 +132,17 @@ describe("GitHubTokenService", () => {
         where: { id: mockUserId },
         select: { githubToken: true },
       });
+    });
+
+    it("should return legacy unencrypted token as-is", async () => {
+      jest.spyOn(prismaService.user, "findUnique").mockResolvedValue({
+        id: mockUserId,
+        githubToken: mockToken,
+      } as any);
+
+      const result = await service.getToken(mockUserId);
+
+      expect(result).toBe(mockToken);
     });
 
     it("should return null when user has no token", async () => {

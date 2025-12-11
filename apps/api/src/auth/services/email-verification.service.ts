@@ -62,7 +62,7 @@ export class EmailVerificationService {
         user.name,
         token,
       );
-      this.logger.log(`Verification email sent to: ${user.email}`);
+      this.logger.log(`Verification email sent for user: ${userId}`);
     } catch (error) {
       this.logger.error(`Failed to send verification email: ${error}`);
       throw error;
@@ -71,7 +71,8 @@ export class EmailVerificationService {
 
   async verifyEmail(token: string): Promise<void> {
     const tokenKey = this.getTokenKey(token);
-    const userId = await this.redisService.get(tokenKey);
+    const client = this.redisService.getClient();
+    const userId = await client.getdel(tokenKey);
 
     if (!userId) {
       throw new BadRequestException("Invalid or expired verification token");
@@ -87,7 +88,6 @@ export class EmailVerificationService {
     }
 
     if (user.emailVerified) {
-      await this.redisService.del(tokenKey);
       throw new BadRequestException("Email is already verified");
     }
 
@@ -95,8 +95,6 @@ export class EmailVerificationService {
       where: { id: userId },
       data: { emailVerified: true },
     });
-
-    await this.redisService.del(tokenKey);
 
     this.logger.log(`Email verified for user: ${userId}`);
   }

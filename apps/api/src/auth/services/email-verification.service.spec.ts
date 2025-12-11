@@ -11,6 +11,7 @@ describe("EmailVerificationService", () => {
   let prismaService: jest.Mocked<PrismaService>;
   let emailService: jest.Mocked<EmailService>;
   let redisService: jest.Mocked<RedisService>;
+  let mockRedisClient: { getdel: jest.Mock };
 
   beforeEach(async () => {
     const mockPrismaService = {
@@ -24,10 +25,15 @@ describe("EmailVerificationService", () => {
       sendVerificationEmail: jest.fn() as jest.Mock,
     };
 
+    mockRedisClient = {
+      getdel: jest.fn() as jest.Mock,
+    };
+
     const mockRedisService = {
       set: jest.fn() as jest.Mock,
       get: jest.fn() as jest.Mock,
       del: jest.fn() as jest.Mock,
+      getClient: jest.fn().mockReturnValue(mockRedisClient) as jest.Mock,
     };
 
     const mockConfigService = {
@@ -69,23 +75,26 @@ describe("EmailVerificationService", () => {
   describe("generateVerificationToken", () => {
     it("should generate and store verification token", async () => {
       const userId = "user-123";
-      const token = "generated-token";
 
-      jest
-        .spyOn(service as any, "getTokenKey")
-        .mockReturnValue(`email_verification:${token}`);
-      jest.spyOn(require("crypto"), "randomBytes").mockReturnValue({
-        toString: () => token,
-      } as any);
+      redisService.set.mockResolvedValue(undefined);
 
       const result = await service.generateVerificationToken(userId);
 
-      expect(result).toBe(token);
+      // Test behavior: token should be a string with reasonable length
+      expect(typeof result).toBe("string");
+      expect(result.length).toBeGreaterThan(0);
+      // Hex string from 32 bytes = 64 characters
+      expect(result.length).toBe(64);
+
+      // Verify token was stored in Redis
       expect(redisService.set).toHaveBeenCalledWith(
-        `email_verification:${token}`,
+        expect.stringContaining("email_verification:"),
         userId,
         24 * 60 * 60,
       );
+      // Verify the key contains the generated token
+      const setCall = (redisService.set as jest.Mock).mock.calls[0];
+      expect(setCall[0]).toBe(`email_verification:${result}`);
     });
   });
 
@@ -156,7 +165,7 @@ describe("EmailVerificationService", () => {
         emailVerified: false,
       };
 
-      redisService.get.mockResolvedValue(userId);
+      mockRedisClient.getdel.mockResolvedValue(userId);
       (prismaService.user.findUnique as jest.Mock).mockResolvedValue(
         user as any,
       );
@@ -167,25 +176,27 @@ describe("EmailVerificationService", () => {
 
       await service.verifyEmail(token);
 
-      expect(redisService.get).toHaveBeenCalledWith(
+      expect(mockRedisClient.getdel).toHaveBeenCalledWith(
         `email_verification:${token}`,
       );
       expect(prismaService.user.update).toHaveBeenCalledWith({
         where: { id: userId },
         data: { emailVerified: true },
       });
-      expect(redisService.del).toHaveBeenCalledWith(
-        `email_verification:${token}`,
-      );
+      // Token is atomically deleted by getdel, so no separate del call
+      expect(redisService.del).not.toHaveBeenCalled();
     });
 
     it("should throw BadRequestException for invalid token", async () => {
       const token = "invalid-token";
 
-      redisService.get.mockResolvedValue(null);
+      mockRedisClient.getdel.mockResolvedValue(null);
 
       await expect(service.verifyEmail(token)).rejects.toThrow(
         BadRequestException,
+      );
+      expect(mockRedisClient.getdel).toHaveBeenCalledWith(
+        `email_verification:${token}`,
       );
     });
 
@@ -193,11 +204,14 @@ describe("EmailVerificationService", () => {
       const token = "valid-token";
       const userId = "user-123";
 
-      redisService.get.mockResolvedValue(userId);
+      mockRedisClient.getdel.mockResolvedValue(userId);
       (prismaService.user.findUnique as jest.Mock).mockResolvedValue(null);
 
       await expect(service.verifyEmail(token)).rejects.toThrow(
         NotFoundException,
+      );
+      expect(mockRedisClient.getdel).toHaveBeenCalledWith(
+        `email_verification:${token}`,
       );
     });
 
@@ -209,7 +223,7 @@ describe("EmailVerificationService", () => {
         emailVerified: true,
       };
 
-      redisService.get.mockResolvedValue(userId);
+      mockRedisClient.getdel.mockResolvedValue(userId);
       (prismaService.user.findUnique as jest.Mock).mockResolvedValue(
         user as any,
       );
@@ -217,9 +231,11 @@ describe("EmailVerificationService", () => {
       await expect(service.verifyEmail(token)).rejects.toThrow(
         BadRequestException,
       );
-      expect(redisService.del).toHaveBeenCalledWith(
+      // Token already consumed by getdel, no separate del call needed
+      expect(mockRedisClient.getdel).toHaveBeenCalledWith(
         `email_verification:${token}`,
       );
+      expect(redisService.del).not.toHaveBeenCalled();
     });
   });
 

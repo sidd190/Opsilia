@@ -82,7 +82,7 @@ export class GithubStrategy extends PassportStrategy(Strategy, "github") {
     };
 
     this.logger.debug(
-      `GitHub OAuth validation successful for user: ${user.email}`,
+      `GitHub OAuth validation successful for GitHub user: ${username}`,
     );
     return user;
   }

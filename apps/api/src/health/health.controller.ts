@@ -20,6 +20,7 @@ export class HealthController {
     description: "All services are healthy",
     schema: {
       type: "object",
+      required: ["status", "timestamp", "uptime", "checks"],
       properties: {
         status: { type: "string", example: "ok" },
         timestamp: { type: "string", example: "2024-01-01T00:00:00.000Z" },
@@ -48,33 +49,48 @@ export class HealthController {
   })
   @ApiResponse({
     status: 503,
-    description: "One or more services are unhealthy",
+    description: "One or more services are unhealthy or health check failed",
     schema: {
-      type: "object",
-      properties: {
-        status: { type: "string", example: "degraded" },
-        timestamp: { type: "string", example: "2024-01-01T00:00:00.000Z" },
-        uptime: { type: "number", example: 12345.67 },
-        checks: {
+      oneOf: [
+        {
           type: "object",
+          required: ["status", "timestamp", "uptime", "checks"],
           properties: {
-            database: {
+            status: { type: "string", example: "degraded" },
+            timestamp: { type: "string", example: "2024-01-01T00:00:00.000Z" },
+            uptime: { type: "number", example: 12345.67 },
+            checks: {
               type: "object",
               properties: {
-                status: { type: "string", example: "unhealthy" },
-                error: { type: "string", example: "Connection timeout" },
-              },
-            },
-            redis: {
-              type: "object",
-              properties: {
-                status: { type: "string", example: "unhealthy" },
-                error: { type: "string", example: "Connection refused" },
+                database: {
+                  type: "object",
+                  properties: {
+                    status: { type: "string", example: "unhealthy" },
+                    error: { type: "string", example: "Connection timeout" },
+                  },
+                },
+                redis: {
+                  type: "object",
+                  properties: {
+                    status: { type: "string", example: "unhealthy" },
+                    error: { type: "string", example: "Connection refused" },
+                  },
+                },
               },
             },
           },
         },
-      },
+        {
+          type: "object",
+          required: ["status", "timestamp", "uptime", "error"],
+          properties: {
+            status: { type: "string", example: "degraded" },
+            timestamp: { type: "string", example: "2024-01-01T00:00:00.000Z" },
+            uptime: { type: "number", example: 12345.67 },
+            error: { type: "string", example: "Health check timeout" },
+          },
+        },
+      ],
     },
   })
   async check() {

@@ -62,7 +62,7 @@ export class AuthController {
   })
   @ApiResponse({ status: 409, description: "User already exists" })
   async signup(@Body() signupDto: SignupDto): Promise<AuthResponseDto> {
-    this.logger.log(`Signup attempt for email: ${signupDto.email}`);
+    this.logger.log(`Signup attempt`);
     const result = await this.authService.signup(signupDto);
     this.logger.log(`Signup successful for user: ${result.user.id}`);
     return result;
@@ -80,7 +80,7 @@ export class AuthController {
   })
   @ApiResponse({ status: 401, description: "Invalid credentials" })
   async login(@Body() loginDto: LoginDto): Promise<AuthResponseDto> {
-    this.logger.log(`Login attempt for email: ${loginDto.email}`);
+    this.logger.log(`Login attempt`);
     const result = await this.authService.login(loginDto);
     this.logger.log(`Login successful for user: ${result.user.id}`);
     return result;
@@ -223,6 +223,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } }) // 10 requests per minute
   @Get("verify-email/:token")
   @ApiOperation({ summary: "Verify email address with token" })
   @ApiResponse({
@@ -236,6 +237,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 3, ttl: 300000 } }) // 3 requests per 5 minutes
   @Post("resend-verification")
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()

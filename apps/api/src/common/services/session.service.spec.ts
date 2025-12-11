@@ -85,7 +85,7 @@ describe("SessionService", () => {
         createdAt: sessionData.createdAt,
       });
       expect(result?.lastAccessedAt).toBeDefined();
-      expect(new Date(result!.lastAccessedAt).getTime()).toBeGreaterThan(
+      expect(new Date(result!.lastAccessedAt).getTime()).toBeGreaterThanOrEqual(
         new Date(sessionData.lastAccessedAt).getTime(),
       );
       expect(redisService.get).toHaveBeenCalledWith(

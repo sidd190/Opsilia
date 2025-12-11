@@ -1,7 +1,13 @@
 import { Test, TestingModule } from "@nestjs/testing";
+import { createHash } from "crypto";
 import { AccountLockoutService } from "./account-lockout.service";
 import { RedisService } from "../../redis/redis.service";
 import { HttpException, HttpStatus } from "@nestjs/common";
+
+// Helper to hash email for test assertions
+const hashEmail = (email: string): string => {
+  return createHash("sha256").update(email.toLowerCase().trim()).digest("hex");
+};
 
 describe("AccountLockoutService", () => {
   let service: AccountLockoutService;
@@ -9,9 +15,13 @@ describe("AccountLockoutService", () => {
 
   const mockRedisClient = {
     ttl: jest.fn(),
+    incr: jest.fn(),
+    expire: jest.fn(),
   };
 
   beforeEach(async () => {
+    jest.clearAllMocks();
+
     const mockRedisService = {
       set: jest.fn(),
       get: jest.fn(),
@@ -40,31 +50,26 @@ describe("AccountLockoutService", () => {
   describe("recordFailedAttempt", () => {
     it("should record failed attempt and increment count", async () => {
       const email = "test@example.com";
+      const expectedKey = `login:attempts:${hashEmail(email)}`;
 
-      redisService.get.mockResolvedValue("2");
+      mockRedisClient.incr.mockResolvedValue(3);
 
       await service.recordFailedAttempt(email);
 
-      expect(redisService.get).toHaveBeenCalledWith(`login:attempts:${email}`);
-      expect(redisService.set).toHaveBeenCalledWith(
-        `login:attempts:${email}`,
-        "3",
-        15 * 60,
-      );
+      expect(mockRedisClient.incr).toHaveBeenCalledWith(expectedKey);
+      expect(mockRedisClient.expire).not.toHaveBeenCalled();
     });
 
-    it("should start from 0 if no previous attempts", async () => {
+    it("should set TTL on first attempt", async () => {
       const email = "test@example.com";
+      const expectedKey = `login:attempts:${hashEmail(email)}`;
 
-      redisService.get.mockResolvedValue(null);
+      mockRedisClient.incr.mockResolvedValue(1);
 
       await service.recordFailedAttempt(email);
 
-      expect(redisService.set).toHaveBeenCalledWith(
-        `login:attempts:${email}`,
-        "1",
-        15 * 60,
-      );
+      expect(mockRedisClient.incr).toHaveBeenCalledWith(expectedKey);
+      expect(mockRedisClient.expire).toHaveBeenCalledWith(expectedKey, 15 * 60);
     });
   });
 
@@ -76,7 +81,8 @@ describe("AccountLockoutService", () => {
 
       const result = await service.getFailedAttempts(email);
 
-      expect(redisService.get).toHaveBeenCalledWith(`login:attempts:${email}`);
+      const expectedKey = `login:attempts:${hashEmail(email)}`;
+      expect(redisService.get).toHaveBeenCalledWith(expectedKey);
       expect(result).toBe(3);
     });
 
@@ -128,6 +134,32 @@ describe("AccountLockoutService", () => {
       );
     });
 
+    it("should handle TTL edge case when key doesn't exist (-2)", async () => {
+      const email = "test@example.com";
+
+      redisService.get.mockResolvedValue("5");
+      mockRedisClient.ttl.mockResolvedValue(-2); // Key doesn't exist
+
+      await expect(service.checkAccountLock(email)).rejects.toThrow(
+        HttpException,
+      );
+      const error = await service.checkAccountLock(email).catch((e) => e);
+      expect(error.message).toContain("Please try again in 0 minutes");
+    });
+
+    it("should handle TTL edge case when key has no expiry (-1)", async () => {
+      const email = "test@example.com";
+
+      redisService.get.mockResolvedValue("5");
+      mockRedisClient.ttl.mockResolvedValue(-1); // Key exists but no expiry
+
+      await expect(service.checkAccountLock(email)).rejects.toThrow(
+        HttpException,
+      );
+      const error = await service.checkAccountLock(email).catch((e) => e);
+      expect(error.message).toContain("Please try again in 0 minutes");
+    });
+
     it("should not throw when account is not locked", async () => {
       const email = "test@example.com";
 
@@ -143,7 +175,8 @@ describe("AccountLockoutService", () => {
 
       await service.resetFailedAttempts(email);
 
-      expect(redisService.del).toHaveBeenCalledWith(`login:attempts:${email}`);
+      const expectedKey = `login:attempts:${hashEmail(email)}`;
+      expect(redisService.del).toHaveBeenCalledWith(expectedKey);
     });
   });
 });

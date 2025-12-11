@@ -99,7 +99,7 @@ export class AuthService {
     });
 
     if (!user) {
-      this.logger.warn(`Login failed: User not found for email ${email}`);
+      this.logger.warn(`Login failed: User not found`);
       await this.accountLockoutService.recordFailedAttempt(email);
       throw new UnauthorizedException("Invalid credentials");
     }
@@ -251,28 +251,15 @@ export class AuthService {
       return;
     }
 
-    const profile = await this.prisma.developerProfile.findUnique({
+    await this.prisma.developerProfile.upsert({
       where: { userId },
+      create: {
+        userId,
+        ...DEFAULT_DEVELOPER_PROFILE_DATA,
+        githubDataSource,
+      },
+      update: githubDataSource === "oauth" ? { githubDataSource: "oauth" } : {},
     });
-
-    if (!profile) {
-      await this.prisma.developerProfile.create({
-        data: {
-          userId,
-          ...DEFAULT_DEVELOPER_PROFILE_DATA,
-          githubDataSource,
-        },
-      });
-      this.logger.log(`Profile created for user: ${userId}`);
-    } else if (
-      githubDataSource === "oauth" &&
-      profile.githubDataSource !== "oauth"
-    ) {
-      await this.prisma.developerProfile.update({
-        where: { userId },
-        data: { githubDataSource: "oauth" },
-      });
-    }
   }
 
   private async buildAuthResponse(user: {

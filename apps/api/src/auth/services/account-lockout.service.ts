@@ -16,18 +16,16 @@ export class AccountLockoutService {
 
   async recordFailedAttempt(email: string): Promise<void> {
     const key = this.getAttemptKey(email);
-    const attemptsStr = await this.redisService.get(key);
-    const attempts = attemptsStr ? parseInt(attemptsStr, 10) : 0;
-    const newAttempts = attempts + 1;
+    const client = this.redisService.getClient();
+    const newAttempts = await client.incr(key);
 
-    await this.redisService.set(
-      key,
-      newAttempts.toString(),
-      this.LOCKOUT_TTL_SECONDS,
-    );
+    // Only set TTL on first attempt to prevent TTL reset attacks
+    if (newAttempts === 1) {
+      await client.expire(key, this.LOCKOUT_TTL_SECONDS);
+    }
 
     this.logger.warn(
-      `Failed login attempt ${newAttempts}/${this.MAX_ATTEMPTS} for email: ${email}`,
+      `Failed login attempt ${newAttempts}/${this.MAX_ATTEMPTS}`,
     );
   }
 
@@ -55,13 +53,16 @@ export class AccountLockoutService {
   async resetFailedAttempts(email: string): Promise<void> {
     const key = this.getAttemptKey(email);
     await this.redisService.del(key);
-    this.logger.log(`Reset failed attempts for email: ${email}`);
+    this.logger.log(`Reset failed attempts`);
   }
 
   private async getRemainingLockoutTime(email: string): Promise<number> {
     const key = this.getAttemptKey(email);
     const client = this.redisService.getClient();
     const ttl = await client.ttl(key);
-    return Math.ceil(ttl / 60); // Convert to minutes
+    if (ttl < 0) {
+      return 0;
+    }
+    return Math.ceil(ttl / 60);
   }
 }
