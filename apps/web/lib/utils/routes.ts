@@ -8,7 +8,7 @@ export const ROUTES = {
 } as const;
 
 export const isAuthRoute = (pathname: string): boolean => {
-  return (
-    pathname.startsWith(ROUTES.LOGIN) || pathname.startsWith(ROUTES.SIGNUP)
-  );
+  const [pathWithoutQuery] = pathname.split("?");
+  const path = (pathWithoutQuery || pathname).replace(/\/$/, "");
+  return path === ROUTES.LOGIN || path === ROUTES.SIGNUP;
 };

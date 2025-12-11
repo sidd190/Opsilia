@@ -59,6 +59,13 @@ describe("GitHub OAuth Flow (e2e)", () => {
   describe("GitHubTokenService Integration", () => {
     const mockGitHubToken = "ghp_test_token_12345";
 
+    afterEach(async () => {
+      // Clean up token after each test to ensure isolation
+      await githubTokenService.revokeToken(userId).catch(() => {
+        // Ignore errors if token doesn't exist
+      });
+    });
+
     describe("storeToken", () => {
       it("should store GitHub token successfully", async () => {
         await githubTokenService.storeToken(userId, mockGitHubToken);

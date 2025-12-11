@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { isDevelopment } from "@/lib/utils/env";
 import { ROUTES } from "@/lib/utils/routes";
 
@@ -16,6 +17,7 @@ export function ErrorDisplay({
   error,
   onReset,
 }: ErrorDisplayProps) {
+  const router = useRouter();
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-md rounded-lg bg-white p-8 shadow-md">
@@ -50,7 +52,7 @@ export function ErrorDisplay({
             </button>
           )}
           <button
-            onClick={() => (window.location.href = ROUTES.HOME)}
+            onClick={() => router.push(ROUTES.HOME)}
             className={`${
               onReset ? "flex-1" : "w-full"
             } rounded-md border border-gray-300 bg-white px-4 py-2 text-gray-700 transition-colors hover:bg-gray-50`}

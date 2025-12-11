@@ -6,6 +6,14 @@ import { ROUTES, isAuthRoute } from "@/lib/utils/routes";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
 
+const refreshClient = axios.create({
+  baseURL: API_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+  withCredentials: true,
+});
+
 export const apiClient = axios.create({
   baseURL: API_URL,
   headers: {
@@ -47,7 +55,7 @@ apiClient.interceptors.response.use(
           throw new Error("No refresh token available");
         }
 
-        const response = await apiClient.post("/auth/refresh", {
+        const response = await refreshClient.post("/auth/refresh", {
           refreshToken,
         });
 
