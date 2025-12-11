@@ -1,6 +1,7 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
+import { EmailVerificationService } from "./services/email-verification.service";
 import { LoginDto, SignupDto, RefreshTokenDto } from "./dto";
 
 describe("AuthController", () => {
@@ -28,6 +29,11 @@ describe("AuthController", () => {
     githubLogin: jest.fn(),
   };
 
+  const mockEmailVerificationService = {
+    verifyEmail: jest.fn(),
+    resendVerificationEmail: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthController],
@@ -35,6 +41,10 @@ describe("AuthController", () => {
         {
           provide: AuthService,
           useValue: mockAuthService,
+        },
+        {
+          provide: EmailVerificationService,
+          useValue: mockEmailVerificationService,
         },
       ],
     }).compile();
@@ -180,6 +190,7 @@ describe("AuthController", () => {
   describe("githubAuthCallback", () => {
     it("should handle GitHub OAuth callback", async () => {
       const req = {
+        query: {},
         user: {
           email: "github@example.com",
           name: "GitHub User",

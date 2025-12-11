@@ -1,8 +1,10 @@
 import { Controller, Get, HttpStatus, HttpException } from "@nestjs/common";
+import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { Public } from "../auth/decorators/public.decorator";
 
+@ApiTags("health")
 @Controller("health")
 export class HealthController {
   constructor(
@@ -12,6 +14,69 @@ export class HealthController {
 
   @Public()
   @Get()
+  @ApiOperation({ summary: "Health check endpoint" })
+  @ApiResponse({
+    status: 200,
+    description: "All services are healthy",
+    schema: {
+      type: "object",
+      properties: {
+        status: { type: "string", example: "ok" },
+        timestamp: { type: "string", example: "2024-01-01T00:00:00.000Z" },
+        uptime: { type: "number", example: 12345.67 },
+        checks: {
+          type: "object",
+          properties: {
+            database: {
+              type: "object",
+              properties: {
+                status: { type: "string", example: "healthy" },
+                responseTime: { type: "string", example: "5ms" },
+              },
+            },
+            redis: {
+              type: "object",
+              properties: {
+                status: { type: "string", example: "healthy" },
+                responseTime: { type: "string", example: "2ms" },
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 503,
+    description: "One or more services are unhealthy",
+    schema: {
+      type: "object",
+      properties: {
+        status: { type: "string", example: "degraded" },
+        timestamp: { type: "string", example: "2024-01-01T00:00:00.000Z" },
+        uptime: { type: "number", example: 12345.67 },
+        checks: {
+          type: "object",
+          properties: {
+            database: {
+              type: "object",
+              properties: {
+                status: { type: "string", example: "unhealthy" },
+                error: { type: "string", example: "Connection timeout" },
+              },
+            },
+            redis: {
+              type: "object",
+              properties: {
+                status: { type: "string", example: "unhealthy" },
+                error: { type: "string", example: "Connection refused" },
+              },
+            },
+          },
+        },
+      },
+    },
+  })
   async check() {
     const HEALTH_CHECK_TIMEOUT = 5000;
 

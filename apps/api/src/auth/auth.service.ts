@@ -4,14 +4,18 @@ import {
   ConflictException,
   Logger,
 } from "@nestjs/common";
-import { JwtService } from "@nestjs/jwt";
-import { ConfigService } from "@nestjs/config";
-import * as bcrypt from "bcryptjs";
 import { PrismaService } from "../database/prisma.service";
-import { RedisService } from "../redis/redis.service";
 import { LoginDto, SignupDto, AuthResponseDto } from "./dto";
-import { JwtPayload } from "./strategies/jwt.strategy";
 import { GoogleUser, GithubUser } from "./interfaces/oauth-user.interface";
+import { JwtService } from "./services/jwt.service";
+import { PasswordService } from "./services/password.service";
+import { AccountLockoutService } from "./services/account-lockout.service";
+import { EmailVerificationService } from "./services/email-verification.service";
+import { GitHubTokenService } from "../github/services/github-token.service";
+import {
+  DEFAULT_USER_SELECT,
+  DEFAULT_DEVELOPER_PROFILE_DATA,
+} from "./constants/auth.constants";
 
 @Injectable()
 export class AuthService {
@@ -20,8 +24,10 @@ export class AuthService {
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
-    private configService: ConfigService,
-    private redisService: RedisService,
+    private passwordService: PasswordService,
+    private accountLockoutService: AccountLockoutService,
+    private emailVerificationService: EmailVerificationService,
+    private githubTokenService: GitHubTokenService,
   ) {}
 
   async signup(signupDto: SignupDto): Promise<AuthResponseDto> {
@@ -35,7 +41,7 @@ export class AuthService {
       throw new ConflictException("User with this email already exists");
     }
 
-    const hashedPassword = await bcrypt.hash(password, 12);
+    const hashedPassword = await this.passwordService.hashPassword(password);
 
     const user = await this.prisma.user.create({
       data: {
@@ -47,9 +53,7 @@ export class AuthService {
         ...(role === "DEVELOPER" && {
           developerProfile: {
             create: {
-              skills: [],
-              languages: [],
-              targetRoles: [],
+              ...DEFAULT_DEVELOPER_PROFILE_DATA,
               githubDataSource: "none",
             },
           },
@@ -67,32 +71,28 @@ export class AuthService {
           },
         }),
       },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-      },
+      select: DEFAULT_USER_SELECT,
     });
 
     this.logger.log(`User created with ${role} profile: ${user.id}`);
 
-    const tokens = await this.generateTokens(user.id, user.email);
-    await this.storeRefreshToken(user.id, tokens.refreshToken);
+    // Send verification email (non-blocking)
+    this.emailVerificationService
+      .sendVerificationEmail(user.id)
+      .catch((error) => {
+        this.logger.error(
+          `Failed to send verification email: ${error.message}`,
+        );
+      });
 
-    return {
-      ...tokens,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-      },
-    };
+    return this.buildAuthResponse(user);
   }
 
   async login(loginDto: LoginDto): Promise<AuthResponseDto> {
     const { email, password } = loginDto;
+
+    // Check if account is locked
+    await this.accountLockoutService.checkAccountLock(email);
 
     const user = await this.prisma.user.findUnique({
       where: { email },
@@ -100,129 +100,138 @@ export class AuthService {
 
     if (!user) {
       this.logger.warn(`Login failed: User not found for email ${email}`);
+      await this.accountLockoutService.recordFailedAttempt(email);
       throw new UnauthorizedException("Invalid credentials");
     }
 
-    const isPasswordValid = await bcrypt.compare(password, user.password);
+    const isPasswordValid = await this.passwordService.comparePassword(
+      password,
+      user.password || "",
+    );
 
     if (!isPasswordValid) {
       this.logger.warn(`Login failed: Invalid password for user ${user.id}`);
+      await this.accountLockoutService.recordFailedAttempt(email);
       throw new UnauthorizedException("Invalid credentials");
     }
 
-    const tokens = await this.generateTokens(user.id, user.email);
-    await this.storeRefreshToken(user.id, tokens.refreshToken);
+    // Reset failed attempts on successful login
+    await this.accountLockoutService.resetFailedAttempts(email);
 
-    return {
-      ...tokens,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-      },
-    };
+    return this.buildAuthResponse(user);
   }
 
   async refreshToken(refreshToken: string): Promise<AuthResponseDto> {
-    try {
-      const payload = this.jwtService.verify<JwtPayload>(refreshToken, {
-        secret: this.configService.get<string>("JWT_REFRESH_SECRET"),
-      });
+    const payload = await this.jwtService.validateRefreshToken(refreshToken);
 
-      if (payload.type !== "refresh") {
-        throw new UnauthorizedException("Invalid token type");
-      }
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: DEFAULT_USER_SELECT,
+    });
 
-      const storedToken = await this.redisService.get(
-        `refresh_token:${payload.sub}`,
-      );
-
-      if (storedToken !== refreshToken) {
-        throw new UnauthorizedException("Invalid refresh token");
-      }
-
-      const user = await this.prisma.user.findUnique({
-        where: { id: payload.sub },
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          role: true,
-        },
-      });
-
-      if (!user) {
-        throw new UnauthorizedException("User not found");
-      }
-
-      const tokens = await this.generateTokens(user.id, user.email);
-      await this.storeRefreshToken(user.id, tokens.refreshToken);
-
-      return {
-        ...tokens,
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role,
-        },
-      };
-    } catch {
-      throw new UnauthorizedException("Invalid refresh token");
+    if (!user) {
+      throw new UnauthorizedException("User not found");
     }
+
+    // Revoke old refresh token and generate new pair (token rotation)
+    await this.jwtService.revokeRefreshToken(user.id);
+    return this.buildAuthResponse(user);
   }
 
   async logout(userId: string): Promise<void> {
-    await this.redisService.del(`refresh_token:${userId}`);
-  }
-
-  private async generateTokens(
-    userId: string,
-    email: string,
-  ): Promise<{ accessToken: string; refreshToken: string }> {
-    const accessPayload: JwtPayload = {
-      sub: userId,
-      email,
-      type: "access",
-    };
-
-    const refreshPayload: JwtPayload = {
-      sub: userId,
-      email,
-      type: "refresh",
-    };
-
-    const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(accessPayload, {
-        secret: this.configService.get<string>("JWT_SECRET"),
-        expiresIn: this.configService.get<string>("JWT_EXPIRES_IN", "15m"),
-      }),
-      this.jwtService.signAsync(refreshPayload, {
-        secret: this.configService.get<string>("JWT_REFRESH_SECRET"),
-        expiresIn: this.configService.get<string>(
-          "JWT_REFRESH_EXPIRES_IN",
-          "7d",
-        ),
-      }),
-    ]);
-
-    return { accessToken, refreshToken };
+    await this.jwtService.revokeRefreshToken(userId);
   }
 
   async getCurrentUser(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-      },
+      select: DEFAULT_USER_SELECT,
     });
 
     if (!user) {
       throw new UnauthorizedException("User not found");
+    }
+
+    return user;
+  }
+
+  async googleLogin(googleUser: GoogleUser): Promise<AuthResponseDto> {
+    const { email, name, googleId, picture } = googleUser;
+
+    const user = await this.findOrCreateOAuthUser(
+      email,
+      name,
+      { googleId, picture },
+      "google",
+    );
+
+    await this.ensureDeveloperProfile(user.id, user.role, "none");
+
+    return this.buildAuthResponse(user);
+  }
+
+  async githubLogin(githubUser: GithubUser): Promise<AuthResponseDto> {
+    const { email, name, githubId, githubUsername, avatar, githubToken } =
+      githubUser;
+
+    const user = await this.findOrCreateOAuthUser(
+      email,
+      name,
+      { githubId, githubUsername, avatar },
+      "github",
+    );
+
+    await this.ensureDeveloperProfile(user.id, user.role, "oauth");
+    await this.githubTokenService.storeToken(user.id, githubToken);
+
+    return this.buildAuthResponse(user);
+  }
+
+  private async findOrCreateOAuthUser(
+    email: string,
+    name: string,
+    oauthData: Record<string, string | undefined>,
+    provider: "google" | "github",
+  ): Promise<{ id: string; email: string; name: string | null; role: string }> {
+    let user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { ...DEFAULT_USER_SELECT, googleId: true, githubId: true },
+    });
+
+    if (!user) {
+      const createdUser = await this.prisma.user.create({
+        data: {
+          email,
+          name,
+          password: "",
+          role: "DEVELOPER",
+          ...oauthData,
+          developerProfile: {
+            create: {
+              ...DEFAULT_DEVELOPER_PROFILE_DATA,
+              githubDataSource: provider === "github" ? "oauth" : "none",
+            },
+          },
+        },
+        select: DEFAULT_USER_SELECT,
+      });
+      this.logger.log(
+        `${provider} OAuth user created with profile: ${createdUser.id}`,
+      );
+      return createdUser;
+    }
+
+    const needsOAuthUpdate =
+      (provider === "google" && !user.googleId) ||
+      (provider === "github" && !user.githubId);
+
+    if (needsOAuthUpdate) {
+      const updatedUser = await this.prisma.user.update({
+        where: { id: user.id },
+        data: oauthData,
+        select: DEFAULT_USER_SELECT,
+      });
+      return updatedUser;
     }
 
     return {
@@ -233,159 +242,59 @@ export class AuthService {
     };
   }
 
-  async googleLogin(googleUser: GoogleUser): Promise<AuthResponseDto> {
-    const { email, name, googleId, picture } = googleUser;
-
-    let user = await this.prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (!user) {
-      user = await this.prisma.user.create({
-        data: {
-          email,
-          name,
-          password: "",
-          googleId,
-          picture,
-          role: "DEVELOPER",
-          // Auto-create developer profile
-          developerProfile: {
-            create: {
-              skills: [],
-              languages: [],
-              targetRoles: [],
-              githubDataSource: "none",
-            },
-          },
-        },
-      });
-      this.logger.log(`Google OAuth user created with profile: ${user.id}`);
-    } else if (!user.googleId) {
-      user = await this.prisma.user.update({
-        where: { id: user.id },
-        data: { googleId, picture },
-      });
-
-      // Create profile if doesn't exist
-      const profile = await this.prisma.developerProfile.findUnique({
-        where: { userId: user.id },
-      });
-
-      if (!profile && user.role === "DEVELOPER") {
-        await this.prisma.developerProfile.create({
-          data: {
-            userId: user.id,
-            skills: [],
-            languages: [],
-            targetRoles: [],
-            githubDataSource: "none",
-          },
-        });
-        this.logger.log(`Profile created for existing user: ${user.id}`);
-      }
-    }
-
-    const tokens = await this.generateTokens(user.id, user.email);
-    await this.storeRefreshToken(user.id, tokens.refreshToken);
-
-    return {
-      ...tokens,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-      },
-    };
-  }
-
-  async githubLogin(githubUser: GithubUser): Promise<AuthResponseDto> {
-    const { email, name, githubId, githubUsername, avatar, githubToken } =
-      githubUser;
-
-    let user = await this.prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (!user) {
-      user = await this.prisma.user.create({
-        data: {
-          email,
-          name,
-          password: "",
-          githubId,
-          githubUsername,
-          githubToken,
-          avatar,
-          role: "DEVELOPER",
-          // Auto-create developer profile with GitHub OAuth
-          developerProfile: {
-            create: {
-              skills: [],
-              languages: [],
-              targetRoles: [],
-              githubDataSource: "oauth", // OAuth connection
-            },
-          },
-        },
-      });
-      this.logger.log(`GitHub OAuth user created with profile: ${user.id}`);
-    } else if (!user.githubId) {
-      user = await this.prisma.user.update({
-        where: { id: user.id },
-        data: { githubId, githubUsername, githubToken, avatar },
-      });
-
-      // Create or update profile
-      const profile = await this.prisma.developerProfile.findUnique({
-        where: { userId: user.id },
-      });
-
-      if (!profile && user.role === "DEVELOPER") {
-        await this.prisma.developerProfile.create({
-          data: {
-            userId: user.id,
-            skills: [],
-            languages: [],
-            targetRoles: [],
-            githubDataSource: "oauth",
-          },
-        });
-        this.logger.log(`Profile created for existing user: ${user.id}`);
-      } else if (profile) {
-        // Update to OAuth if connecting GitHub
-        await this.prisma.developerProfile.update({
-          where: { userId: user.id },
-          data: { githubDataSource: "oauth" },
-        });
-      }
-    } else {
-      user = await this.prisma.user.update({
-        where: { id: user.id },
-        data: { githubToken },
-      });
-    }
-
-    const tokens = await this.generateTokens(user.id, user.email);
-    await this.storeRefreshToken(user.id, tokens.refreshToken);
-
-    return {
-      ...tokens,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-      },
-    };
-  }
-
-  private async storeRefreshToken(
+  private async ensureDeveloperProfile(
     userId: string,
-    refreshToken: string,
+    role: string,
+    githubDataSource: "oauth" | "none",
   ): Promise<void> {
-    const ttl = 7 * 24 * 60 * 60;
-    await this.redisService.set(`refresh_token:${userId}`, refreshToken, ttl);
+    if (role !== "DEVELOPER") {
+      return;
+    }
+
+    const profile = await this.prisma.developerProfile.findUnique({
+      where: { userId },
+    });
+
+    if (!profile) {
+      await this.prisma.developerProfile.create({
+        data: {
+          userId,
+          ...DEFAULT_DEVELOPER_PROFILE_DATA,
+          githubDataSource,
+        },
+      });
+      this.logger.log(`Profile created for user: ${userId}`);
+    } else if (
+      githubDataSource === "oauth" &&
+      profile.githubDataSource !== "oauth"
+    ) {
+      await this.prisma.developerProfile.update({
+        where: { userId },
+        data: { githubDataSource: "oauth" },
+      });
+    }
+  }
+
+  private async buildAuthResponse(user: {
+    id: string;
+    email: string;
+    name: string | null;
+    role: string;
+  }): Promise<AuthResponseDto> {
+    const tokens = await this.jwtService.generateTokenPair(
+      user.id,
+      user.email,
+      user.role,
+    );
+
+    return {
+      ...tokens,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+      },
+    };
   }
 }

@@ -233,6 +233,27 @@ describe("AuthController (e2e)", () => {
         });
     });
 
+    it("should rotate refresh token on refresh", async () => {
+      const firstResponse = await request(app.getHttpServer())
+        .post("/api/auth/refresh")
+        .send({ refreshToken })
+        .expect(200);
+
+      const newRefreshToken = firstResponse.body.refreshToken;
+
+      // Old refresh token should be invalid
+      await request(app.getHttpServer())
+        .post("/api/auth/refresh")
+        .send({ refreshToken })
+        .expect(401);
+
+      // New refresh token should work
+      await request(app.getHttpServer())
+        .post("/api/auth/refresh")
+        .send({ refreshToken: newRefreshToken })
+        .expect(200);
+    });
+
     it("should reject invalid refresh token", () => {
       return request(app.getHttpServer())
         .post("/api/auth/refresh")
