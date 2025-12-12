@@ -42,10 +42,7 @@ export class GitHubTokenService {
     }
   }
 
-  private handleDatabaseError(
-    error: unknown,
-    operation: string,
-  ): never {
+  private handleDatabaseError(error: unknown, operation: string): never {
     if (error instanceof BadRequestException) {
       throw error;
     }
