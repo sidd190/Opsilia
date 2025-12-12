@@ -20,6 +20,7 @@ export class AuthResponseDto {
       email: "user@example.com",
       name: "John Doe",
       role: "DEVELOPER",
+      githubUsername: "johndoe",
     },
   })
   user: {
@@ -27,5 +28,15 @@ export class AuthResponseDto {
     email: string;
     name: string;
     role: string;
+    avatar?: string;
+    bio?: string;
+    location?: string;
+    website?: string;
+    githubId?: string;
+    githubUsername?: string;
+    emailVerified?: boolean;
+    isActive?: boolean;
+    createdAt?: Date;
+    updatedAt?: Date;
   };
 }

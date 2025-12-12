@@ -45,7 +45,6 @@ export class GitHubTokenService {
   private handleDatabaseError(
     error: unknown,
     operation: string,
-    userId: string,
   ): never {
     if (error instanceof BadRequestException) {
       throw error;
@@ -130,7 +129,7 @@ export class GitHubTokenService {
 
       this.logger.debug("GitHub token stored successfully");
     } catch (error) {
-      this.handleDatabaseError(error, "store GitHub token", userId);
+      this.handleDatabaseError(error, "store GitHub token");
     }
   }
 
@@ -155,7 +154,7 @@ export class GitHubTokenService {
       // Legacy unencrypted token - encrypt it on next update
       return user.githubToken;
     } catch (error) {
-      this.handleDatabaseError(error, "retrieve GitHub token", userId);
+      this.handleDatabaseError(error, "retrieve GitHub token");
     }
   }
 
@@ -170,7 +169,7 @@ export class GitHubTokenService {
 
       this.logger.debug("GitHub token revoked successfully");
     } catch (error) {
-      this.handleDatabaseError(error, "revoke GitHub token", userId);
+      this.handleDatabaseError(error, "revoke GitHub token");
     }
   }
 

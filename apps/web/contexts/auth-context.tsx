@@ -2,14 +2,8 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { authApi, type AuthResponse } from "@/lib/api/auth";
-
-interface User {
-  id: string;
-  email: string;
-  name: string;
-  role?: "DEVELOPER" | "EMPLOYER";
-  avatar?: string;
-}
+import { authStorage } from "@/lib/utils/auth-storage";
+import { type User } from "@repo/types";
 
 interface AuthContextType {
   user: User | null;
@@ -23,6 +17,8 @@ interface AuthContextType {
     role?: "DEVELOPER" | "EMPLOYER",
   ) => Promise<void>;
   logout: () => Promise<void>;
+  refreshUser: () => Promise<void>;
+  updateUser: (updates: Partial<User>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -34,16 +30,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // Check if user is already logged in
     const storedUser = localStorage.getItem("user");
-    const accessToken = localStorage.getItem("accessToken");
+    const accessToken = authStorage.getAccessToken();
 
     if (storedUser && accessToken) {
       try {
-        setUser(JSON.parse(storedUser));
+        const parsedUser = JSON.parse(storedUser);
+        // Transform the stored user to match the User interface
+        const fullUser: User = {
+          id: parsedUser.id,
+          email: parsedUser.email,
+          name: parsedUser.name,
+          role: parsedUser.role || "DEVELOPER",
+          avatar: parsedUser.avatar,
+          bio: parsedUser.bio,
+          location: parsedUser.location,
+          website: parsedUser.website,
+          githubId: parsedUser.githubId,
+          githubUsername: parsedUser.githubUsername,
+          emailVerified: parsedUser.emailVerified || false,
+          isActive: parsedUser.isActive || true,
+          createdAt: parsedUser.createdAt
+            ? new Date(parsedUser.createdAt)
+            : new Date(),
+          updatedAt: parsedUser.updatedAt
+            ? new Date(parsedUser.updatedAt)
+            : new Date(),
+        };
+        setUser(fullUser);
       } catch (error) {
         console.error("Error parsing stored user:", error);
         localStorage.removeItem("user");
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("refreshToken");
+        authStorage.clearAuth();
       }
     }
     setIsLoading(false);
@@ -51,15 +68,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const handleAuthResponse = (response: AuthResponse) => {
     const { accessToken, refreshToken, user } = response;
-    localStorage.setItem("accessToken", accessToken);
-    localStorage.setItem("refreshToken", refreshToken);
+
+    // Use secure auth storage
+    authStorage.setTokens({ accessToken, refreshToken });
     localStorage.setItem("user", JSON.stringify(user));
 
     // Also set in cookies for middleware access
     document.cookie = `accessToken=${accessToken}; path=/; max-age=${15 * 60}`; // 15 minutes
     document.cookie = `refreshToken=${refreshToken}; path=/; max-age=${7 * 24 * 60 * 60}`; // 7 days
 
-    setUser(user);
+    // Transform the API response to match the User interface
+    const apiUser = user as Record<string, unknown>;
+    const fullUser: User = {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: (apiUser.role as User["role"]) || "DEVELOPER",
+      avatar: apiUser.avatar as string | undefined,
+      bio: apiUser.bio as string | undefined,
+      location: apiUser.location as string | undefined,
+      website: apiUser.website as string | undefined,
+      githubId: apiUser.githubId as string | undefined,
+      githubUsername: apiUser.githubUsername as string | undefined,
+      emailVerified: (apiUser.emailVerified as boolean) || false,
+      isActive: (apiUser.isActive as boolean) || true,
+      createdAt: apiUser.createdAt
+        ? new Date(apiUser.createdAt as string)
+        : new Date(),
+      updatedAt: apiUser.updatedAt
+        ? new Date(apiUser.updatedAt as string)
+        : new Date(),
+    };
+
+    setUser(fullUser);
   };
 
   const login = async (email: string, password: string) => {
@@ -77,14 +118,58 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     handleAuthResponse(response);
   };
 
+  const refreshUser = async () => {
+    try {
+      const userData = await authApi.getCurrentUser();
+
+      // Transform the API response to match the User interface
+      const apiUser = userData as Record<string, unknown>;
+      const fullUser: User = {
+        id: apiUser.id as string,
+        email: apiUser.email as string,
+        name: apiUser.name as string | undefined,
+        role: (apiUser.role as User["role"]) || "DEVELOPER",
+        avatar: apiUser.avatar as string | undefined,
+        bio: apiUser.bio as string | undefined,
+        location: apiUser.location as string | undefined,
+        website: apiUser.website as string | undefined,
+        githubId: apiUser.githubId as string | undefined,
+        githubUsername: apiUser.githubUsername as string | undefined,
+        emailVerified: (apiUser.emailVerified as boolean) || false,
+        isActive: (apiUser.isActive as boolean) || true,
+        createdAt: apiUser.createdAt
+          ? new Date(apiUser.createdAt as string)
+          : new Date(),
+        updatedAt: apiUser.updatedAt
+          ? new Date(apiUser.updatedAt as string)
+          : new Date(),
+      };
+
+      setUser(fullUser);
+      // Update localStorage with fresh user data
+      localStorage.setItem("user", JSON.stringify(userData));
+    } catch (error) {
+      console.error("Error refreshing user:", error);
+    }
+  };
+
+  const updateUser = (updates: Partial<User>) => {
+    if (user) {
+      const updatedUser = { ...user, ...updates };
+      setUser(updatedUser);
+      // Update localStorage as well
+      localStorage.setItem("user", JSON.stringify(updatedUser));
+    }
+  };
+
   const logout = async () => {
     try {
       await authApi.logout();
     } catch (error) {
       console.error("Logout error:", error);
     } finally {
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("refreshToken");
+      // Use secure auth storage
+      authStorage.clearAuth();
       localStorage.removeItem("user");
 
       // Clear cookies
@@ -104,6 +189,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         signup,
         logout,
+        refreshUser,
+        updateUser,
       }}
     >
       {children}
