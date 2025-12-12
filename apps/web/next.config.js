@@ -2,12 +2,12 @@
 const nextConfig = {
   // Enable experimental features for better performance
   experimental: {
-    optimizePackageImports: ['@repo/ui', '@radix-ui/react-icons'],
+    optimizePackageImports: ["@repo/ui", "@radix-ui/react-icons"],
   },
 
   // Image optimization
   images: {
-    formats: ['image/webp', 'image/avif'],
+    formats: ["image/webp", "image/avif"],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
   },
@@ -19,23 +19,23 @@ const nextConfig = {
   async headers() {
     return [
       {
-        source: '/(.*)',
+        source: "/(.*)",
         headers: [
           {
-            key: 'X-Frame-Options',
-            value: 'DENY',
+            key: "X-Frame-Options",
+            value: "DENY",
           },
           {
-            key: 'X-Content-Type-Options',
-            value: 'nosniff',
+            key: "X-Content-Type-Options",
+            value: "nosniff",
           },
           {
-            key: 'Referrer-Policy',
-            value: 'strict-origin-when-cross-origin',
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
           },
           {
-            key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=()',
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
           },
         ],
       },
@@ -46,18 +46,18 @@ const nextConfig = {
   async redirects() {
     return [
       {
-        source: '/projects',
-        destination: '/dashboard/developer/projects',
+        source: "/projects",
+        destination: "/dashboard/developer/projects",
         permanent: true,
       },
       {
-        source: '/projects/:id',
-        destination: '/dashboard/developer/projects/:id',
+        source: "/projects/:id",
+        destination: "/dashboard/developer/projects/:id",
         permanent: true,
       },
       {
-        source: '/profile',
-        destination: '/dashboard/developer/profile',
+        source: "/profile",
+        destination: "/dashboard/developer/profile",
         permanent: true,
       },
     ];
