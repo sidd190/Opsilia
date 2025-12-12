@@ -7,8 +7,9 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
+import { GitHubTokenService } from "./services/github-token.service";
 import { Octokit } from "@octokit/rest";
-import { GitHubRepoDto, GitHubReposResponseDto, PaginationDto } from "./dto";
+import { GitHubRepoDto, GitHubReposResponseDto } from "./dto";
 
 @Injectable()
 export class GitHubService {
@@ -18,25 +19,14 @@ export class GitHubService {
   constructor(
     private prisma: PrismaService,
     private redisService: RedisService,
+    private githubTokenService: GitHubTokenService,
   ) {}
-
-  /**
-   * Get user's GitHub token from database
-   * @deprecated Use GitHubTokenService.getToken() instead
-   */
-  async getUserGitHubToken(userId: string): Promise<string | null> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { githubToken: true },
-    });
-    return user?.githubToken || null;
-  }
 
   /**
    * Ensure user has a valid GitHub token, throw if not
    */
   private async ensureGitHubToken(userId: string): Promise<string> {
-    const token = await this.getUserGitHubToken(userId);
+    const token = await this.githubTokenService.getToken(userId);
     if (!token) {
       throw new BadRequestException(
         "GitHub not connected. Please connect your GitHub account.",
@@ -109,7 +99,7 @@ export class GitHubService {
         octokit.repos.listForAuthenticatedUser,
         {
           per_page: 100,
-          sort: sort as any,
+          sort: sort as "created" | "updated" | "pushed" | "full_name",
           type: "all",
         },
       );
@@ -141,7 +131,7 @@ export class GitHubService {
       this.logger.debug(`Cached GitHub repos: ${cacheKey}`);
 
       return result;
-    } catch (error: any) {
+    } catch (error: unknown) {
       this.handleGitHubError(error, "fetch GitHub repositories");
     }
   }
@@ -184,7 +174,7 @@ export class GitHubService {
         isFork: response.data.fork,
         isArchived: response.data.archived,
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       this.handleGitHubError(
         error,
         `fetch repository details for ${owner}/${repo}`,
@@ -215,8 +205,8 @@ export class GitHubService {
         "utf-8",
       );
       return content;
-    } catch (error: any) {
-      if (error.status === 404) {
+    } catch (error: unknown) {
+      if ((error as { status?: number }).status === 404) {
         return null;
       }
 
@@ -238,7 +228,7 @@ export class GitHubService {
       const octokit = this.getOctokitClient(token);
       const response = await octokit.repos.listLanguages({ owner, repo });
       return Object.keys(response.data);
-    } catch (error: any) {
+    } catch (error: unknown) {
       this.logger.error(
         `Failed to fetch languages for ${owner}/${repo}`,
         error,
@@ -255,7 +245,7 @@ export class GitHubService {
     owner: string,
     repo: string,
   ): Promise<boolean> {
-    const token = await this.getUserGitHubToken(userId);
+    const token = await this.githubTokenService.getToken(userId);
     if (!token) {
       return false;
     }
@@ -264,8 +254,8 @@ export class GitHubService {
       const octokit = this.getOctokitClient(token);
       await octokit.repos.get({ owner, repo });
       return true;
-    } catch (error: any) {
-      if (error.status === 404) {
+    } catch (error: unknown) {
+      if ((error as { status?: number }).status === 404) {
         return false;
       }
       this.logger.error(
@@ -302,5 +292,38 @@ export class GitHubService {
       isFork: repo.fork,
       isArchived: repo.archived,
     };
+  }
+
+  /**
+   * Disconnect user's GitHub account
+   */
+  async disconnectUser(userId: string): Promise<void> {
+    try {
+      // Remove GitHub data from user record
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          githubId: null,
+          githubUsername: null,
+        },
+      });
+
+      // Revoke the stored token
+      await this.githubTokenService.revokeToken(userId);
+
+      // Clear any cached GitHub data for this user
+      const cacheKey = `github:repos:${userId}`;
+      await this.redisService.del(cacheKey);
+
+      this.logger.log(`GitHub account disconnected for user: ${userId}`);
+    } catch (error) {
+      this.logger.error(
+        `Failed to disconnect GitHub for user ${userId}:`,
+        error,
+      );
+      throw new InternalServerErrorException(
+        "Failed to disconnect GitHub account",
+      );
+    }
   }
 }

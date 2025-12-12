@@ -193,7 +193,7 @@ export class AuthService {
     oauthData: Record<string, string | undefined>,
     provider: "google" | "github",
   ): Promise<{ id: string; email: string; name: string | null; role: string }> {
-    let user = await this.prisma.user.findUnique({
+    const user = await this.prisma.user.findUnique({
       where: { email },
       select: { ...DEFAULT_USER_SELECT, googleId: true, githubId: true },
     });
@@ -234,12 +234,13 @@ export class AuthService {
       return updatedUser;
     }
 
-    return {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-    };
+    // Return the user with fresh data including GitHub fields
+    const freshUser = await this.prisma.user.findUnique({
+      where: { id: user.id },
+      select: DEFAULT_USER_SELECT,
+    });
+
+    return freshUser!;
   }
 
   private async ensureDeveloperProfile(
@@ -262,12 +263,7 @@ export class AuthService {
     });
   }
 
-  private async buildAuthResponse(user: {
-    id: string;
-    email: string;
-    name: string | null;
-    role: string;
-  }): Promise<AuthResponseDto> {
+  private async buildAuthResponse(user: any): Promise<AuthResponseDto> {
     const tokens = await this.jwtService.generateTokenPair(
       user.id,
       user.email,
@@ -281,6 +277,16 @@ export class AuthService {
         email: user.email,
         name: user.name,
         role: user.role,
+        avatar: user.avatar,
+        bio: user.bio,
+        location: user.location,
+        website: user.website,
+        githubId: user.githubId,
+        githubUsername: user.githubUsername,
+        emailVerified: user.emailVerified,
+        isActive: user.isActive,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
       },
     };
   }

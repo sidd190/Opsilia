@@ -1,7 +1,7 @@
 import axios from "axios";
 import { logError } from "@/lib/error-handler";
 import { isDevelopment } from "@/lib/utils/env";
-import { storage } from "@/lib/utils/storage";
+import { authStorage } from "@/lib/utils/auth-storage";
 import { ROUTES, isAuthRoute } from "@/lib/utils/routes";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
@@ -24,7 +24,7 @@ export const apiClient = axios.create({
 
 // Request interceptor to add auth token
 apiClient.interceptors.request.use((config) => {
-  const token = storage.getAccessToken();
+  const token = authStorage.getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -50,7 +50,7 @@ apiClient.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
-        const refreshToken = storage.getRefreshToken();
+        const refreshToken = authStorage.getRefreshToken();
         if (!refreshToken) {
           throw new Error("No refresh token available");
         }
@@ -60,14 +60,13 @@ apiClient.interceptors.response.use(
         });
 
         const { accessToken, refreshToken: newRefreshToken } = response.data;
-        storage.setAccessToken(accessToken);
-        storage.setRefreshToken(newRefreshToken);
+        authStorage.setTokens({ accessToken, refreshToken: newRefreshToken });
 
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return apiClient(originalRequest);
       } catch (refreshError) {
         logError("Token Refresh Failed", refreshError);
-        storage.clearAuth();
+        authStorage.clearAuth();
 
         if (!isAuthRoute(window.location.pathname)) {
           window.location.href = `${ROUTES.LOGIN}?session=expired`;

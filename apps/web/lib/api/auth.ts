@@ -19,6 +19,17 @@ export interface AuthResponse {
     id: string;
     email: string;
     name: string;
+    role?: string;
+    avatar?: string;
+    bio?: string;
+    location?: string;
+    website?: string;
+    githubId?: string;
+    githubUsername?: string;
+    emailVerified?: boolean;
+    isActive?: boolean;
+    createdAt?: string;
+    updatedAt?: string;
   };
 }
 
@@ -39,6 +50,11 @@ export const authApi = {
 
   async refreshToken(data: RefreshTokenRequest): Promise<AuthResponse> {
     const response = await apiClient.post<AuthResponse>("/auth/refresh", data);
+    return response.data;
+  },
+
+  async getCurrentUser(): Promise<Record<string, unknown>> {
+    const response = await apiClient.get("/auth/me");
     return response.data;
   },
 

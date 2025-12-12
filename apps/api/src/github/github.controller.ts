@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Delete,
   Query,
   UseGuards,
   Request,
@@ -73,5 +74,23 @@ export class GitHubController {
       per_page,
       sort,
     });
+  }
+
+  @Delete("disconnect")
+  @ApiOperation({
+    summary: "Disconnect GitHub account",
+    description: "Removes GitHub connection and revokes stored tokens",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "GitHub account disconnected successfully",
+  })
+  @ApiResponse({
+    status: 401,
+    description: "Unauthorized",
+  })
+  async disconnectGitHub(@Request() req): Promise<{ message: string }> {
+    await this.githubService.disconnectUser(req.user.id);
+    return { message: "GitHub account disconnected successfully" };
   }
 }
