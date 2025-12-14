@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@repo/ui";
-import { useAuth } from "@/contexts/auth-context";
 import { useSidebar } from "@/contexts/sidebar-context";
 
 const sidebarItems = [
@@ -12,7 +11,7 @@ const sidebarItems = [
     href: "/dashboard/developer",
     icon: (
       <svg
-        className="w-5 h-5"
+        className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0"
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"
@@ -31,7 +30,7 @@ const sidebarItems = [
     href: "/dashboard/developer/projects",
     icon: (
       <svg
-        className="w-5 h-5"
+        className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0"
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"
@@ -46,11 +45,24 @@ const sidebarItems = [
     ),
   },
   {
-    name: "Profile",
-    href: "/dashboard/developer/profile",
+    name: "Leaderboard",
+    href: "/dashboard/developer/leaderboard",
     icon: (
       <svg
-        className="w-5 h-5"
+        className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0"
+        fill="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path d="M22,7H16.333V4a1,1,0,0,0-1-1H8.667a1,1,0,0,0-1,1v7H2a1,1,0,0,0-1,1v8a1,1,0,0,0,1,1H22a1,1,0,0,0,1-1V8A1,1,0,0,0,22,7ZM7.667,19H3V13H7.667Zm6.666,0H9.667V5h4.666ZM21,19H16.333V9H21Z"></path>
+      </svg>
+    ),
+  },
+  {
+    name: "Friends",
+    href: "/dashboard/developer/friends",
+    icon: (
+      <svg
+        className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0"
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"
@@ -59,7 +71,51 @@ const sidebarItems = [
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth={2}
-          d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+          d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+        />
+      </svg>
+    ),
+  },
+  {
+    name: "Increase hireability",
+    href: "/dashboard/developer/hireability",
+    icon: (
+      <svg
+        className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
+        />
+      </svg>
+    ),
+  },
+  {
+    name: "Portfolio settings",
+    href: "/dashboard/developer/portfolio-settings",
+    icon: (
+      <svg
+        className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+        />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
         />
       </svg>
     ),
@@ -68,7 +124,6 @@ const sidebarItems = [
 
 export function Sidebar() {
   const pathname = usePathname();
-  const { logout } = useAuth();
   const { isOpen, close } = useSidebar();
 
   const handleLinkClick = () => {
@@ -86,47 +141,30 @@ export function Sidebar() {
 
       <div
         className={cn(
-          "fixed left-0 top-0 w-[15vw] lg:w-[15vw] xl:w-[18vw] bg-[#0a0b14] border-r border-gray-800 flex flex-col h-full z-50 transform transition-transform duration-300 ease-in-out",
+          "fixed left-0 top-0 w-72 min-w-[240px] max-w-[320px] lg:w-[20vw] lg:min-w-[240px] lg:max-w-[360px] xl:w-[22vw] xl:min-w-[280px] xl:max-w-[400px] bg-[#0a0b14] border-r border-gray-800 flex flex-col h-full z-50 transform transition-transform duration-300 ease-in-out",
           isOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <div className="p-6 border-b border-gray-800">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <div className="w-8 h-8 bg-emerald-500 rounded-lg flex items-center justify-center">
+        <div className="p-4 sm:p-5 lg:p-6 border-b border-gray-800">
+          <div className="flex items-center">
+            <div className="flex items-center space-x-2 sm:space-x-3">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 bg-emerald-500 rounded-lg flex items-center justify-center flex-shrink-0">
                 <svg
-                  className="w-5 h-5 text-white"
+                  className="w-4 h-4 sm:w-5 sm:h-5 text-white"
                   fill="currentColor"
                   viewBox="0 0 24 24"
                 >
                   <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
                 </svg>
               </div>
-              <span className="text-white font-semibold text-lg">Opsilia</span>
+              <span className="text-white font-semibold text-base sm:text-lg truncate">
+                Opsilia
+              </span>
             </div>
-
-            <button
-              onClick={close}
-              className="p-1 text-gray-400 hover:text-white transition-colors rounded"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </button>
           </div>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1">
+        <nav className="flex-1 p-3 sm:p-4 space-y-1 overflow-y-auto">
           {sidebarItems.map((item) => {
             const isActive = pathname === item.href;
             return (
@@ -135,43 +173,18 @@ export function Sidebar() {
                 href={item.href}
                 onClick={handleLinkClick}
                 className={cn(
-                  "flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
+                  "flex items-center space-x-2 sm:space-x-3 px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-medium transition-colors",
                   isActive
                     ? "bg-emerald-600 text-white"
                     : "text-gray-300 hover:text-white hover:bg-gray-800",
                 )}
               >
                 {item.icon}
-                <span>{item.name}</span>
+                <span className="truncate">{item.name}</span>
               </Link>
             );
           })}
         </nav>
-
-        <div className="p-4 border-t border-gray-800">
-          <button
-            onClick={() => {
-              logout();
-              close();
-            }}
-            className="flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-800 w-full transition-colors"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-              />
-            </svg>
-            <span>Logout</span>
-          </button>
-        </div>
       </div>
     </>
   );

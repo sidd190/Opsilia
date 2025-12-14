@@ -543,7 +543,7 @@ export default function SignupPage() {
                     >
                       <Input
                         type="text"
-                        placeholder="Jane Doe"
+                        placeholder="Your Name"
                         name="name"
                         value={formData.name}
                         onChange={handleChange("name")}
@@ -685,7 +685,7 @@ export default function SignupPage() {
                     >
                       <Input
                         type="text"
-                        placeholder="Jane Doe"
+                        placeholder="Your Name"
                         name="name"
                         value={formData.name}
                         onChange={handleChange("name")}

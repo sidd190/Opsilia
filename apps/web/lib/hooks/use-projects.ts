@@ -6,6 +6,11 @@ import {
   type ImportGitHubProjectRequest,
 } from "@/lib/api/projects";
 import { useToast } from "@repo/ui";
+import {
+  isGitHubConnectionError,
+  extractErrorMessage,
+} from "@/lib/utils/github-utils";
+import { GITHUB_CONSTANTS } from "@/lib/utils/github-constants";
 
 // Query Keys
 export const projectsKeys = {
@@ -139,37 +144,6 @@ export function useDeleteProject() {
   });
 }
 
-// Import from GitHub Hook
-export function useImportFromGitHub() {
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
-
-  return useMutation({
-    mutationFn: (data: ImportGitHubProjectRequest) =>
-      projectsApi.importFromGitHub(data),
-    onSuccess: (newProject) => {
-      queryClient.invalidateQueries({ queryKey: projectsKeys.lists() });
-      queryClient.setQueryData(projectsKeys.detail(newProject.id), newProject);
-
-      toast({
-        title: "Success",
-        description: "Project imported from GitHub successfully!",
-      });
-    },
-    onError: (error: unknown) => {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Failed to import project from GitHub";
-      toast({
-        title: "Error",
-        description: message,
-        variant: "error",
-      });
-    },
-  });
-}
-
 // Bulk Import from GitHub Hook
 export function useBulkImportFromGitHub() {
   const queryClient = useQueryClient();
@@ -186,16 +160,22 @@ export function useBulkImportFromGitHub() {
         description: `Successfully imported ${result.imported || 0} projects from GitHub!`,
       });
     },
-    onError: (error: unknown) => {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Failed to import projects from GitHub";
-      toast({
-        title: "Error",
-        description: message,
-        variant: "error",
-      });
+    onError: (error: any) => {
+      if (isGitHubConnectionError(error)) {
+        toast({
+          ...GITHUB_CONSTANTS.TOAST.NOT_CONNECTED,
+          variant: "error",
+        });
+      } else {
+        toast({
+          title: "Error",
+          description: extractErrorMessage(
+            error,
+            "Failed to import projects from GitHub",
+          ),
+          variant: "error",
+        });
+      }
     },
   });
 }

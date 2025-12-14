@@ -18,16 +18,6 @@ const ProjectForm = dynamic(
   },
 );
 
-const GitHubImportDialog = dynamic(
-  () =>
-    import("@/components/projects/github-import-dialog").then((mod) => ({
-      default: mod.GitHubImportDialog,
-    })),
-  {
-    loading: () => <div className="text-white">Loading GitHub import...</div>,
-  },
-);
-
 const BulkImportDialogue = dynamic(
   () =>
     import("@/components/projects/bulk-import-dialogue").then((mod) => ({
@@ -41,18 +31,19 @@ const BulkImportDialogue = dynamic(
 import { ErrorBoundary } from "@/components/errors/ErrorBoundary";
 import { useAuth } from "@/contexts/auth-context";
 import { type Project } from "@repo/types";
+import { isGitHubConnected } from "@/lib/utils/github-utils";
+import { GITHUB_CONSTANTS } from "@/lib/utils/github-constants";
 
 export default function DeveloperProjectsPage() {
   const { user } = useAuth();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
-  const [showGitHubImport, setShowGitHubImport] = useState(false);
   const [showBulkImport, setShowBulkImport] = useState(false);
 
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
 
-  // Simple GitHub connection check
-  const isGitHubConnected = !!(user?.githubId || user?.githubUsername);
+  // GitHub connection check
+  const isConnected = isGitHubConnected(user);
 
   const handleCreateProject = () => {
     setSelectedProject(null);
@@ -66,10 +57,6 @@ export default function DeveloperProjectsPage() {
 
   const handleViewProject = () => {
     // Navigation is handled in ProjectCard component
-  };
-
-  const handleImportFromGitHub = () => {
-    setShowGitHubImport(true);
   };
 
   const handleBulkImportFromGitHub = () => {
@@ -86,22 +73,22 @@ export default function DeveloperProjectsPage() {
     <div className="p-6">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* GitHub Status Banner */}
-        {!isGitHubConnected && (
+        {!isConnected && (
           <Card className="bg-blue-500/10 border-blue-500/20">
             <CardContent className="pt-6">
               <div className="flex items-start gap-4">
                 <InfoCircledIcon className="h-5 w-5 text-blue-400 mt-0.5 flex-shrink-0" />
                 <div className="flex-1">
                   <h3 className="text-blue-400 font-semibold mb-1">
-                    GitHub Not Connected
+                    {GITHUB_CONSTANTS.TOAST.NOT_CONNECTED.title}
                   </h3>
                   <p className="text-gray-300 text-sm mb-3">
                     Connect your GitHub account to import repositories, sync
                     project data, and showcase your work automatically.
                   </p>
                   <Button
-                    onClick={() => router.push("/dashboard/developer/profile")}
-                    className="bg-[#238636] hover:bg-[#2ea043] text-white"
+                    onClick={() => router.push(GITHUB_CONSTANTS.PROFILE_ROUTE)}
+                    className={GITHUB_CONSTANTS.BUTTON_CLASSES}
                     size="sm"
                   >
                     <GitHubLogoIcon className="h-4 w-4 mr-2" />
@@ -119,7 +106,6 @@ export default function DeveloperProjectsPage() {
             onCreateProject={handleCreateProject}
             onEditProject={handleEditProject}
             onViewProject={handleViewProject}
-            onImportFromGitHub={handleImportFromGitHub}
             onBulkImportFromGitHub={handleBulkImportFromGitHub}
           />
         </ErrorBoundary>
@@ -136,11 +122,6 @@ export default function DeveloperProjectsPage() {
           onOpenChange={setShowEditForm}
           project={selectedProject}
           mode="edit"
-        />
-
-        <GitHubImportDialog
-          open={showGitHubImport}
-          onOpenChange={setShowGitHubImport}
         />
 
         <BulkImportDialogue

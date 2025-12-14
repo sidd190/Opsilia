@@ -127,24 +127,6 @@ export class ProjectsController {
     return this.projectsService.remove(req.user.id, id);
   }
 
-  @Post("import-github")
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: "Import a project from GitHub" })
-  @ApiResponse({
-    status: 201,
-    description: "Project imported successfully",
-    type: ProjectResponseDto,
-  })
-  @ApiResponse({
-    status: 400,
-    description: "Invalid input or repository already imported",
-  })
-  @ApiResponse({ status: 401, description: "Unauthorized" })
-  async importFromGitHub(@Request() req, @Body() dto: ImportGitHubProjectDto) {
-    return this.projectsService.importFromGitHub(req.user.id, dto);
-  }
-
   @Post("import-github/bulk")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
