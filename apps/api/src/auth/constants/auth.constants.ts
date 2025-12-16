@@ -25,6 +25,16 @@ export const DEFAULT_USER_SELECT = {
   email: true,
   name: true,
   role: true,
+  avatar: true,
+  bio: true,
+  location: true,
+  website: true,
+  githubId: true,
+  githubUsername: true,
+  emailVerified: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
 } as const;
 
 export const DEFAULT_DEVELOPER_PROFILE_DATA = {

@@ -10,6 +10,8 @@ export interface User {
   bio?: string;
   location?: string;
   website?: string;
+  githubId?: string;
+  githubUsername?: string;
   emailVerified: boolean;
   isActive: boolean;
   createdAt: Date;
@@ -109,13 +111,21 @@ export interface Project {
   url?: string;
   repoUrl?: string;
   demoUrl?: string;
+  videoUrl?: string;
   languages: string[];
   technologies: string[];
+  images?: string[];
   githubId?: string;
   stars: number;
   forks: number;
   status: ProjectStatus;
   featured: boolean;
+  sourceType?: "github" | "manual";
+  lastCommit?: string;
+  user?: {
+    name?: string;
+    email: string;
+  };
   createdAt: Date;
   updatedAt: Date;
 }

@@ -2,29 +2,39 @@
 
 import { useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useAuth } from "@/contexts/auth-context";
+import { authStorage } from "@/lib/utils/auth-storage";
 
 function AuthCallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { refreshUser } = useAuth();
 
   useEffect(() => {
-    const accessToken = searchParams.get("accessToken");
-    const refreshToken = searchParams.get("refreshToken");
-    const user = searchParams.get("user");
+    const handleOAuthCallback = async () => {
+      const accessToken = searchParams.get("accessToken");
+      const refreshToken = searchParams.get("refreshToken");
+      const user = searchParams.get("user");
 
-    if (accessToken && refreshToken && user) {
-      localStorage.setItem("accessToken", accessToken);
-      localStorage.setItem("refreshToken", refreshToken);
-      localStorage.setItem("user", user);
+      if (accessToken && refreshToken && user) {
+        // Use secure auth storage
+        authStorage.setTokens({ accessToken, refreshToken });
+        localStorage.setItem("user", user);
 
-      document.cookie = `accessToken=${accessToken}; path=/; max-age=${15 * 60}`;
-      document.cookie = `refreshToken=${refreshToken}; path=/; max-age=${7 * 24 * 60 * 60}`;
+        document.cookie = `accessToken=${accessToken}; path=/; max-age=${15 * 60}`;
+        document.cookie = `refreshToken=${refreshToken}; path=/; max-age=${7 * 24 * 60 * 60}`;
 
-      router.push("/dashboard");
-    } else {
-      router.push("/login?error=oauth_failed");
-    }
-  }, [searchParams, router]);
+        // Refresh user data to get the latest GitHub connection info
+        await refreshUser();
+
+        router.push("/dashboard");
+      } else {
+        router.push("/login?error=oauth_failed");
+      }
+    };
+
+    handleOAuthCallback();
+  }, [searchParams, router, refreshUser]);
 
   return (
     <div className="h-screen w-screen flex items-center justify-center bg-gray-50">

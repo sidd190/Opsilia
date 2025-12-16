@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
+import { type User } from "@repo/types";
 
 interface UseRequireAuthReturn {
   isAuthenticated: boolean;
@@ -8,7 +9,7 @@ interface UseRequireAuthReturn {
 }
 
 interface UseRequireRoleReturn {
-  user: { id: string; email: string; name: string; role?: string } | null;
+  user: User | null;
   isLoading: boolean;
 }
 
