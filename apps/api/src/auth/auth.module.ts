@@ -15,6 +15,7 @@ import { RolesGuard } from "./guards/roles.guard";
 import { PrismaModule } from "../database/prisma.module";
 import { RedisModule } from "../redis/redis.module";
 import { GitHubModule } from "../github/github.module";
+import { SyncModule } from "../sync/sync.module";
 import { EmailService } from "../common/services/email.service";
 
 @Module({
@@ -33,6 +34,7 @@ import { EmailService } from "../common/services/email.service";
     PrismaModule,
     RedisModule,
     GitHubModule,
+    SyncModule,
   ],
   controllers: [AuthController],
   providers: [

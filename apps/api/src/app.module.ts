@@ -10,6 +10,8 @@ import { ProfileModule } from "./profile/profile.module";
 import { GitHubModule } from "./github/github.module";
 import { ProjectsModule } from "./projects/projects.module";
 import { StorageModule } from "./storage/storage.module";
+import { SyncModule } from "./sync/sync.module";
+import { DashboardModule } from "./dashboard/dashboard.module";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { HealthController } from "./health/health.controller";
 import { LoggerMiddleware } from "./common/middleware/logger.middleware";
@@ -35,6 +37,8 @@ import { SessionService } from "./common/services/session.service";
     GitHubModule,
     ProjectsModule,
     StorageModule,
+    SyncModule,
+    DashboardModule,
   ],
   controllers: [HealthController],
   providers: [
