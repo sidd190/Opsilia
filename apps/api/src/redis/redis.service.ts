@@ -39,6 +39,18 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return this.client.get(key);
   }
 
+  async setex(key: string, ttlSeconds: number, value: string): Promise<void> {
+    await this.client.setex(key, ttlSeconds, value);
+  }
+
+  async hgetall(key: string): Promise<Record<string, string>> {
+    return this.client.hgetall(key);
+  }
+
+  async hset(key: string, field: string, value: string): Promise<void> {
+    await this.client.hset(key, field, value);
+  }
+
   async del(key: string): Promise<number> {
     return this.client.del(key);
   }

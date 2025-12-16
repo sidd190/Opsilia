@@ -1,2 +1,116 @@
-// BullMQ workers will be implemented here
-export {};
+import dotenv from "dotenv";
+import { GitHubWorker } from "./workers/github-worker";
+import { LeetCodeWorker } from "./workers/leetcode-worker";
+import { ScoreWorker } from "./workers/score-worker";
+import { QueueManager } from "./utils/queue-manager";
+import { EventDrivenWorker } from "./event-driven-worker";
+import { LeaderboardPrecomputeJob } from "./jobs/leaderboard-precompute.job";
+import { RetrySchedulerJob } from "./jobs/retry-scheduler.job";
+import { logger } from "./config/logger";
+
+// Load environment variables
+dotenv.config({ path: "../../.env" });
+
+class WorkerManager {
+  private githubWorker: GitHubWorker;
+  private leetcodeWorker: LeetCodeWorker;
+  private scoreWorker: ScoreWorker;
+  private eventDrivenWorker: EventDrivenWorker;
+  private leaderboardJob: LeaderboardPrecomputeJob;
+  private retryScheduler: RetrySchedulerJob;
+
+  constructor() {
+    logger.info("Starting Opsilia Workers");
+
+    this.githubWorker = new GitHubWorker();
+    this.leetcodeWorker = new LeetCodeWorker();
+    this.scoreWorker = new ScoreWorker();
+    this.eventDrivenWorker = new EventDrivenWorker();
+    this.leaderboardJob = new LeaderboardPrecomputeJob();
+    this.retryScheduler = new RetrySchedulerJob();
+
+    this.setupGracefulShutdown();
+    this.startPeriodicCleanup();
+    this.initializeEventDrivenSystem();
+    this.startLeaderboardOptimization();
+    this.startRetryScheduler();
+
+    logger.info("Workers initialized successfully");
+  }
+
+  private async initializeEventDrivenSystem() {
+    try {
+      await this.eventDrivenWorker.start();
+
+      (global as any).eventDrivenWorker = this.eventDrivenWorker;
+      logger.info("Event-driven system ready for production scale");
+    } catch (error: any) {
+      logger.error("Failed to initialize event-driven system:", error);
+    }
+  }
+
+  private startLeaderboardOptimization() {
+    try {
+      this.leaderboardJob.start();
+      logger.info("Leaderboard optimization started");
+    } catch (error: any) {
+      logger.error("Failed to start leaderboard optimization:", error);
+    }
+  }
+
+  private startRetryScheduler() {
+    try {
+      this.retryScheduler.start();
+      logger.info("Smart retry scheduler started");
+    } catch (error: any) {
+      logger.error("Failed to start retry scheduler:", error);
+    }
+  }
+
+  private setupGracefulShutdown() {
+    const shutdown = async (signal: string) => {
+      logger.info(`Received ${signal}, shutting down gracefully...`);
+
+      try {
+        await Promise.all([
+          this.githubWorker.close(),
+          this.leetcodeWorker.close(),
+          this.scoreWorker.close(),
+          this.eventDrivenWorker.stop(),
+        ]);
+
+        this.leaderboardJob.stop();
+        this.retryScheduler.stop();
+
+        logger.info("All workers and event systems closed successfully");
+        process.exit(0);
+      } catch (error) {
+        logger.error("Error during shutdown:", error);
+        process.exit(1);
+      }
+    };
+
+    process.on("SIGTERM", () => shutdown("SIGTERM"));
+    process.on("SIGINT", () => shutdown("SIGINT"));
+  }
+
+  private startPeriodicCleanup() {
+    // Clean up old jobs every hour
+    setInterval(
+      async () => {
+        try {
+          await QueueManager.cleanupQueues();
+        } catch (error) {
+          logger.error("Periodic cleanup failed:", error);
+        }
+      },
+      60 * 60 * 1000,
+    ); // 1 hour
+  }
+}
+
+// Start the workers
+new WorkerManager();
+
+// Export QueueManager for external use
+export { QueueManager };

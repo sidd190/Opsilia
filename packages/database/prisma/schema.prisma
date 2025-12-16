@@ -169,6 +169,9 @@ model DeveloperProfile {
   @@index([leetcodeScore])
   @@index([leaderboardRank])
   @@index([isPremium])
+  @@index([combinedScore, userId])
+  @@index([lastAnalyzedAt])
+  @@index([createdAt])
 }
 
 model EmployerProfile {
@@ -354,6 +357,35 @@ model Activity {
   @@index([userId])
   @@index([type])
   @@index([activityDate])
+}
+
+// Detailed Activity Tracking for Dashboard
+model UserActivity {
+  id          String   @id @default(cuid())
+  userId      String
+  platform    String   // 'github' | 'leetcode'
+  type        String   // 'commit', 'pr', 'submission', etc.
+  title       String
+  description String   @db.Text
+  url         String?
+  metadata    Json     @default("{}") // Flexible data storage
+  timestamp   DateTime
+  score       Int      @default(0)
+  category    String   // 'commits', 'pull-requests', 'problem-solving', etc.
+  difficulty  String?  // 'easy', 'medium', 'hard' for LeetCode
+  tags        String[] @default([])
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([platform])
+  @@index([type])
+  @@index([category])
+  @@index([timestamp])
+  @@index([userId, timestamp])
+  @@index([userId, platform])
+  @@index([platform, timestamp])
+  @@index([userId, category])
 }
 
 // Recruiter Features

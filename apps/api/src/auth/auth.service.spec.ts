@@ -9,6 +9,7 @@ import { PasswordService } from "./services/password.service";
 import { AccountLockoutService } from "./services/account-lockout.service";
 import { EmailVerificationService } from "./services/email-verification.service";
 import { GitHubTokenService } from "../github/services/github-token.service";
+import { SyncService } from "../sync/sync.service";
 
 describe("AuthService", () => {
   let service: AuthService;
@@ -69,6 +70,11 @@ describe("AuthService", () => {
       storeToken: jest.fn(),
     };
 
+    const mockSyncService = {
+      syncGitHub: jest.fn(),
+      syncLeetCode: jest.fn(),
+    };
+
     const mockConfigService = {
       get: jest.fn((key: string) => {
         const config: Record<string, string> = {
@@ -99,6 +105,7 @@ describe("AuthService", () => {
           useValue: mockEmailVerificationService,
         },
         { provide: GitHubTokenService, useValue: mockGitHubTokenService },
+        { provide: SyncService, useValue: mockSyncService },
         { provide: ConfigService, useValue: mockConfigService },
         { provide: RedisService, useValue: mockRedisService },
       ],
