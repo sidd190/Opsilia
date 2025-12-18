@@ -1,3 +1,5 @@
+// Register tsconfig-paths for runtime path resolution
+import "tsconfig-paths/register";
 import dotenv from "dotenv";
 import { GitHubWorker } from "./workers/github-worker";
 import { LeetCodeWorker } from "./workers/leetcode-worker";

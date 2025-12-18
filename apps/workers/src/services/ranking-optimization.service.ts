@@ -254,27 +254,55 @@ export class RankingOptimizationService {
     await Promise.all(updatePromises);
   }
 
+  // Whitelist of allowed rank fields to prevent injection
+  private readonly ALLOWED_RANK_FIELDS = new Set([
+    'githubRank',
+    'leetcodeRank', 
+    'combinedRank',
+    'overallRank',
+    'activityRank',
+    'contributionRank'
+  ]);
+
   private async updateShardRankings(
     shard: PrismaClient,
     rankField: string,
     entries: RankingEntry[],
   ): Promise<void> {
-    // Use transaction for consistency
-    await shard.$transaction(async (tx) => {
-      // Update in batches of 100
-      const batchSize = 100;
-      for (let i = 0; i < entries.length; i += batchSize) {
-        const batch = entries.slice(i, i + batchSize);
+    // Validate rankField against whitelist
+    if (!this.ALLOWED_RANK_FIELDS.has(rankField)) {
+      throw new Error(`Invalid rank field: ${rankField}. Must be one of: ${Array.from(this.ALLOWED_RANK_FIELDS).join(', ')}`);
+    }
 
-        // Use updateMany with individual updates
-        for (const entry of batch) {
-          await tx.developerProfile.update({
-            where: { userId: entry.userId },
-            data: { [rankField]: entry.rank },
-          });
-        }
+    // Group entries by rank value for efficient batch updates
+    const rankGroups = new Map<number, string[]>();
+    for (const entry of entries) {
+      if (!rankGroups.has(entry.rank)) {
+        rankGroups.set(entry.rank, []);
       }
-    });
+      rankGroups.get(entry.rank)!.push(entry.userId);
+    }
+
+    // Perform batched updates outside transaction for better performance
+    const batchSize = 500; // Larger batch size for updateMany operations
+    const updatePromises: Promise<any>[] = [];
+
+    for (const [rank, userIds] of rankGroups) {
+      // Split large groups into batches
+      for (let i = 0; i < userIds.length; i += batchSize) {
+        const batchUserIds = userIds.slice(i, i + batchSize);
+        
+        const updatePromise = shard.developerProfile.updateMany({
+          where: { userId: { in: batchUserIds } },
+          data: { [rankField]: rank },
+        });
+        
+        updatePromises.push(updatePromise);
+      }
+    }
+
+    // Execute all batches in parallel
+    await Promise.all(updatePromises);
   }
 
   async fullRankingRebuild(): Promise<void> {
