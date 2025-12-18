@@ -10,7 +10,7 @@ export default defineConfig({
     hookTimeout: 10000,
     teardownTimeout: 10000,
     include: [
-      "src/tests/unit/smart-retry.service.test.ts",
+      "src/tests/unit/**/*.test.ts",
       "src/tests/integration/**/*.test.ts",
     ],
     exclude: ["node_modules/**", "dist/**", ".next/**"],
