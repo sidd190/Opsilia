@@ -150,7 +150,8 @@ export class BatchDatabaseService {
       retriableItems.forEach(
         (item) => (item.retryCount = (item.retryCount || 0) + 1),
       );
-      //items remain in batch for next flush attempt
+      // Re-add retriable items to batch for next flush attempt
+      this.profileBatch.unshift(...retriableItems);
     }
   }
 
