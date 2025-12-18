@@ -256,12 +256,12 @@ export class RankingOptimizationService {
 
   // Whitelist of allowed rank fields to prevent injection
   private readonly ALLOWED_RANK_FIELDS = new Set([
-    'githubRank',
-    'leetcodeRank', 
-    'combinedRank',
-    'overallRank',
-    'activityRank',
-    'contributionRank'
+    "githubRank",
+    "leetcodeRank",
+    "combinedRank",
+    "overallRank",
+    "activityRank",
+    "contributionRank",
   ]);
 
   private async updateShardRankings(
@@ -271,7 +271,9 @@ export class RankingOptimizationService {
   ): Promise<void> {
     // Validate rankField against whitelist
     if (!this.ALLOWED_RANK_FIELDS.has(rankField)) {
-      throw new Error(`Invalid rank field: ${rankField}. Must be one of: ${Array.from(this.ALLOWED_RANK_FIELDS).join(', ')}`);
+      throw new Error(
+        `Invalid rank field: ${rankField}. Must be one of: ${Array.from(this.ALLOWED_RANK_FIELDS).join(", ")}`,
+      );
     }
 
     // Group entries by rank value for efficient batch updates
@@ -291,12 +293,12 @@ export class RankingOptimizationService {
       // Split large groups into batches
       for (let i = 0; i < userIds.length; i += batchSize) {
         const batchUserIds = userIds.slice(i, i + batchSize);
-        
+
         const updatePromise = shard.developerProfile.updateMany({
           where: { userId: { in: batchUserIds } },
           data: { [rankField]: rank },
         });
-        
+
         updatePromises.push(updatePromise);
       }
     }
