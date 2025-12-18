@@ -143,7 +143,7 @@ export class DatabaseShardManager {
       return {
         userCount,
         profileCount,
-        connectionState: prisma.$connect ? "connected" : "disconnected",
+        connectionState: "connected", // PrismaClient connects lazily on first query
       };
     });
   }
