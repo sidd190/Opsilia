@@ -21,6 +21,10 @@ import { Throttle } from "@nestjs/throttler";
 import { AuthService } from "./auth.service";
 import { EmailVerificationService } from "./services/email-verification.service";
 import { LoginDto, SignupDto, RefreshTokenDto, AuthResponseDto } from "./dto";
+import {
+  ConnectPlatformsDto,
+  OnboardingStatusDto,
+} from "./dto/connect-platforms.dto";
 import { Public } from "./decorators/public.decorator";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { GoogleAuthGuard } from "./guards/google-auth.guard";
@@ -251,5 +255,59 @@ export class AuthController {
   async resendVerificationEmail(@Request() req) {
     await this.emailVerificationService.resendVerificationEmail(req.user.id);
     return { message: "Verification email sent" };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 300000 } }) // 5 requests per 5 minutes
+  @Post("connect-platforms")
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Connect GitHub/LeetCode platforms to user account",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Platforms connected successfully",
+  })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  @ApiResponse({ status: 429, description: "Too many requests" })
+  async connectPlatforms(
+    @Request() req,
+    @Body() connectPlatformsDto: ConnectPlatformsDto,
+  ) {
+    const userId = req.user.id;
+    return await this.authService.connectPlatforms(userId, connectPlatformsDto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get("onboarding-status")
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Get current user's onboarding status and recommendations",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Onboarding status retrieved successfully",
+    type: OnboardingStatusDto,
+  })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  async getOnboardingStatus(@Request() req) {
+    const userId = req.user.id;
+    return await this.authService.getOnboardingStatus(userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 3, ttl: 600000 } }) // 3 requests per 10 minutes
+  @Post("trigger-sync")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Trigger immediate sync for connected platforms" })
+  @ApiResponse({
+    status: 200,
+    description: "Sync triggered successfully",
+  })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  @ApiResponse({ status: 429, description: "Too many requests" })
+  async triggerSync(@Request() req) {
+    const userId = req.user.id;
+    return await this.authService.triggerUserSync(userId);
   }
 }

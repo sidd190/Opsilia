@@ -7,6 +7,7 @@ import {
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { TypesenseService } from "../typesense/typesense.service";
+import { CACHE_TTL } from "@repo/redis";
 import { GitHubService } from "../github/github.service";
 import { GitHubRepoDto } from "../github/dto";
 import {
@@ -21,7 +22,6 @@ import { BadRequestException } from "@nestjs/common";
 @Injectable()
 export class ProjectsService {
   private readonly logger = new Logger(ProjectsService.name);
-  private readonly CACHE_TTL_SECONDS = 5 * 60;
   private readonly USER_SELECT = {
     id: true,
     name: true,
@@ -119,7 +119,7 @@ export class ProjectsService {
     await this.redisService.set(
       cacheKey,
       JSON.stringify(result),
-      this.CACHE_TTL_SECONDS,
+      CACHE_TTL.DETAILED_STATS,
     );
     return result;
   }
@@ -147,7 +147,7 @@ export class ProjectsService {
     await this.redisService.set(
       cacheKey,
       JSON.stringify(project),
-      this.CACHE_TTL_SECONDS,
+      CACHE_TTL.DETAILED_STATS,
     );
     return project;
   }
