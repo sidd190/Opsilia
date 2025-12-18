@@ -412,6 +412,10 @@ export class GitHubService {
       }
     }
 
+    if (totalBytes === 0) {
+      return [];
+    }
+
     return Object.entries(languageBytes)
       .map(([name, bytes]) => ({
         name,
