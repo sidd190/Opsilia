@@ -1,7 +1,7 @@
 module.exports = {
   moduleFileExtensions: ["js", "json", "ts"],
-  rootDir: "src",
-  testRegex: ".*\\.spec\\.ts$",
+  rootDir: ".",
+  testMatch: ["<rootDir>/src/**/*.spec.ts"],
   transform: {
     "^.+\\.(t|j)s$": [
       "ts-jest",
@@ -13,8 +13,8 @@ module.exports = {
       },
     ],
   },
-  collectCoverageFrom: ["**/*.(t|j)s", "!**/*.spec.ts", "!**/node_modules/**"],
-  coverageDirectory: "../coverage",
+  collectCoverageFrom: ["src/**/*.(t|j)s", "!src/**/*.spec.ts", "!**/node_modules/**"],
+  coverageDirectory: "./coverage",
   testEnvironment: "node",
   moduleNameMapper: {
     "^@repo/(.*)$": "<rootDir>/../../packages/$1/src",

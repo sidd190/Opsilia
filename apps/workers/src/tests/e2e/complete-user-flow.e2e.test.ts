@@ -301,6 +301,7 @@ describe("Complete User Flow E2E Tests", () => {
             timestamp: new Date(),
             score: 10,
             category: "commits",
+            externalId: "commit-abc123", // Test external ID
           },
         }),
         prisma.userActivity.create({
@@ -315,6 +316,7 @@ describe("Complete User Flow E2E Tests", () => {
             score: 5,
             category: "problem-solving",
             difficulty: "easy",
+            externalId: "submission-xyz789", // Test external ID
           },
         }),
       ]);

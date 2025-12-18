@@ -21,7 +21,7 @@ export class RetrySchedulerJob {
       this.INTERVAL_MS,
     );
 
-    logger.info("Retry scheduler started (every 5 minutes)");
+    logger.debug("Retry scheduler started (every 5 minutes)");
   }
 
   stop(): void {

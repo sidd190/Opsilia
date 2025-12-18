@@ -37,7 +37,13 @@ export class ScoreWorker {
             type,
           };
         } catch (error: any) {
-          logger.error(`Score calculation failed for user ${userId}:`, error);
+          logger.error(`Score calculation failed for user ${userId}:`, {
+            error: error?.message || "Unknown error",
+            stack: error?.stack,
+            userId,
+            type,
+            jobData,
+          });
           throw error;
         }
       },
@@ -54,12 +60,21 @@ export class ScoreWorker {
     this.worker.on("failed", (job, err) => {
       logger.error(
         `Score job ${job?.id} failed for user ${job?.data?.userId}:`,
-        err,
+        {
+          error: err?.message || "Unknown error",
+          stack: err?.stack,
+          jobData: job?.data,
+          failedReason: job?.failedReason,
+        },
       );
     });
 
     this.worker.on("error", (err) => {
-      logger.error("Score worker error:", err);
+      logger.error("Score worker error:", {
+        error: err?.message || "Unknown error",
+        stack: err?.stack,
+        name: err?.name,
+      });
     });
   }
 
@@ -73,7 +88,7 @@ export class ScoreWorker {
 
       if (!user) {
         logger.warn(
-          `⚠️ User ${userId} not found in database, skipping score calculation`,
+          ` User ${userId} not found in database, skipping score calculation`,
         );
         return;
       }

@@ -21,6 +21,7 @@ export class EventDrivenWorker {
   private consumers: any[] = [];
   private streamProcessor: StreamProcessor;
   private isRunning = false;
+  private cleanupIntervals: NodeJS.Timeout[] = [];
 
   constructor() {
     this.eventProducer = EventProducer.getInstance();
@@ -33,7 +34,7 @@ export class EventDrivenWorker {
       return;
     }
 
-    logger.info("🚀 Starting Event-Driven Worker System...");
+    logger.info("Starting Event-Driven Worker System...");
     this.isRunning = true;
 
     try {
@@ -46,10 +47,9 @@ export class EventDrivenWorker {
       // Start cleanup tasks
       this.startCleanupTasks();
 
-      logger.info("✅ Event-Driven Worker System started successfully");
-      logger.info("📊 System ready for 100k+ concurrent users");
+      logger.info("Event-Driven Worker System started successfully");
     } catch (error: any) {
-      logger.error("❌ Failed to start Event-Driven Worker System:", error);
+      logger.error("Failed to start Event-Driven Worker System:", error);
       this.isRunning = false;
       throw error;
     }
@@ -62,20 +62,24 @@ export class EventDrivenWorker {
     this.isRunning = false;
 
     try {
+      // Clear all cleanup intervals
+      this.cleanupIntervals.forEach(clearInterval);
+      this.cleanupIntervals = [];
+
       // Stop all consumers
       await Promise.all(this.consumers.map((consumer) => consumer.stop()));
 
       // Stop stream processor
       await this.streamProcessor.stop();
 
-      logger.info("✅ Event-Driven Worker System stopped successfully");
+      logger.info("Event-Driven Worker System stopped successfully");
     } catch (error: any) {
-      logger.error("❌ Error stopping Event-Driven Worker System:", error);
+      logger.error("Error stopping Event-Driven Worker System:", error);
     }
   }
 
   private async initializeConsumers(): Promise<void> {
-    logger.info("📡 Initializing event consumers...");
+    logger.debug("Initializing event consumers...");
 
     // Dashboard projection consumer
     const dashboardConsumer = new DashboardEventConsumer();
@@ -108,51 +112,57 @@ export class EventDrivenWorker {
     // Start all consumers
     await Promise.all(this.consumers.map((consumer) => consumer.start()));
 
-    logger.info("✅ All event consumers initialized and started");
+    logger.debug("All event consumers initialized and started");
   }
 
   private startCleanupTasks(): void {
-    logger.info("🧹 Starting cleanup tasks...");
+    logger.debug("Starting cleanup tasks...");
 
     // Cleanup old events every hour
-    setInterval(
-      async () => {
-        try {
-          await this.eventProducer.cleanupOldEvents();
-          logger.debug("✅ Old events cleaned up");
-        } catch (error: any) {
-          logger.error("❌ Failed to cleanup old events:", error);
-        }
-      },
-      60 * 60 * 1000,
+    this.cleanupIntervals.push(
+      setInterval(
+        async () => {
+          try {
+            await this.eventProducer.cleanupOldEvents();
+            logger.debug("Old events cleaned up");
+          } catch (error: any) {
+            logger.error("Failed to cleanup old events:", error);
+          }
+        },
+        60 * 60 * 1000,
+      ),
     ); // 1 hour
 
     // Reset daily counters at midnight
-    setInterval(
-      async () => {
-        try {
-          const dashboardHandler = new DashboardProjectionHandler();
-          await dashboardHandler.cleanup();
-          logger.debug("✅ Daily counters reset");
-        } catch (error: any) {
-          logger.error("❌ Failed to reset daily counters:", error);
-        }
-      },
-      24 * 60 * 60 * 1000,
+    this.cleanupIntervals.push(
+      setInterval(
+        async () => {
+          try {
+            const dashboardHandler = new DashboardProjectionHandler();
+            await dashboardHandler.cleanup();
+            logger.debug("Daily counters reset");
+          } catch (error: any) {
+            logger.error("Failed to reset daily counters:", error);
+          }
+        },
+        24 * 60 * 60 * 1000,
+      ),
     ); // 24 hours
 
     // Memory cleanup every 30 minutes
-    setInterval(
-      () => {
-        if (global.gc) {
-          global.gc();
-          logger.debug("✅ Garbage collection triggered");
-        }
-      },
-      30 * 60 * 1000,
+    this.cleanupIntervals.push(
+      setInterval(
+        () => {
+          if (global.gc) {
+            global.gc();
+            logger.debug("Garbage collection triggered");
+          }
+        },
+        30 * 60 * 1000,
+      ),
     ); // 30 minutes
 
-    logger.info("✅ Cleanup tasks started");
+    logger.debug("Cleanup tasks started");
   }
 
   // Health check endpoint
@@ -223,22 +233,7 @@ export class EventDrivenWorker {
   }
 }
 
-// Graceful shutdown handling
-process.on("SIGTERM", async () => {
-  logger.info("Received SIGTERM, shutting down gracefully...");
-  if (global.eventDrivenWorker) {
-    await global.eventDrivenWorker.stop();
-  }
-  process.exit(0);
-});
-
-process.on("SIGINT", async () => {
-  logger.info("Received SIGINT, shutting down gracefully...");
-  if (global.eventDrivenWorker) {
-    await global.eventDrivenWorker.stop();
-  }
-  process.exit(0);
-});
+// Note: Graceful shutdown handling moved to index.ts to avoid global object mutation
 
 // Error handling
 process.on("uncaughtException", (error) => {

@@ -1,7 +1,7 @@
 import { Octokit } from "@octokit/rest";
 import { GitHubAPIService } from "./github-api.service";
 import { logger } from "../config/logger";
-import { redis } from "../config/redis";
+import { redis, CACHE_TTL } from "../config/redis";
 
 export interface BatchUser {
   userId: string;
@@ -91,8 +91,8 @@ export class BatchProcessorService {
       }
     }, this.batchTimeout);
 
-    logger.info(
-      `🔄 Batch processor started: ${this.batchSize} users per batch, ${this.batchTimeout / 1000}s timeout`,
+    logger.debug(
+      `Batch processor started: ${this.batchSize} users per batch, ${this.batchTimeout / 1000}s timeout`,
     );
   }
 
@@ -103,7 +103,7 @@ export class BatchProcessorService {
     this.lastBatchTime = Date.now();
 
     const batch = this.batchQueue.splice(0, this.batchSize);
-    logger.info(`🚀 Processing batch of ${batch.length} users`);
+    logger.info(`Processing batch of ${batch.length} users`);
 
     try {
       // Process batch using different strategies based on size
@@ -125,7 +125,7 @@ export class BatchProcessorService {
 
       const successful = results.filter((r) => r.success).length;
       logger.info(
-        `✅ Batch completed: ${successful}/${results.length} successful`,
+        `Batch completed: ${successful}/${results.length} successful`,
       );
     } catch (error) {
       logger.error("Batch processing error:", error);
@@ -276,7 +276,7 @@ export class BatchProcessorService {
     const userQueries = batch
       .map(
         (user, index) => `
-      user${index}: user(login: "${user.username}") {
+      user${index}: user(login: "${this.escapeGraphQLString(user.username)}") {
         login
         name
         avatarUrl
@@ -319,6 +319,14 @@ export class BatchProcessorService {
         ${userQueries}
       }
     `;
+  }
+
+  private escapeGraphQLString(str: string): string {
+    return str
+      .replace(/[\\"]/g, "\\$&")
+      .replace(/\n/g, "\\n")
+      .replace(/\r/g, "\\r")
+      .replace(/\t/g, "\\t");
   }
 
   private parseGraphQLResults(
@@ -435,7 +443,7 @@ export class BatchProcessorService {
 
       results.forEach((result) => {
         const key = `batch:result:${result.userId}`;
-        pipeline.setex(key, 3600, JSON.stringify(result)); // 1 hour TTL
+        pipeline.setex(key, CACHE_TTL.BATCH_RESULT, JSON.stringify(result));
       });
 
       await pipeline.exec();
@@ -453,7 +461,7 @@ export class BatchProcessorService {
       });
 
       logger.info(
-        `📊 Batch results stored: ${successful}/${results.length} successful, avg ${Math.round(avgProcessingTime)}ms`,
+        `Batch results stored: ${successful}/${results.length} successful, avg ${Math.round(avgProcessingTime)}ms`,
       );
     } catch (error) {
       logger.error("Failed to store batch results:", error);
@@ -514,7 +522,7 @@ export class BatchProcessorService {
 
   // Emergency queue flush (admin only)
   async flushQueue(): Promise<void> {
-    logger.warn("🚨 Emergency queue flush requested");
+    logger.warn("Emergency queue flush requested");
     this.batchQueue = [];
   }
 }

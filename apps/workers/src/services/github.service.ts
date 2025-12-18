@@ -55,13 +55,14 @@ export class GitHubService {
     userId?: string,
     oauthToken?: string,
     tier: "essential" | "premium" = "essential",
+    yearsBack: number = 3, // Default to 3 years to limit data fetching
   ): Promise<EfficientGitHubStats & { tier: string }> {
-    const cacheKey = `github:efficient:${username}:${tier}`;
+    const cacheKey = `github:efficient:${username}:${tier}:${yearsBack}y`;
 
     if (useCache) {
       const cached = await redis.get(cacheKey);
       if (cached) {
-        logger.debug(`✅ Cache hit for GitHub ${tier} stats: ${username}`);
+        logger.debug(`Cache hit for GitHub ${tier} stats: ${username}`);
         return JSON.parse(cached);
       }
     }
@@ -77,6 +78,7 @@ export class GitHubService {
           userId,
           useCache,
           startTime,
+          yearsBack,
         );
       } else {
         return await this.fetchEssentialStats(
@@ -84,6 +86,7 @@ export class GitHubService {
           userId,
           useCache,
           startTime,
+          yearsBack,
         );
       }
     } catch (error: any) {
@@ -101,6 +104,7 @@ export class GitHubService {
     userId?: string,
     useCache = true,
     startTime = Date.now(),
+    yearsBack: number = 3,
   ): Promise<EfficientGitHubStats & { tier: string }> {
     const octokit = await this.apiManager.getOctokit();
 
@@ -109,10 +113,10 @@ export class GitHubService {
     // Parallel API calls for efficiency
     const [userProfile, commits, prs, issues, reviews] = await Promise.all([
       this.getUserProfileWithRepos(octokit, username),
-      this.getCommitCount(octokit, username),
-      this.getPRCount(octokit, username),
-      this.getIssueCount(octokit, username),
-      this.getReviewCount(octokit, username),
+      this.getCommitCount(octokit, username, yearsBack),
+      this.getPRCount(octokit, username, yearsBack),
+      this.getIssueCount(octokit, username, yearsBack),
+      this.getReviewCount(octokit, username, yearsBack),
     ]);
 
     const stats: EfficientGitHubStats & { tier: string } = {
@@ -160,6 +164,7 @@ export class GitHubService {
     userId?: string,
     useCache = true,
     startTime = Date.now(),
+    yearsBack: number = 3,
   ): Promise<EfficientGitHubStats & { tier: string }> {
     const octokit = new Octokit({
       auth: oauthToken,
@@ -177,15 +182,16 @@ export class GitHubService {
         this.getUserProfileWithRepos(octokit, username),
 
         // 2-5. Get activity counts using search API (4 API calls)
-        this.getCommitCount(octokit, username),
-        this.getPRCount(octokit, username),
-        this.getIssueCount(octokit, username),
-        this.getReviewCount(octokit, username),
+        this.getCommitCount(octokit, username, yearsBack),
+        this.getPRCount(octokit, username, yearsBack),
+        this.getIssueCount(octokit, username, yearsBack),
+        this.getReviewCount(octokit, username, yearsBack),
       ]);
 
       // 6. Get languages for top 3 repos only (1-3 API calls)
       const topLanguages = await this.getTopLanguagesEfficiently(
         octokit,
+        username,
         userProfile.topRepos.slice(0, 3),
       );
 
@@ -234,13 +240,13 @@ export class GitHubService {
 
       const processingTime = Date.now() - startTime;
       logger.info(
-        `✅ Efficiently fetched GitHub stats for ${username} in ${processingTime}ms: ${stats.score} points`,
+        `Efficiently fetched GitHub stats for ${username} in ${processingTime}ms: ${stats.score} points`,
       );
 
       return { ...stats, tier: "premium" };
     } catch (error: any) {
       logger.error(
-        `❌ Failed to efficiently fetch GitHub stats for ${username}:`,
+        `Failed to efficiently fetch GitHub stats for ${username}:`,
         error.message,
       );
       throw error;
@@ -285,13 +291,21 @@ export class GitHubService {
   private async getCommitCount(
     octokit: Octokit,
     username: string,
+    yearsBack: number = 3, // Default to 3 years to limit data fetching
   ): Promise<number> {
     try {
+      // Calculate date range (default: last 3 years)
+      const sinceDate = new Date();
+      sinceDate.setFullYear(sinceDate.getFullYear() - yearsBack);
+      const sinceDateStr = sinceDate.toISOString().split("T")[0]; // YYYY-MM-DD format
+
       const { data } = await octokit.rest.search.commits({
-        q: `author:${username}`,
+        q: `author:${username} committer-date:>=${sinceDateStr}`,
         per_page: 1,
       });
-      logger.debug(`✅ Commit count for ${username}: ${data.total_count}`);
+      logger.debug(
+        `Commit count for ${username} (last ${yearsBack} years): ${data.total_count}`,
+      );
       return data.total_count;
     } catch (error: any) {
       if (error.status === 403) {
@@ -306,10 +320,16 @@ export class GitHubService {
   private async getPRCount(
     octokit: Octokit,
     username: string,
+    yearsBack: number = 3, // Default to 3 years to limit data fetching
   ): Promise<number> {
     try {
+      // Calculate date range (default: last 3 years)
+      const sinceDate = new Date();
+      sinceDate.setFullYear(sinceDate.getFullYear() - yearsBack);
+      const sinceDateStr = sinceDate.toISOString().split("T")[0]; // YYYY-MM-DD format
+
       const { data } = await octokit.rest.search.issuesAndPullRequests({
-        q: `author:${username} type:pr`,
+        q: `author:${username} type:pr created:>=${sinceDateStr}`,
         per_page: 1,
       });
       return data.total_count;
@@ -322,10 +342,16 @@ export class GitHubService {
   private async getIssueCount(
     octokit: Octokit,
     username: string,
+    yearsBack: number = 3, // Default to 3 years to limit data fetching
   ): Promise<number> {
     try {
+      // Calculate date range (default: last 3 years)
+      const sinceDate = new Date();
+      sinceDate.setFullYear(sinceDate.getFullYear() - yearsBack);
+      const sinceDateStr = sinceDate.toISOString().split("T")[0]; // YYYY-MM-DD format
+
       const { data } = await octokit.rest.search.issuesAndPullRequests({
-        q: `author:${username} type:issue`,
+        q: `author:${username} type:issue created:>=${sinceDateStr}`,
         per_page: 1,
       });
       return data.total_count;
@@ -338,10 +364,16 @@ export class GitHubService {
   private async getReviewCount(
     octokit: Octokit,
     username: string,
+    yearsBack: number = 3, // Default to 3 years to limit data fetching
   ): Promise<number> {
     try {
+      // Calculate date range (default: last 3 years)
+      const sinceDate = new Date();
+      sinceDate.setFullYear(sinceDate.getFullYear() - yearsBack);
+      const sinceDateStr = sinceDate.toISOString().split("T")[0]; // YYYY-MM-DD format
+
       const { data } = await octokit.rest.search.issuesAndPullRequests({
-        q: `reviewed-by:${username} type:pr`,
+        q: `reviewed-by:${username} type:pr updated:>=${sinceDateStr}`,
         per_page: 1,
       });
       return data.total_count;
@@ -353,6 +385,7 @@ export class GitHubService {
 
   private async getTopLanguagesEfficiently(
     octokit: Octokit,
+    username: string,
     topRepos: any[],
   ): Promise<{ name: string; percentage: number }[]> {
     const languageBytes: { [key: string]: number } = {};
@@ -365,8 +398,8 @@ export class GitHubService {
         await this.sleep(500); // 500ms delay between requests
 
         const { data: languages } = await octokit.rest.repos.listLanguages({
-          owner: repo.owner?.login || repo.name.split("/")[0],
-          repo: repo.name.split("/")[1] || repo.name,
+          owner: username,
+          repo: repo.name,
         });
 
         for (const [lang, bytes] of Object.entries(languages)) {
@@ -468,7 +501,7 @@ export class GitHubService {
       });
 
       logger.info(
-        `💾 Saved efficient GitHub stats for user ${userId}: ${stats.score} points`,
+        `Saved efficient GitHub stats for user ${userId}: ${stats.score} points`,
       );
     } catch (error: any) {
       logger.error(

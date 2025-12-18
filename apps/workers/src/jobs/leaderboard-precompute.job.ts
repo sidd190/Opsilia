@@ -20,7 +20,7 @@ export class LeaderboardPrecomputeJob {
       this.INTERVAL_MS,
     );
 
-    logger.info("Leaderboard precompute job started (every 10 minutes)");
+    logger.debug("Leaderboard precompute job started (every 10 minutes)");
   }
 
   stop(): void {
@@ -33,9 +33,9 @@ export class LeaderboardPrecomputeJob {
 
   private async precomputeLeaderboard(): Promise<void> {
     try {
-      logger.info("Starting scheduled leaderboard precomputation...");
+      logger.debug("Starting scheduled leaderboard precomputation...");
       await this.leaderboardService.preComputeLeaderboard();
-      logger.info("Scheduled leaderboard precomputation completed");
+      logger.debug("Scheduled leaderboard precomputation completed");
     } catch (error: any) {
       logger.error("Scheduled leaderboard precomputation failed:", error);
     }

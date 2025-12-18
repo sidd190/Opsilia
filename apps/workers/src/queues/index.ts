@@ -15,7 +15,7 @@ export const githubQueue = new Queue(QUEUE_NAMES.GITHUB_SYNC, {
   defaultJobOptions: {
     removeOnComplete: 100,
     removeOnFail: 50,
-    attempts: 3,
+    attempts: 2,
     backoff: {
       type: "exponential",
       delay: 2000,
@@ -28,7 +28,7 @@ export const leetcodeQueue = new Queue(QUEUE_NAMES.LEETCODE_SYNC, {
   defaultJobOptions: {
     removeOnComplete: 100,
     removeOnFail: 50,
-    attempts: 3,
+    attempts: 2,
     backoff: {
       type: "exponential",
       delay: 2000,

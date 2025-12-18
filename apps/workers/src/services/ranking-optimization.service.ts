@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { dbShardManager } from "../config/database-sharding";
-import { redis } from "../config/redis";
+import { redis, CACHE_TTL } from "../config/redis";
 import { logger } from "../config/logger";
 
 interface RankingEntry {
@@ -81,7 +81,7 @@ export class RankingOptimizationService {
     const updates = [...this.rankingUpdateQueue];
     this.rankingUpdateQueue = [];
 
-    logger.info(`🏆 Processing ${updates.length} ranking updates`);
+    logger.debug(`Processing ${updates.length} ranking updates`);
 
     try {
       // Group updates by category
@@ -96,7 +96,7 @@ export class RankingOptimizationService {
         this.processIncrementalRankingUpdates("combined", combinedUpdates),
       ]);
 
-      logger.info(`✅ Completed ${updates.length} ranking updates`);
+      logger.debug(`Completed ${updates.length} ranking updates`);
     } catch (error) {
       logger.error("Ranking update processing failed:", error);
       // Re-queue failed updates
@@ -138,7 +138,11 @@ export class RankingOptimizationService {
       });
 
       // Update cache
-      await redis.setex(cacheKey, 3600, JSON.stringify(rankings)); // 1 hour TTL
+      await redis.setex(
+        cacheKey,
+        CACHE_TTL.DETAILED_STATS,
+        JSON.stringify(rankings),
+      );
 
       // Update database with new rankings (batch update)
       await this.updateDatabaseRankings(category, rankings);
@@ -175,7 +179,7 @@ export class RankingOptimizationService {
   private async buildRankingsFromDatabase(
     category: "github" | "leetcode" | "combined",
   ): Promise<RankingEntry[]> {
-    logger.info(`🔄 Building ${category} rankings from database`);
+    logger.debug(`Building ${category} rankings from database`);
 
     const scoreField =
       category === "github"
@@ -278,7 +282,7 @@ export class RankingOptimizationService {
       return; // Don't rebuild too frequently
     }
 
-    logger.info("🔄 Starting full ranking rebuild");
+    logger.info("Starting full ranking rebuild");
     this.lastFullRebuild = Date.now();
 
     try {
@@ -289,7 +293,7 @@ export class RankingOptimizationService {
         this.rebuildCategoryRankings("combined"),
       ]);
 
-      logger.info("✅ Full ranking rebuild completed");
+      logger.debug("Full ranking rebuild completed");
     } catch (error) {
       logger.error("Full ranking rebuild failed:", error);
     }
@@ -302,7 +306,11 @@ export class RankingOptimizationService {
 
     // Update cache
     const cacheKey = `rankings:${category}`;
-    await redis.setex(cacheKey, 3600, JSON.stringify(rankings));
+    await redis.setex(
+      cacheKey,
+      CACHE_TTL.DETAILED_STATS,
+      JSON.stringify(rankings),
+    );
 
     // Update database
     await this.updateDatabaseRankings(category, rankings);

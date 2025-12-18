@@ -31,12 +31,11 @@ export class DatabaseShardManager {
     // In production, you'd configure multiple database URLs
     const shardCount = parseInt(process.env.DATABASE_SHARD_COUNT || "1");
 
-    for (let i = 0; i < shardCount; i++) {
-      const shardId = `shard_${i}`;
-      const connectionString =
-        process.env[`DATABASE_SHARD_${i}_URL`] || process.env.DATABASE_URL;
-
+    // If only one shard is configured, use the default DATABASE_URL
+    if (shardCount === 1) {
+      const connectionString = process.env.DATABASE_URL;
       if (connectionString) {
+        const shardId = "shard_0";
         const shard = new PrismaClient({
           datasources: {
             db: { url: connectionString },
@@ -47,19 +46,53 @@ export class DatabaseShardManager {
         this.shardConfigs.push({
           id: shardId,
           connectionString,
-          userRange: {
-            min: i * (1000000 / shardCount),
-            max: (i + 1) * (1000000 / shardCount) - 1,
-          },
+          userRange: { min: 0, max: 999999 },
           isActive: true,
         });
 
-        logger.info(`Initialized database shard: ${shardId}`);
+        logger.debug(`Initialized single database shard: ${shardId}`);
       }
+      return;
+    }
+
+    // For multiple shards, require explicit shard URLs
+    for (let i = 0; i < shardCount; i++) {
+      const shardId = `shard_${i}`;
+      const connectionString = process.env[`DATABASE_SHARD_${i}_URL`];
+
+      if (!connectionString) {
+        logger.warn(
+          `DATABASE_SHARD_${i}_URL not configured, skipping shard ${i}`,
+        );
+        continue;
+      }
+
+      const shard = new PrismaClient({
+        datasources: {
+          db: { url: connectionString },
+        },
+      });
+
+      this.shards.set(shardId, shard);
+      this.shardConfigs.push({
+        id: shardId,
+        connectionString,
+        userRange: {
+          min: i * (1000000 / shardCount),
+          max: (i + 1) * (1000000 / shardCount) - 1,
+        },
+        isActive: true,
+      });
+
+      logger.debug(`Initialized database shard: ${shardId}`);
     }
 
     if (this.shards.size === 0) {
       logger.warn("No database shards configured, using default connection");
+    } else if (this.shards.size < shardCount) {
+      logger.warn(
+        `Only ${this.shards.size} of ${shardCount} configured shards are active`,
+      );
     }
   }
 

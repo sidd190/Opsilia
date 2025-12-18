@@ -5,6 +5,7 @@ import {
   Body,
   UseGuards,
   Request,
+  Logger,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -13,14 +14,22 @@ import {
   ApiBearerAuth,
 } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { RolesGuard } from "../auth/guards/roles.guard";
+import { Roles } from "../auth/decorators/roles.decorator";
 import { SyncService } from "./sync.service";
+import { GitHubTokenService } from "../github/services/github-token.service";
 
 @ApiTags("sync")
 @Controller("sync")
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class SyncController {
-  constructor(private readonly syncService: SyncService) {}
+  private readonly logger = new Logger(SyncController.name);
+
+  constructor(
+    private readonly syncService: SyncService,
+    private readonly githubTokenService: GitHubTokenService,
+  ) {}
 
   @Post("github")
   @ApiOperation({ summary: "Sync GitHub data for current user" })
@@ -35,7 +44,6 @@ export class SyncController {
   ) {
     const userId = req.user.id;
     const githubUsername = body.username || req.user.githubUsername;
-    const githubToken = req.user.githubToken;
 
     if (!githubUsername) {
       return {
@@ -45,10 +53,22 @@ export class SyncController {
       };
     }
 
+    // Get encrypted token from secure storage
+    const githubToken = await this.githubTokenService.getToken(userId);
+
+    // If no OAuth token, use public API with username-only sync
+    const tokenToUse = githubToken || null; // null will trigger public API usage
+
+    if (!githubToken) {
+      this.logger.warn(
+        `No GitHub OAuth token for user ${userId}, using public API for ${githubUsername}`,
+      );
+    }
+
     return await this.syncService.syncGitHub(
       userId,
       githubUsername,
-      githubToken,
+      tokenToUse,
       body.priority || "normal",
     );
   }
@@ -91,9 +111,14 @@ export class SyncController {
   ) {
     const userId = req.user.id;
 
+    // Get encrypted token from secure storage
+    const githubToken = req.user.githubUsername
+      ? await this.githubTokenService.getToken(userId)
+      : undefined;
+
     return await this.syncService.syncUser(userId, {
       githubUsername: req.user.githubUsername,
-      githubToken: req.user.githubToken,
+      githubToken,
       leetcodeUsername: req.user.leetcodeUsername,
       priority: body.priority || "normal",
     });
@@ -113,18 +138,23 @@ export class SyncController {
   }
 
   @Post("auto-sync")
-  @ApiOperation({ summary: "Auto-sync for OAuth users (internal use)" })
+  @ApiOperation({ summary: "Auto-sync for current OAuth user" })
   @ApiResponse({ status: 200, description: "Auto-sync triggered successfully" })
   async triggerAutoSync(
+    @Request() req: any,
     @Body()
     body: {
-      userId: string;
       githubUsername?: string;
-      githubToken?: string;
       leetcodeUsername?: string;
     },
   ) {
-    const { userId, githubUsername, githubToken, leetcodeUsername } = body;
+    const userId = req.user.id;
+    const { githubUsername, leetcodeUsername } = body;
+
+    // Get encrypted token from secure storage if GitHub username is provided
+    const githubToken = githubUsername
+      ? await this.githubTokenService.getToken(userId)
+      : undefined;
 
     return await this.syncService.syncUser(userId, {
       githubUsername,
@@ -146,6 +176,8 @@ export class SyncController {
   }
 
   @Get("queue-stats")
+  @UseGuards(RolesGuard)
+  @Roles("ADMIN")
   @ApiOperation({ summary: "Get queue statistics (admin only)" })
   @ApiResponse({
     status: 200,

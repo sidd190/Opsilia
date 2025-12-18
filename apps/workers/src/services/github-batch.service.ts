@@ -31,7 +31,7 @@ export class GitHubBatchService {
    * Designed to handle 1000+ users with proper rate limiting
    */
   async processBatch(users: BatchUser[]): Promise<BatchResult[]> {
-    logger.info(`🚀 Starting batch processing for ${users.length} users`);
+    logger.debug(`Starting batch processing for ${users.length} users`);
     const startTime = Date.now();
 
     const results: BatchResult[] = [];
@@ -40,7 +40,7 @@ export class GitHubBatchService {
     for (let i = 0; i < users.length; i += this.batchSize) {
       const chunk = users.slice(i, i + this.batchSize);
       logger.info(
-        `📦 Processing batch ${Math.floor(i / this.batchSize) + 1}/${Math.ceil(users.length / this.batchSize)} (${chunk.length} users)`,
+        `Processing batch ${Math.floor(i / this.batchSize) + 1}/${Math.ceil(users.length / this.batchSize)} (${chunk.length} users)`,
       );
 
       const chunkResults = await this.processChunk(chunk);
@@ -57,7 +57,7 @@ export class GitHubBatchService {
     const avgTime = totalTime / users.length;
 
     logger.info(
-      `✅ Batch processing completed: ${successCount}/${users.length} successful in ${totalTime}ms (${avgTime.toFixed(0)}ms/user)`,
+      `Batch processing completed: ${successCount}/${users.length} successful in ${totalTime}ms (${avgTime.toFixed(0)}ms/user)`,
     );
 
     return results;
@@ -80,7 +80,7 @@ export class GitHubBatchService {
     const startTime = Date.now();
 
     try {
-      logger.debug(`🔄 Processing user ${user.githubUsername}`);
+      logger.debug(`Processing user ${user.githubUsername}`);
 
       // Fetch GitHub stats efficiently (6-8 API calls total)
       const stats = await this.githubService.fetchUserStatsEfficiently(
@@ -115,7 +115,7 @@ export class GitHubBatchService {
       const processingTime = Date.now() - startTime;
 
       logger.info(
-        `✅ Processed ${user.githubUsername}: ${stats.score} points in ${processingTime}ms`,
+        `Processed ${user.githubUsername}: ${stats.score} points in ${processingTime}ms`,
       );
 
       return {
@@ -129,7 +129,7 @@ export class GitHubBatchService {
       const processingTime = Date.now() - startTime;
 
       logger.error(
-        `❌ Failed to process ${user.githubUsername}: ${error.message}`,
+        `Failed to process ${user.githubUsername}: ${error.message}`,
       );
 
       return {

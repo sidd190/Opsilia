@@ -24,6 +24,7 @@
     "@octokit/rest": "^22.0.1",
     "@prisma/client": "^5.8.0",
     "@repo/database": "workspace:*",
+    "@repo/redis": "workspace:*",
     "@repo/types": "workspace:*",
     "@repo/utils": "workspace:*",
     "@repo/validators": "workspace:*",

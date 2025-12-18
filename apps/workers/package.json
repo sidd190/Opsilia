@@ -18,6 +18,7 @@
     "@octokit/rest": "^20.1.2",
     "@repo/core": "workspace:*",
     "@repo/database": "workspace:*",
+    "@repo/redis": "workspace:*",
     "axios": "^1.6.2",
     "bullmq": "^5.1.5",
     "dotenv": "^16.3.1",

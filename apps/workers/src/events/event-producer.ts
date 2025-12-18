@@ -8,6 +8,22 @@ export class EventProducer {
   private readonly maxRetries = 3;
   private readonly retryDelay = 1000; // 1 second
 
+  /**
+   * Scan for keys matching pattern using SCAN instead of KEYS
+   */
+  private async scanKeys(pattern: string): Promise<string[]> {
+    const keys: string[] = [];
+    let cursor = "0";
+
+    do {
+      const result = await redis.scan(cursor, "MATCH", pattern, "COUNT", 100);
+      cursor = result[0];
+      keys.push(...result[1]);
+    } while (cursor !== "0");
+
+    return keys;
+  }
+
   static getInstance(): EventProducer {
     if (!EventProducer.instance) {
       EventProducer.instance = new EventProducer();
@@ -31,14 +47,26 @@ export class EventProducer {
 
     try {
       // Multi-channel publishing for reliability and different use cases
-      await Promise.all([
+      const results = await Promise.allSettled([
         this.publishToUserStream(fullEvent),
         this.publishToGlobalStream(fullEvent),
         this.publishToTypeStream(fullEvent),
         this.publishToRealTimeChannel(fullEvent),
       ]);
 
-      logger.debug(`Event published successfully: ${fullEvent.id}`);
+      const failures = results.filter((r) => r.status === "rejected");
+      const successes = results.filter((r) => r.status === "fulfilled");
+
+      if (failures.length > 0) {
+        logger.warn(
+          `Partial publish failure for event ${fullEvent.id}: ${failures.length}/4 channels failed, ${successes.length} succeeded`,
+        );
+
+        // Handle partial failures by retrying only failed channels
+        await this.handlePartialFailure(fullEvent, failures);
+      } else {
+        logger.debug(`Event published successfully: ${fullEvent.id}`);
+      }
     } catch (error: any) {
       logger.error(`Failed to publish event ${fullEvent.id}:`, error);
       await this.handlePublishError(fullEvent, error);
@@ -137,6 +165,32 @@ export class EventProducer {
     );
   }
 
+  private async handlePartialFailure(
+    event: DomainEvent,
+    failures: PromiseSettledResult<void>[],
+  ): Promise<void> {
+    // Store partial failure info for monitoring
+    const partialFailureKey = `partial_failures:${event.id}`;
+
+    await redis.hset(partialFailureKey, {
+      event: JSON.stringify(event),
+      failureCount: failures.length.toString(),
+      failures: JSON.stringify(
+        failures.map((f) =>
+          f.status === "rejected" ? f.reason?.message : null,
+        ),
+      ),
+      timestamp: Date.now().toString(),
+      retryCount: "0",
+    });
+
+    // Set TTL for partial failure tracking (1 hour)
+    await redis.expire(partialFailureKey, 3600);
+
+    // Queue for selective retry (only failed channels)
+    await this.queueForSelectiveRetry(event, failures.length);
+  }
+
   private async handlePublishError(
     event: DomainEvent,
     error: Error,
@@ -158,12 +212,28 @@ export class EventProducer {
     await this.queueForRetry(event);
   }
 
+  private async queueForSelectiveRetry(
+    event: DomainEvent,
+    failureCount: number,
+  ): Promise<void> {
+    await redis.lpush(
+      "retry_events_partial",
+      JSON.stringify({
+        ...event,
+        retryAt: Date.now() + this.retryDelay,
+        retryType: "partial",
+        failureCount,
+      }),
+    );
+  }
+
   private async queueForRetry(event: DomainEvent): Promise<void> {
     await redis.lpush(
       "retry_events",
       JSON.stringify({
         ...event,
         retryAt: Date.now() + this.retryDelay,
+        retryType: "full",
       }),
     );
   }
@@ -262,14 +332,37 @@ export class EventProducer {
     for (const [eventId, fields] of events) {
       const event = this.parseEventFromStream(eventId, fields);
 
-      // Re-publish event with replay metadata
-      await this.publishEvent({
+      // Re-publish with original identity but replay metadata
+      const replayEvent: DomainEvent = {
         ...event,
         metadata: {
           ...event.metadata,
           source: "replay-service",
+          originalId: event.id,
+          replayedAt: new Date().toISOString(),
         },
-      });
+      };
+
+      // Publish to channels without regenerating id/timestamp/version
+      try {
+        const results = await Promise.allSettled([
+          this.publishToUserStream(replayEvent),
+          this.publishToGlobalStream(replayEvent),
+          this.publishToTypeStream(replayEvent),
+          this.publishToRealTimeChannel(replayEvent),
+        ]);
+
+        const failures = results.filter((r) => r.status === "rejected");
+        if (failures.length > 0) {
+          logger.warn(
+            `Partial replay failure for event ${replayEvent.id}: ${failures.length}/4 channels failed`,
+          );
+        } else {
+          logger.debug(`Event replayed successfully: ${replayEvent.id}`);
+        }
+      } catch (error: any) {
+        logger.error(`Failed to replay event ${replayEvent.id}:`, error);
+      }
     }
   }
 
@@ -295,8 +388,8 @@ export class EventProducer {
   async cleanupOldEvents(): Promise<void> {
     const cutoffTime = Date.now() - 86400 * 30 * 1000; // 30 days ago
 
-    // Get all user event streams
-    const userStreams = await redis.keys("events:user:*");
+    // Get all user event streams using SCAN
+    const userStreams = await this.scanKeys("events:user:*");
 
     for (const stream of userStreams) {
       // Remove events older than cutoff

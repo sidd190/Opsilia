@@ -188,14 +188,12 @@ export class AuthService {
 
     // Store sync trigger data in Redis for the sync service to pick up
     if (githubUsername) {
-      this.triggerAutoSync(user.id, githubUsername, githubToken).catch(
-        (error) => {
-          this.logger.error(
-            `Auto-sync setup failed for user ${user.id}:`,
-            error.message,
-          );
-        },
-      );
+      this.triggerAutoSync(user.id, githubUsername).catch((error) => {
+        this.logger.error(
+          `Auto-sync setup failed for user ${user.id}:`,
+          error.message,
+        );
+      });
     }
 
     return this.buildAuthResponse(user);
@@ -204,17 +202,13 @@ export class AuthService {
   private async triggerAutoSync(
     userId: string,
     githubUsername: string,
-    githubToken: string,
   ): Promise<void> {
     try {
-      // Store auto-sync flag in user record for the sync service to pick up
+      // Update username - token is already stored encrypted via githubTokenService
       await this.prisma.user.update({
         where: { id: userId },
         data: {
-          // Use a JSON field or create a separate table for this
-          // For now, we'll use a simple approach
           githubUsername,
-          githubToken,
         },
       });
 
@@ -348,7 +342,7 @@ export class AuthService {
       }
 
       // Use transaction to ensure data consistency
-      const result = await this.prisma.$transaction(async (tx) => {
+      await this.prisma.$transaction(async (tx) => {
         const user = await tx.user.update({
           where: { id: userId },
           data: updateData,
@@ -515,12 +509,14 @@ export class AuthService {
 
       // Trigger GitHub sync if connected
       if (user.githubUsername) {
+        // Get encrypted token from secure storage
+        const githubToken = await this.githubTokenService.getToken(userId);
         syncPromises.push(
           this.triggerPlatformSync(
             "github",
             userId,
             user.githubUsername,
-            user.githubToken,
+            githubToken,
           ),
         );
       }

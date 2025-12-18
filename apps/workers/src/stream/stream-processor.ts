@@ -1,4 +1,4 @@
-import { redis } from "../config/redis";
+import { redis, CACHE_TTL } from "../config/redis";
 import { logger } from "../config/logger";
 import { DomainEvent, EventType } from "../events/event-types";
 import { EventConsumer, EventHandler } from "../events/event-consumer";
@@ -10,7 +10,7 @@ export class StreamProcessor {
   async start(): Promise<void> {
     if (this.isRunning) return;
 
-    logger.info("Starting stream processors...");
+    logger.debug("Starting stream processors...");
     this.isRunning = true;
 
     // Initialize specialized processors
@@ -24,7 +24,7 @@ export class StreamProcessor {
     // Start all processors
     await Promise.all(this.consumers.map((consumer) => consumer.start()));
 
-    logger.info("All stream processors started successfully");
+    logger.debug("All stream processors started successfully");
   }
 
   async stop(): Promise<void> {
@@ -130,13 +130,14 @@ class RealTimeMetricsHandler implements EventHandler {
     // Update real-time counters
     pipeline.hincrby("metrics:realtime", "total_events", 1);
     pipeline.hincrby("metrics:realtime", `events_${event.type}`, 1);
-    pipeline.hincrby("metrics:realtime", "active_users", 1);
+    // Track unique active users with HyperLogLog
+    pipeline.pfadd("metrics:realtime:active_users", event.userId);
 
     // Time-based metrics
     pipeline.hincrby(`metrics:minute:${minute}`, "events", 1);
     pipeline.hincrby(`metrics:hour:${hour}`, "events", 1);
-    pipeline.expire(`metrics:minute:${minute}`, 3600); // Keep for 1 hour
-    pipeline.expire(`metrics:hour:${hour}`, 86400 * 7); // Keep for 1 week
+    pipeline.expire(`metrics:minute:${minute}`, CACHE_TTL.METRICS_MINUTE);
+    pipeline.expire(`metrics:hour:${hour}`, CACHE_TTL.METRICS_HOUR);
 
     // Platform-specific metrics
     if (event.metadata.platform) {
@@ -157,7 +158,7 @@ class RealTimeMetricsHandler implements EventHandler {
     }
 
     // User activity tracking
-    pipeline.setex(`user:active:${event.userId}`, 300, "1"); // 5 minutes TTL
+    pipeline.setex(`user:active:${event.userId}`, CACHE_TTL.USER_ACTIVE, "1");
     pipeline.hincrby(`user:metrics:${event.userId}`, "total_events", 1);
     pipeline.hincrby(`user:metrics:${event.userId}`, `events_${event.type}`, 1);
 
@@ -273,8 +274,12 @@ class LeaderboardUpdateHandler implements EventHandler {
       });
     }
 
-    // Cache for 5 minutes
-    await redis.setex(cacheKey, 300, JSON.stringify(leaderboard));
+    // Cache leaderboard data
+    await redis.setex(
+      cacheKey,
+      CACHE_TTL.LEADERBOARD,
+      JSON.stringify(leaderboard),
+    );
   }
 }
 
@@ -318,7 +323,7 @@ class AchievementDetectionHandler implements EventHandler {
     const commitMilestones = [10, 50, 100, 500, 1000, 5000];
 
     for (const milestone of commitMilestones) {
-      if (totalCommits === milestone) {
+      if (totalCommits >= milestone) {
         achievements.push({
           id: `commits_${milestone}`,
           title: `${milestone} Commits`,
@@ -344,7 +349,7 @@ class AchievementDetectionHandler implements EventHandler {
     const problemMilestones = [10, 50, 100, 250, 500, 1000];
 
     for (const milestone of problemMilestones) {
-      if (totalProblems === milestone) {
+      if (totalProblems >= milestone) {
         achievements.push({
           id: `problems_${milestone}`,
           title: `${milestone} Problems Solved`,
@@ -368,7 +373,7 @@ class AchievementDetectionHandler implements EventHandler {
     const streakMilestones = [7, 30, 100, 365];
 
     for (const milestone of streakMilestones) {
-      if (streakLength === milestone) {
+      if (streakLength >= milestone) {
         achievements.push({
           id: `streak_${milestone}`,
           title: `${milestone} Day Streak`,

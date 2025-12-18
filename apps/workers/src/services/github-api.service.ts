@@ -68,12 +68,12 @@ export class GitHubAPIService {
     }
 
     this.apiKeys = tokens;
-    logger.info(
+    logger.debug(
       `Initialized GitHub API manager with ${this.apiKeys.length} token(s)`,
     );
     this.apiKeys.forEach((token, index) => {
       const tokenPreview = token ? `${token.substring(0, 7)}...` : "public-api";
-      logger.info(
+      logger.debug(
         `  Token ${index + 1}: ${tokenPreview} (${token ? "authenticated" : "public"})`,
       );
     });
@@ -97,7 +97,7 @@ export class GitHubAPIService {
     }
 
     const token = await this.getAvailableToken();
-    if (!token) {
+    if (token == null) {
       const stats = this.getStats();
       const error = new Error(
         `No available GitHub tokens. All ${stats.totalTokens} tokens are rate limited or in circuit breaker state.`,
@@ -108,16 +108,20 @@ export class GitHubAPIService {
     }
 
     this.currentRequests++;
+    try {
+      const octokit = new Octokit({
+        auth: token || undefined, // Don't pass empty string, use undefined for public API
+        request: {
+          timeout: 15000, // Increased timeout
+        },
+      });
 
-    const octokit = new Octokit({
-      auth: token || undefined, // Don't pass empty string, use undefined for public API
-      request: {
-        timeout: 15000, // Increased timeout
-      },
-    });
-
-    // Wrap octokit to track usage and handle errors
-    return this.wrapOctokit(octokit, token);
+      // Wrap octokit to track usage and handle errors
+      return this.wrapOctokit(octokit, token);
+    } catch (error) {
+      this.currentRequests--;
+      throw error;
+    }
   }
 
   private async getAvailableToken(): Promise<string | null> {
@@ -182,7 +186,7 @@ export class GitHubAPIService {
   private wrapOctokit(octokit: Octokit, token: string): Octokit {
     // Use Octokit's built-in hook system instead of overriding methods
     octokit.hook.before("request", async (options) => {
-      logger.debug(`🔄 GitHub API request: ${options.method} ${options.url}`);
+      logger.debug(`GitHub API request: ${options.method} ${options.url}`);
     });
 
     octokit.hook.after("request", async (response, options) => {
@@ -194,7 +198,7 @@ export class GitHubAPIService {
       if (breaker.state === "HALF_OPEN") {
         breaker.state = "CLOSED";
         breaker.failures = 0;
-        logger.info(`✅ Circuit breaker CLOSED for token`);
+        logger.info(`Circuit breaker CLOSED for token`);
       }
     });
 
@@ -244,7 +248,7 @@ export class GitHubAPIService {
   }
 
   private handleRateLimit(token: string, error: any): void {
-    logger.warn(`🚫 GitHub token rate limited:`, error.message);
+    logger.warn(`GitHub token rate limited:`, error.message);
 
     // Mark token as rate limited
     const resetTime = error.response?.headers?.["x-ratelimit-reset"]
@@ -266,12 +270,12 @@ export class GitHubAPIService {
     if (breaker.failures >= 5) {
       breaker.state = "OPEN";
       logger.error(
-        `🔴 Circuit breaker OPEN for GitHub token (${breaker.failures} failures)`,
+        `Circuit breaker OPEN for GitHub token (${breaker.failures} failures)`,
       );
     }
 
     logger.warn(
-      `⚠️ GitHub API error (${breaker.failures}/5 failures):`,
+      `GitHub API error (${breaker.failures}/5 failures):`,
       error.message,
     );
   }
@@ -308,9 +312,7 @@ export class GitHubAPIService {
       breaker.failures = 0;
       breaker.lastFailure = 0;
 
-      logger.info(
-        `🔄 Manually reset circuit breaker for token ${tokenIndex + 1}`,
-      );
+      logger.info(`Manually reset circuit breaker for token ${tokenIndex + 1}`);
     }
   }
 
@@ -327,12 +329,12 @@ export class GitHubAPIService {
       const usage = this.rateLimitTracker.get(token);
       const breaker = this.circuitBreaker.get(token)!;
 
-      const hasRateLimit =
-        usage && usage.remaining > 100 && now < usage.resetTime;
+      const isRateLimited =
+        usage && usage.remaining <= 100 && now < usage.resetTime;
       const isCircuitOpen =
         breaker.state === "OPEN" && now - breaker.lastFailure < 60000;
 
-      if (!hasRateLimit && !isCircuitOpen) {
+      if (!isRateLimited && !isCircuitOpen) {
         availableTokens++;
       }
     }

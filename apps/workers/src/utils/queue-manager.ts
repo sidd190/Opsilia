@@ -92,6 +92,36 @@ export class QueueManager {
     forceRefresh = false,
   ) {
     try {
+      // Check if we can accept this job
+      const backpressureCheck = await this.backpressureManager.canAcceptJob(
+        "leetcode-sync",
+        tier,
+      );
+
+      if (!backpressureCheck.canAccept) {
+        // Try batch processing for non-urgent jobs
+        if (tier >= ProcessingTier.HOURLY) {
+          const batchResult = await this.batchProcessor.addToBatch({
+            userId,
+            username: leetcodeUsername,
+            priority: tier,
+            requestedAt: new Date(),
+          });
+
+          return {
+            id: `batch-${userId}`,
+            batched: true,
+            estimatedTime: batchResult.estimatedTime,
+            message: "Added to batch processing queue",
+          };
+        }
+
+        // Return backpressure response
+        throw new Error(
+          `Queue overloaded: ${backpressureCheck.reason}. ${backpressureCheck.suggestedAction}`,
+        );
+      }
+
       const job = await leetcodeQueue.add(
         "sync-leetcode-user",
         {
@@ -106,6 +136,12 @@ export class QueueManager {
           removeOnComplete: 100,
           removeOnFail: 50,
         },
+      );
+
+      // Track job start
+      await this.backpressureManager.jobStarted(
+        "leetcode-sync",
+        job.id!.toString(),
       );
 
       logger.info(
@@ -248,7 +284,7 @@ export class QueueManager {
         scoreQueue.clean(7 * 24 * 60 * 60 * 1000, 25, "failed"),
       ]);
 
-      logger.info("Queue cleanup completed");
+      logger.debug("Queue cleanup completed");
     } catch (error: any) {
       logger.error("Failed to cleanup queues:", error);
     }

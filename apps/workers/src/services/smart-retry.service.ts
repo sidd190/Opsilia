@@ -1,5 +1,5 @@
 import { logger } from "../config/logger";
-import { redis } from "../config/redis";
+import { redis, CACHE_TTL } from "../config/redis";
 
 export interface SmartRetryConfig {
   maxAttempts: number;
@@ -167,7 +167,7 @@ export class SmartRetryService {
     }
 
     const pattern = `${this.RETRY_KEY}:${platform}:*`;
-    const keys = await redis.keys(pattern);
+    const keys = await this.scanKeys(pattern);
     const readyUsers: string[] = [];
 
     for (const key of keys.slice(0, limit * 2)) {
@@ -186,6 +186,22 @@ export class SmartRetryService {
     }
 
     return readyUsers;
+  }
+
+  /**
+   * Scan for keys matching pattern using SCAN instead of KEYS
+   */
+  private async scanKeys(pattern: string): Promise<string[]> {
+    const keys: string[] = [];
+    let cursor = "0";
+
+    do {
+      const result = await redis.scan(cursor, "MATCH", pattern, "COUNT", 100);
+      cursor = result[0];
+      keys.push(...result[1]);
+    } while (cursor !== "0");
+
+    return keys;
   }
 
   /**
@@ -215,10 +231,10 @@ export class SmartRetryService {
       githubFailures,
       leetcodeFailures,
     ] = await Promise.all([
-      redis.keys(`${this.RETRY_KEY}:github:*`),
-      redis.keys(`${this.RETRY_KEY}:leetcode:*`),
-      redis.keys(`${this.RETRY_KEY}:failed:github:*`),
-      redis.keys(`${this.RETRY_KEY}:failed:leetcode:*`),
+      this.scanKeys(`${this.RETRY_KEY}:github:*`),
+      this.scanKeys(`${this.RETRY_KEY}:leetcode:*`),
+      this.scanKeys(`${this.RETRY_KEY}:failed:github:*`),
+      this.scanKeys(`${this.RETRY_KEY}:failed:leetcode:*`),
       this.isCircuitBreakerOpen("github"),
       this.isCircuitBreakerOpen("leetcode"),
       redis.get(`${this.FAILURE_COUNT_KEY}:github`),
@@ -370,7 +386,7 @@ export class SmartRetryService {
   ): Promise<void> {
     const key = `${this.FAILURE_COUNT_KEY}:${platform}`;
     await redis.incr(key);
-    await redis.expire(key, 3600); // Reset count after 1 hour of no activity
+    await redis.expire(key, CACHE_TTL.FAILURE_COUNT);
   }
 
   private async markAsPermanentlyFailed(

@@ -16,6 +16,7 @@ export interface DetailedActivity {
   category: string;
   difficulty?: "easy" | "medium" | "hard";
   tags: string[];
+  externalId?: string; // Platform-specific ID for deduplication
 }
 
 export interface ActivitySummary {
@@ -208,6 +209,7 @@ export class ActivityTrackerService {
           category: activity.category,
           difficulty: activity.difficulty,
           tags: activity.tags,
+          externalId: activity.externalId,
         },
       });
     } catch (error: any) {
@@ -254,47 +256,83 @@ export class ActivityTrackerService {
     const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-    // Get activities from different time periods
+    // Use database aggregation for counts instead of loading all activities
     const [
-      allActivities,
-      last24HourActivities,
-      last7DayActivities,
-      last30DayActivities,
+      totalCount,
+      last24HourCount,
+      last7DayCount,
+      last30DayCount,
+      platformCounts,
+      categoryCounts,
       recentActivities,
+      last30DayActivities,
     ] = await Promise.all([
-      this.getActivitiesFromDatabase(userId, 10000),
-      this.getActivityByDateRange(userId, oneDayAgo, now),
-      this.getActivityByDateRange(userId, oneWeekAgo, now),
-      this.getActivityByDateRange(userId, oneMonthAgo, now),
+      // Total activity count
+      prisma.userActivity.count({ where: { userId } }),
+
+      // Time-based counts using database aggregation
+      prisma.userActivity.count({
+        where: { userId, timestamp: { gte: oneDayAgo } },
+      }),
+      prisma.userActivity.count({
+        where: { userId, timestamp: { gte: oneWeekAgo } },
+      }),
+      prisma.userActivity.count({
+        where: { userId, timestamp: { gte: oneMonthAgo } },
+      }),
+
+      // Platform distribution using groupBy
+      prisma.userActivity.groupBy({
+        by: ["platform"],
+        where: { userId },
+        _count: { platform: true },
+      }),
+
+      // Category distribution using groupBy
+      prisma.userActivity.groupBy({
+        by: ["category"],
+        where: { userId },
+        _count: { category: true },
+        orderBy: { _count: { category: "desc" } },
+        take: 10, // Top 10 categories only
+      }),
+
+      // Recent activities (only 20 needed)
       this.getActivitiesFromDatabase(userId, 20),
+
+      // Last 30 days activities for streak calculation (only dates needed)
+      prisma.userActivity.findMany({
+        where: { userId, timestamp: { gte: oneMonthAgo } },
+        select: { timestamp: true },
+        orderBy: { timestamp: "desc" },
+      }),
     ]);
 
-    // Calculate platform distribution
+    // Convert platform counts to expected format
     const byPlatform = {
-      github: allActivities.filter((a) => a.platform === "github").length,
-      leetcode: allActivities.filter((a) => a.platform === "leetcode").length,
+      github:
+        platformCounts.find((p) => p.platform === "github")?._count.platform ||
+        0,
+      leetcode:
+        platformCounts.find((p) => p.platform === "leetcode")?._count
+          .platform || 0,
     };
 
-    // Calculate category distribution
+    // Convert category counts to expected format
     const byCategory: Record<string, number> = {};
-    allActivities.forEach((activity) => {
-      byCategory[activity.category] = (byCategory[activity.category] || 0) + 1;
+    const topCategories = categoryCounts.map((c) => {
+      byCategory[c.category] = c._count.category;
+      return { category: c.category, count: c._count.category };
     });
 
-    // Get top categories
-    const topCategories = Object.entries(byCategory)
-      .map(([category, count]) => ({ category, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 10);
-
-    // Calculate streak data
+    // Calculate streak data (only using timestamps, not full activity objects)
     const streakData = this.calculateStreakData(last30DayActivities);
 
     return {
-      totalActivities: allActivities.length,
-      last24Hours: last24HourActivities.length,
-      last7Days: last7DayActivities.length,
-      last30Days: last30DayActivities.length,
+      totalActivities: totalCount,
+      last24Hours: last24HourCount,
+      last7Days: last7DayCount,
+      last30Days: last30DayCount,
       byPlatform,
       byCategory,
       topCategories,
@@ -342,7 +380,7 @@ export class ActivityTrackerService {
     };
   }
 
-  private calculateStreakData(activities: DetailedActivity[]): {
+  private calculateStreakData(activities: { timestamp: Date }[]): {
     currentStreak: number;
     longestStreak: number;
     streakDates: string[];

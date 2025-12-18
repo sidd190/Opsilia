@@ -61,6 +61,8 @@ export interface DomainEvent {
     causationId?: string;
     platform?: "github" | "leetcode";
     category?: string;
+    originalId?: string;
+    replayedAt?: string;
   };
 }
 

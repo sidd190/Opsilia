@@ -20,7 +20,7 @@ describe("AuthService", () => {
   let accountLockoutService: jest.Mocked<AccountLockoutService>;
   let emailVerificationService: jest.Mocked<EmailVerificationService>;
   let githubTokenService: jest.Mocked<GitHubTokenService>;
-  let redisService: jest.Mocked<RedisService>;
+  let _redisService: jest.Mocked<RedisService>;
 
   const mockUser = {
     id: "user-123",
@@ -118,7 +118,7 @@ describe("AuthService", () => {
     accountLockoutService = module.get(AccountLockoutService);
     emailVerificationService = module.get(EmailVerificationService);
     githubTokenService = module.get(GitHubTokenService);
-    redisService = module.get(RedisService);
+    _redisService = module.get(RedisService);
   });
 
   describe("signup", () => {

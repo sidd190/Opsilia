@@ -19,7 +19,7 @@ describe("SmartRetryService", () => {
   describe("shouldAttempt", () => {
     it("should allow first attempt for new user", async () => {
       vi.mocked(redis.get).mockResolvedValue(null);
-      vi.mocked(redis.keys).mockResolvedValue([]);
+      vi.mocked(redis.scan).mockResolvedValue(["0", []]);
 
       const result = await service.shouldAttempt("user1", "github");
 
@@ -118,7 +118,7 @@ describe("SmartRetryService", () => {
   describe("getUsersReadyForRetry", () => {
     it("should return empty array when circuit breaker is open", async () => {
       vi.mocked(redis.get).mockResolvedValue("5");
-      vi.mocked(redis.keys).mockResolvedValue([]);
+      vi.mocked(redis.scan).mockResolvedValue(["0", []]);
 
       const result = await service.getUsersReadyForRetry("github", 5);
 
@@ -128,26 +128,32 @@ describe("SmartRetryService", () => {
     it("should return users ready for retry", async () => {
       const pastTime = new Date(Date.now() - 60000).toISOString();
 
-      vi.mocked(redis.get)
-        .mockResolvedValueOnce("0") // failure count
-        .mockResolvedValueOnce(null); // no circuit breaker
+      // Mock circuit breaker check
+      vi.mocked(redis.get).mockImplementation((key: string) => {
+        if (key.includes("failure_count")) return Promise.resolve("0");
+        if (key.includes("circuit_breaker")) return Promise.resolve(null);
+        if (key === "smart_retry:github:user1") {
+          return Promise.resolve(JSON.stringify({ nextRetryAt: pastTime }));
+        }
+        if (key === "smart_retry:github:user2") {
+          return Promise.resolve(
+            JSON.stringify({
+              nextRetryAt: new Date(Date.now() + 60000).toISOString(),
+            }),
+          );
+        }
+        return Promise.resolve(null);
+      });
 
-      vi.mocked(redis.keys).mockResolvedValue([
-        "smart_retry:github:user1",
-        "smart_retry:github:user2",
+      vi.mocked(redis.scan).mockResolvedValue([
+        "0",
+        ["smart_retry:github:user1", "smart_retry:github:user2"],
       ]);
-
-      vi.mocked(redis.get)
-        .mockResolvedValueOnce(JSON.stringify({ nextRetryAt: pastTime }))
-        .mockResolvedValueOnce(
-          JSON.stringify({
-            nextRetryAt: new Date(Date.now() + 60000).toISOString(),
-          }),
-        );
 
       const result = await service.getUsersReadyForRetry("github", 5);
 
       expect(result).toContain("user1");
+      expect(result).not.toContain("user2");
     });
   });
 });

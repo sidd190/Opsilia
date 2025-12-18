@@ -1,4 +1,6 @@
-import { prisma } from "@repo/database";
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
 import { redis, CACHE_TTL } from "../config/redis";
 import { logger } from "../config/logger";
 
@@ -25,6 +27,22 @@ export class LeaderboardOptimizationService {
   private readonly LEADERBOARD_CACHE_KEY = "leaderboard:global";
   private readonly USER_RANK_CACHE_KEY = "user:rank";
   private readonly LEADERBOARD_SIZE = 100; // Top 100 for main leaderboard
+
+  /**
+   * Scan for keys matching pattern using SCAN instead of KEYS
+   */
+  private async scanKeys(pattern: string): Promise<string[]> {
+    const keys: string[] = [];
+    let cursor = "0";
+
+    do {
+      const result = await redis.scan(cursor, "MATCH", pattern, "COUNT", 100);
+      cursor = result[0];
+      keys.push(...result[1]);
+    } while (cursor !== "0");
+
+    return keys;
+  }
 
   /**
    * Get optimized leaderboard data with caching
@@ -80,7 +98,7 @@ export class LeaderboardOptimizationService {
    */
   async preComputeLeaderboard(): Promise<void> {
     try {
-      logger.info("Starting leaderboard pre-computation...");
+      logger.debug("Starting leaderboard pre-computation...");
 
       // Get top users with all necessary data in one query
       const topUsers = await prisma.developerProfile.findMany({
@@ -202,7 +220,7 @@ export class LeaderboardOptimizationService {
 
       // Invalidate leaderboard cache (will be regenerated on next request)
       const pattern = `${this.LEADERBOARD_CACHE_KEY}*`;
-      const keys = await redis.keys(pattern);
+      const keys = await this.scanKeys(pattern);
       if (keys.length > 0) {
         await redis.del(...keys);
       }

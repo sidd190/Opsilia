@@ -1,4 +1,4 @@
-import { redis } from "../config/redis";
+import { redis, CACHE_TTL } from "../config/redis";
 import { logger } from "../config/logger";
 
 export interface BackpressureConfig {
@@ -22,8 +22,8 @@ export class QueueBackpressureManager {
       emergencyThreshold: 0.9,
     };
 
-    logger.info(
-      `🚦 Queue backpressure initialized: ${this.config.maxConcurrentJobs} concurrent jobs, ${this.config.maxQueueSize} max queue size`,
+    logger.debug(
+      `Queue backpressure initialized: ${this.config.maxConcurrentJobs} concurrent jobs, ${this.config.maxQueueSize} max queue size`,
     );
   }
 
@@ -32,6 +32,22 @@ export class QueueBackpressureManager {
       QueueBackpressureManager.instance = new QueueBackpressureManager();
     }
     return QueueBackpressureManager.instance;
+  }
+
+  /**
+   * Scan for keys matching pattern using SCAN instead of KEYS
+   */
+  private async scanKeys(pattern: string): Promise<string[]> {
+    const keys: string[] = [];
+    let cursor = "0";
+
+    do {
+      const result = await redis.scan(cursor, "MATCH", pattern, "COUNT", 100);
+      cursor = result[0];
+      keys.push(...result[1]);
+    } while (cursor !== "0");
+
+    return keys;
   }
 
   async canAcceptJob(
@@ -58,7 +74,7 @@ export class QueueBackpressureManager {
 
       if (priority <= 1 && totalJobs < emergencyLimit) {
         logger.warn(
-          `🚨 Emergency job accepted (${totalJobs}/${emergencyLimit}): priority ${priority}`,
+          `Emergency job accepted (${totalJobs}/${emergencyLimit}): priority ${priority}`,
         );
         return { canAccept: true };
       }
@@ -113,14 +129,18 @@ export class QueueBackpressureManager {
     this.currentJobs.set(queueName, current + 1);
 
     // Store job start time in Redis for tracking
-    await redis.setex(`job:active:${jobId}`, 3600, Date.now().toString()); // 1 hour TTL
+    await redis.setex(
+      `job:active:${jobId}`,
+      CACHE_TTL.JOB_TRACKING,
+      Date.now().toString(),
+    );
 
     const totalJobs = Array.from(this.currentJobs.values()).reduce(
       (sum, count) => sum + count,
       0,
     );
     logger.debug(
-      `📈 Job started: ${queueName} (${current + 1} in queue, ${totalJobs} total)`,
+      `Job started: ${queueName} (${current + 1} in queue, ${totalJobs} total)`,
     );
   }
 
@@ -152,9 +172,9 @@ export class QueueBackpressureManager {
     // Track failure for monitoring
     const failureKey = `failures:${queueName}:${new Date().toISOString().split("T")[0]}`;
     await redis.incr(failureKey);
-    await redis.expire(failureKey, 86400 * 7); // Keep for 7 days
+    await redis.expire(failureKey, CACHE_TTL.RETRY_INFO);
 
-    logger.warn(`❌ Job failed: ${queueName} - ${error.message}`);
+    logger.warn(`Job failed: ${queueName} - ${error.message}`);
   }
 
   private async estimateWaitTime(
@@ -221,8 +241,8 @@ export class QueueBackpressureManager {
     if (now - this.lastCleanup < 300000) return;
 
     try {
-      // Get all active job keys
-      const activeJobKeys = await redis.keys("job:active:*");
+      // Get all active job keys using SCAN
+      const activeJobKeys = await this.scanKeys("job:active:*");
       let cleanedCount = 0;
 
       for (const key of activeJobKeys) {
@@ -239,7 +259,7 @@ export class QueueBackpressureManager {
       }
 
       if (cleanedCount > 0) {
-        logger.info(`🧹 Cleaned up ${cleanedCount} stale job tracking entries`);
+        logger.info(`Cleaned up ${cleanedCount} stale job tracking entries`);
 
         // Reset job counts (they'll be rebuilt as jobs complete)
         this.currentJobs.clear();
@@ -289,14 +309,14 @@ export class QueueBackpressureManager {
 
   // Emergency methods for admin use
   async emergencyStop(): Promise<void> {
-    logger.error("🚨 EMERGENCY STOP: Blocking all new jobs");
+    logger.error("EMERGENCY STOP: Blocking all new jobs");
     this.config.maxConcurrentJobs = 0;
   }
 
   async emergencyResume(): Promise<void> {
-    logger.info("✅ EMERGENCY RESUME: Restoring normal operations");
+    logger.info("EMERGENCY RESUME: Restoring normal operations");
     this.config.maxConcurrentJobs = parseInt(
-      process.env.MAX_CONCURRENT_JOBS || "20",
+      process.env.MAX_CONCURRENT_JOBS || "500",
     );
   }
 
@@ -304,7 +324,7 @@ export class QueueBackpressureManager {
     const oldLimit = this.config.maxConcurrentJobs;
     this.config.maxConcurrentJobs = Math.max(newLimit, 1);
     logger.info(
-      `📈 Scaled up: ${oldLimit} -> ${this.config.maxConcurrentJobs} concurrent jobs`,
+      `Scaled up: ${oldLimit} -> ${this.config.maxConcurrentJobs} concurrent jobs`,
     );
   }
 

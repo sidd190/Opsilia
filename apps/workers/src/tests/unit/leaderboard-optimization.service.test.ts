@@ -1,16 +1,32 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { LeaderboardOptimizationService } from "../../services/leaderboard-optimization.service";
-import { prisma } from "@repo/database";
 import { redis } from "../../config/redis";
 
-vi.mock("@repo/database");
+vi.mock("@prisma/client", () => {
+  const mockPrisma = {
+    developerProfile: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      update: vi.fn(),
+      count: vi.fn(),
+    },
+    $disconnect: vi.fn(),
+  };
+  return {
+    PrismaClient: vi.fn().mockImplementation(() => mockPrisma),
+  };
+});
 vi.mock("../../config/redis");
 
 describe("LeaderboardOptimizationService", () => {
   let service: LeaderboardOptimizationService;
+  let mockPrisma: any;
 
   beforeEach(() => {
     service = new LeaderboardOptimizationService();
+    // Get the mock instance
+    const { PrismaClient } = require("@prisma/client");
+    mockPrisma = new PrismaClient();
     vi.clearAllMocks();
   });
 
@@ -37,16 +53,16 @@ describe("LeaderboardOptimizationService", () => {
       const expectedRank = 3;
 
       vi.mocked(redis.get).mockResolvedValue(null);
-      vi.mocked(prisma.developerProfile.findUnique).mockResolvedValue({
+      vi.mocked(mockPrisma.developerProfile.findUnique).mockResolvedValue({
         combinedScore: userScore,
       } as any);
-      vi.mocked(prisma.developerProfile.count).mockResolvedValue(2);
+      vi.mocked(mockPrisma.developerProfile.count).mockResolvedValue(2);
       vi.mocked(redis.setex).mockResolvedValue("OK");
 
       const result = await service.getUserRank(userId);
 
       expect(result).toBe(expectedRank);
-      expect(prisma.developerProfile.count).toHaveBeenCalledWith({
+      expect(mockPrisma.developerProfile.count).toHaveBeenCalledWith({
         where: {
           combinedScore: {
             gt: userScore,
@@ -60,7 +76,7 @@ describe("LeaderboardOptimizationService", () => {
       const userId = "non-existent-user";
 
       vi.mocked(redis.get).mockResolvedValue(null);
-      vi.mocked(prisma.developerProfile.findUnique).mockResolvedValue(null);
+      vi.mocked(mockPrisma.developerProfile.findUnique).mockResolvedValue(null);
 
       const result = await service.getUserRank(userId);
 
@@ -97,10 +113,10 @@ describe("LeaderboardOptimizationService", () => {
         },
       ];
 
-      vi.mocked(prisma.developerProfile.findMany).mockResolvedValue(
+      vi.mocked(mockPrisma.developerProfile.findMany).mockResolvedValue(
         mockUsers as any,
       );
-      vi.mocked(prisma.developerProfile.count).mockResolvedValue(2);
+      vi.mocked(mockPrisma.developerProfile.count).mockResolvedValue(2);
       vi.mocked(redis.setex).mockResolvedValue("OK");
       vi.mocked(redis.pipeline).mockReturnValue({
         setex: vi.fn().mockReturnThis(),
@@ -109,7 +125,7 @@ describe("LeaderboardOptimizationService", () => {
 
       await service.preComputeLeaderboard();
 
-      expect(prisma.developerProfile.findMany).toHaveBeenCalledWith({
+      expect(mockPrisma.developerProfile.findMany).toHaveBeenCalledWith({
         where: { combinedScore: { gt: 0 } },
         include: {
           user: {
@@ -133,12 +149,15 @@ describe("LeaderboardOptimizationService", () => {
       const userId = "test-user-id";
 
       vi.mocked(redis.del).mockResolvedValue(1);
-      vi.mocked(redis.keys).mockResolvedValue(["leaderboard:global:page:1"]);
+      vi.mocked(redis.scan).mockResolvedValue([
+        "0",
+        ["leaderboard:global:page:1"],
+      ]);
 
       await service.updateUserRank(userId);
 
       expect(redis.del).toHaveBeenCalledWith(`user:rank:${userId}`);
-      expect(redis.keys).toHaveBeenCalledWith("leaderboard:global*");
+      expect(redis.scan).toHaveBeenCalled();
     });
   });
 
@@ -182,10 +201,10 @@ describe("LeaderboardOptimizationService", () => {
       ];
 
       vi.mocked(redis.get).mockResolvedValue(null);
-      vi.mocked(prisma.developerProfile.findMany).mockResolvedValue(
+      vi.mocked(mockPrisma.developerProfile.findMany).mockResolvedValue(
         mockUsers as any,
       );
-      vi.mocked(prisma.developerProfile.count).mockResolvedValue(1);
+      vi.mocked(mockPrisma.developerProfile.count).mockResolvedValue(1);
       vi.mocked(redis.setex).mockResolvedValue("OK");
 
       const result = await service.getOptimizedLeaderboard(1, 20);

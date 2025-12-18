@@ -3,6 +3,8 @@ import { prisma } from "@repo/database";
 import { redis, CACHE_TTL } from "../config/redis";
 import { logger } from "../config/logger";
 import { ActivityTrackerService, DetailedActivity } from "./activity-tracker";
+import { ProxyService } from "./proxy.service";
+import { batchDbService } from "./batch-database.service";
 
 interface LeetCodeStats {
   // Basic profile
@@ -48,7 +50,6 @@ interface LeetCodeSubmission {
   timestamp: Date;
   statusDisplay: string;
   lang: string;
-  difficulty: "Easy" | "Medium" | "Hard";
 }
 
 interface LeetCodeBadge {
@@ -70,9 +71,11 @@ export class LeetCodeService {
   private readonly baseUrl = "https://leetcode.com/graphql";
   private readonly profileUrl = "https://leetcode.com";
   private activityTracker: ActivityTrackerService;
+  private proxyService: ProxyService;
 
   constructor() {
     this.activityTracker = new ActivityTrackerService();
+    this.proxyService = new ProxyService();
   }
 
   async fetchUserStats(
@@ -86,7 +89,7 @@ export class LeetCodeService {
     if (useCache) {
       const cached = await redis.get(cacheKey);
       if (cached) {
-        logger.debug(`✅ Cache hit for LeetCode ${tier} stats: ${username}`);
+        logger.debug(`Cache hit for LeetCode ${tier} stats: ${username}`);
         return JSON.parse(cached);
       }
     }
@@ -381,7 +384,6 @@ export class LeetCodeService {
         timestamp: new Date(parseInt(sub.timestamp) * 1000),
         statusDisplay: sub.statusDisplay,
         lang: sub.lang,
-        difficulty: this.guessDifficulty(sub.title), // Would need additional API call for exact difficulty
       }));
     } catch (error) {
       logger.warn(`Could not fetch recent submissions for ${username}`);
@@ -484,34 +486,100 @@ export class LeetCodeService {
     query: string,
     variables: any,
   ): Promise<any> {
-    const response = await axios.post(
-      this.baseUrl,
-      {
-        query,
-        variables,
-      },
-      {
-        headers: {
-          "Content-Type": "application/json",
-          "User-Agent": "Mozilla/5.0 (compatible; Opsilia/1.0)",
-        },
-        timeout: 10000,
-      },
-    );
+    const maxRetries = 3;
+    let lastError: Error | null = null;
 
-    if (response.data.errors) {
-      throw new Error(
-        `GraphQL errors: ${JSON.stringify(response.data.errors)}`,
-      );
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      // Try with proxy if available, otherwise direct connection
+      const proxyUrl = this.proxyService.getNextProxy();
+
+      try {
+        const axiosConfig: any = {
+          headers: {
+            "Content-Type": "application/json",
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+            Accept: "application/json",
+            "Accept-Language": "en-US,en;q=0.9",
+            Referer: "https://leetcode.com/",
+            Origin: "https://leetcode.com",
+          },
+          timeout: parseInt(process.env.PROXY_TIMEOUT || "30000"),
+        };
+        if (proxyUrl) {
+          try {
+            const url = new URL(proxyUrl);
+            axiosConfig.proxy = {
+              protocol: url.protocol.slice(0, -1),
+              host: url.hostname,
+              port: parseInt(url.port),
+              auth:
+                url.username && url.password
+                  ? {
+                      username: url.username,
+                      password: url.password,
+                    }
+                  : undefined,
+            };
+            logger.debug(`Using proxy: ${proxyUrl}`);
+          } catch (urlError) {
+            logger.warn(
+              `Invalid proxy URL: ${proxyUrl}, using direct connection`,
+            );
+          }
+        }
+
+        const response = await axios.post(
+          this.baseUrl,
+          { query, variables },
+          axiosConfig,
+        );
+
+        if (response.data.errors) {
+          const errorMsg = `GraphQL errors: ${JSON.stringify(response.data.errors)}`;
+          logger.warn(errorMsg);
+          throw new Error(errorMsg);
+        }
+
+        if (proxyUrl) {
+          this.proxyService.markProxySuccess(proxyUrl);
+        }
+
+        return response.data;
+      } catch (error: any) {
+        lastError = error;
+
+        if (proxyUrl) {
+          this.proxyService.markProxyFailed(proxyUrl);
+        }
+
+        logger.warn(
+          `LeetCode API attempt ${attempt + 1}/${maxRetries} failed:`,
+          {
+            error: error.message,
+            status: error.response?.status,
+            code: error.code,
+            url: this.baseUrl,
+          },
+        );
+
+        const isRetryableError =
+          error.code === "ECONNRESET" ||
+          error.code === "ETIMEDOUT" ||
+          error.response?.status === 429 ||
+          error.response?.status >= 500;
+
+        if (!isRetryableError || attempt === maxRetries - 1) {
+          break;
+        }
+
+        const delay = Math.pow(2, attempt) * 1000 + Math.random() * 1000;
+        logger.debug(`Retrying in ${delay}ms...`);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
     }
 
-    return response.data;
-  }
-
-  private guessDifficulty(title: string): "Easy" | "Medium" | "Hard" {
-    // This is a simple heuristic - in production you'd want to fetch actual difficulty
-    // or maintain a mapping of problems to difficulties
-    return "Medium"; // Default to medium
+    throw lastError || new Error("All proxy attempts failed");
   }
 
   // Calculate LeetCode score based on your point system
@@ -575,20 +643,33 @@ export class LeetCodeService {
       // Track problem solving activities
       await this.trackProblemSolvingActivities(userId, stats);
 
-      // Track recent submissions
+      // Batch all activity tracking for optimal performance
+      const batchActivities = [];
+
+      // Prepare submission activities
       for (const submission of recentSubmissions) {
-        await this.trackSubmissionActivity(userId, submission);
+        const activity = this.createSubmissionActivity(userId, submission);
+        if (activity) batchActivities.push(activity);
       }
 
-      // Track badges and achievements
+      // Prepare badge activities
       for (const badge of badges) {
-        await this.trackBadgeActivity(userId, badge);
+        const activity = this.createBadgeActivity(userId, badge);
+        if (activity) batchActivities.push(activity);
       }
 
-      // Track skill development
+      // Prepare skill activities (top 20 skills)
       for (const skill of skillStats.slice(0, 20)) {
-        // Top 20 skills
-        await this.trackSkillActivity(userId, skill);
+        const activity = this.createSkillActivity(userId, skill);
+        if (activity) batchActivities.push(activity);
+      }
+
+      // Batch process all activities using BatchDatabaseService
+      if (batchActivities.length > 0) {
+        await batchDbService.addActivityBatch(batchActivities);
+        logger.info(
+          `Batched ${batchActivities.length} LeetCode activities for user ${userId}`,
+        );
       }
 
       // Track contest participation
@@ -664,12 +745,12 @@ export class LeetCodeService {
     }
   }
 
-  private async trackSubmissionActivity(
+  private createSubmissionActivity(
     userId: string,
     submission: LeetCodeSubmission,
-  ): Promise<void> {
+  ): any | null {
     try {
-      const activity: Omit<DetailedActivity, "id"> = {
+      return {
         userId,
         platform: "leetcode",
         type: "submission",
@@ -681,38 +762,38 @@ export class LeetCodeService {
           problemSlug: submission.titleSlug,
           language: submission.lang,
           status: submission.statusDisplay,
-          difficulty: submission.difficulty,
         },
         timestamp: submission.timestamp,
-        score: this.calculateSubmissionScore(submission),
+        score: 0, // Score is calculated from aggregate stats, not individual submissions
         category: "submission",
-        difficulty: submission.difficulty.toLowerCase() as
-          | "easy"
-          | "medium"
-          | "hard",
-        tags: [
-          "leetcode",
-          "submission",
-          submission.difficulty.toLowerCase(),
-          submission.lang.toLowerCase(),
-        ],
+        tags: ["leetcode", "submission", submission.lang.toLowerCase()],
+        externalId: submission.id, // Use submission ID for deduplication
       };
-
-      await this.activityTracker.trackActivity(activity);
     } catch (error: any) {
       logger.warn(
-        `Failed to track submission activity for ${submission.title}:`,
+        `Failed to create submission activity for ${submission.title}:`,
         error,
       );
+      return null;
     }
   }
 
-  private async trackBadgeActivity(
+  private async trackSubmissionActivity(
+    userId: string,
+    submission: LeetCodeSubmission,
+  ): Promise<void> {
+    const activity = this.createSubmissionActivity(userId, submission);
+    if (activity) {
+      await this.activityTracker.trackActivity(activity);
+    }
+  }
+
+  private createBadgeActivity(
     userId: string,
     badge: LeetCodeBadge,
-  ): Promise<void> {
+  ): any | null {
     try {
-      const activity: Omit<DetailedActivity, "id"> = {
+      return {
         userId,
         platform: "leetcode",
         type: "achievement",
@@ -735,20 +816,30 @@ export class LeetCodeService {
           "achievement",
           badge.shortName.toLowerCase(),
         ],
+        externalId: badge.id, // Use badge ID for deduplication
       };
-
-      await this.activityTracker.trackActivity(activity);
     } catch (error: any) {
-      logger.warn(`Failed to track badge activity for ${badge.name}:`, error);
+      logger.warn(`Failed to create badge activity for ${badge.name}:`, error);
+      return null;
     }
   }
 
-  private async trackSkillActivity(
+  private async trackBadgeActivity(
+    userId: string,
+    badge: LeetCodeBadge,
+  ): Promise<void> {
+    const activity = this.createBadgeActivity(userId, badge);
+    if (activity) {
+      await this.activityTracker.trackActivity(activity);
+    }
+  }
+
+  private createSkillActivity(
     userId: string,
     skill: LeetCodeSkill,
-  ): Promise<void> {
+  ): any | null {
     try {
-      const activity: Omit<DetailedActivity, "id"> = {
+      return {
         userId,
         platform: "leetcode",
         type: "skill-development",
@@ -765,13 +856,22 @@ export class LeetCodeService {
         category: "skill-development",
         tags: ["leetcode", "skill", skill.tagSlug, "problem-category"],
       };
-
-      await this.activityTracker.trackActivity(activity);
     } catch (error: any) {
       logger.warn(
-        `Failed to track skill activity for ${skill.tagName}:`,
+        `Failed to create skill activity for ${skill.tagName}:`,
         error,
       );
+      return null;
+    }
+  }
+
+  private async trackSkillActivity(
+    userId: string,
+    skill: LeetCodeSkill,
+  ): Promise<void> {
+    const activity = this.createSkillActivity(userId, skill);
+    if (activity) {
+      await this.activityTracker.trackActivity(activity);
     }
   }
 
@@ -802,37 +902,6 @@ export class LeetCodeService {
     } catch (error: any) {
       logger.warn(`Failed to track contest activity:`, error);
     }
-  }
-
-  private calculateSubmissionScore(submission: LeetCodeSubmission): number {
-    let score = 0;
-
-    // Base score for submission
-    if (submission.statusDisplay === "Accepted") {
-      switch (submission.difficulty) {
-        case "Easy":
-          score = 2;
-          break;
-        case "Medium":
-          score = 4;
-          break;
-        case "Hard":
-          score = 6;
-          break;
-        default:
-          score = 2;
-      }
-    } else {
-      score = 1; // Partial credit for attempting
-    }
-
-    // Language bonus for less common languages
-    const bonusLanguages = ["Rust", "Go", "Scala", "Kotlin"];
-    if (bonusLanguages.includes(submission.lang)) {
-      score += 1;
-    }
-
-    return score;
   }
 
   private calculateBadgeScore(badge: LeetCodeBadge): number {

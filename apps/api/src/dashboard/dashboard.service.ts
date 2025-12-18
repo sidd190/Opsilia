@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
+import { CACHE_TTL } from "@repo/redis";
 
 interface ActivityFilters {
   limit: number;
@@ -46,7 +47,6 @@ export interface DashboardOverview {
 @Injectable()
 export class DashboardService {
   private readonly logger = new Logger(DashboardService.name);
-  private readonly CACHE_TTL = 300; // 5 minutes
 
   constructor(
     private prisma: PrismaService,
@@ -72,7 +72,11 @@ export class DashboardService {
         const overview = this.buildOverviewFromProjection(projection);
 
         // Cache the result with shorter TTL for real-time feel
-        await this.redis.setex(cacheKey, 60, JSON.stringify(overview)); // 1 minute cache
+        await this.redis.setex(
+          cacheKey,
+          CACHE_TTL.USER_ACTIVE,
+          JSON.stringify(overview),
+        );
 
         return overview;
       }
@@ -186,7 +190,7 @@ export class DashboardService {
     // Cache the result
     await this.redis.setex(
       `dashboard:overview:${userId}`,
-      this.CACHE_TTL,
+      CACHE_TTL.USER_ACTIVE,
       JSON.stringify(overview),
     );
 
@@ -225,7 +229,11 @@ export class DashboardService {
         lastUpdated: new Date().toISOString(),
       };
 
-      await this.redis.setex(cacheKey, this.CACHE_TTL, JSON.stringify(summary));
+      await this.redis.setex(
+        cacheKey,
+        CACHE_TTL.ACTIVITY_SUMMARY,
+        JSON.stringify(summary),
+      );
       return summary;
     } catch (error: any) {
       this.logger.error(
@@ -310,7 +318,11 @@ export class DashboardService {
         period,
       };
 
-      await this.redis.setex(cacheKey, this.CACHE_TTL, JSON.stringify(stats));
+      await this.redis.setex(
+        cacheKey,
+        CACHE_TTL.DETAILED_STATS,
+        JSON.stringify(stats),
+      );
       return stats;
     } catch (error: any) {
       this.logger.error(
@@ -345,7 +357,7 @@ export class DashboardService {
 
       await this.redis.setex(
         cacheKey,
-        this.CACHE_TTL,
+        CACHE_TTL.STREAK_DATA,
         JSON.stringify(streakData),
       );
       return streakData;
@@ -464,7 +476,7 @@ export class DashboardService {
 
       await this.redis.setex(
         cacheKey,
-        this.CACHE_TTL,
+        CACHE_TTL.DETAILED_STATS,
         JSON.stringify(skillBreakdown),
       );
       return skillBreakdown;
@@ -518,7 +530,7 @@ export class DashboardService {
 
       await this.redis.setex(
         cacheKey,
-        this.CACHE_TTL,
+        CACHE_TTL.DETAILED_STATS,
         JSON.stringify(achievements),
       );
       return achievements;
@@ -558,7 +570,7 @@ export class DashboardService {
 
       await this.redis.setex(
         cacheKey,
-        this.CACHE_TTL,
+        CACHE_TTL.DETAILED_STATS,
         JSON.stringify(heatmapData),
       );
       return heatmapData;
@@ -591,7 +603,11 @@ export class DashboardService {
         days,
       );
 
-      await this.redis.setex(cacheKey, this.CACHE_TTL, JSON.stringify(trends));
+      await this.redis.setex(
+        cacheKey,
+        CACHE_TTL.DETAILED_STATS,
+        JSON.stringify(trends),
+      );
       return trends;
     } catch (error: any) {
       this.logger.error(
@@ -656,7 +672,7 @@ export class DashboardService {
     return this.prisma.userActivity.count({ where: { userId } });
   }
 
-  private async getAchievementCount(userId: string): Promise<number> {
+  private async getAchievementCount(_userId: string): Promise<number> {
     // This would be calculated based on various criteria
     // For now, return a placeholder
     return 0;
@@ -820,7 +836,7 @@ export class DashboardService {
     }));
   }
 
-  private calculateScoreProgression(activities: any[], days: number) {
+  private calculateScoreProgression(activities: any[], _days: number) {
     const dailyScores = new Map<string, number>();
 
     activities.forEach((activity) => {
@@ -854,11 +870,11 @@ export class DashboardService {
     let currentStreak = 0;
     let longestStreak = 0;
     let tempStreak = 1;
-    let streakDates: string[] = [];
+    const streakDates: string[] = [];
 
     // Calculate current streak from today backwards
     const today = new Date().toISOString().split("T")[0];
-    let checkDate = new Date();
+    const checkDate = new Date();
 
     while (true) {
       const dateStr = checkDate.toISOString().split("T")[0];
@@ -948,7 +964,7 @@ export class DashboardService {
     };
   }
 
-  private async calculateAchievements(userId: string) {
+  private async calculateAchievements(_userId: string) {
     // This would implement a comprehensive achievement system
     // For now, return placeholder data
     return {
@@ -1044,7 +1060,7 @@ export class DashboardService {
 
       // Calculate streak up to this date
       let streak = 0;
-      let checkDate = new Date(date);
+      const checkDate = new Date(date);
 
       while (activityDates.has(checkDate.toISOString().split("T")[0])) {
         streak++;

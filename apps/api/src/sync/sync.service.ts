@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
+import { GitHubTokenService } from "../github/services/github-token.service";
 import { Queue } from "bullmq";
 
 @Injectable()
@@ -13,6 +14,7 @@ export class SyncService {
   constructor(
     private prisma: PrismaService,
     private redisService: RedisService,
+    private githubTokenService: GitHubTokenService,
   ) {
     // Initialize queues
     this.githubQueue = new Queue("github-sync", {
@@ -242,7 +244,7 @@ export class SyncService {
       return {
         github: {
           connected: !!user.githubUsername,
-          hasToken: !!user.githubToken,
+          hasToken: await this.githubTokenService.hasToken(userId),
           username: user.githubUsername,
           score: profile.githubScore || 0,
           lastSynced: profile.githubAnalyzedAt,
@@ -287,9 +289,14 @@ export class SyncService {
         throw new Error("User not found");
       }
 
+      // Get encrypted token from secure storage
+      const githubToken = user.githubUsername
+        ? await this.githubTokenService.getToken(userId)
+        : undefined;
+
       return await this.syncUser(userId, {
         githubUsername: user.githubUsername || undefined,
-        githubToken: user.githubToken || undefined,
+        githubToken,
         leetcodeUsername: user.leetcodeUsername || undefined,
         priority: "instant",
       });
@@ -306,27 +313,42 @@ export class SyncService {
   async getQueueStats() {
     try {
       const [githubStats, leetcodeStats, scoreStats] = await Promise.all([
-        {
+        Promise.all([
+          this.githubQueue.getWaiting(),
+          this.githubQueue.getActive(),
+          this.githubQueue.getCompleted(),
+          this.githubQueue.getFailed(),
+        ]).then(([waiting, active, completed, failed]) => ({
           name: "github-sync",
-          waiting: await this.githubQueue.getWaiting(),
-          active: await this.githubQueue.getActive(),
-          completed: await this.githubQueue.getCompleted(),
-          failed: await this.githubQueue.getFailed(),
-        },
-        {
+          waiting,
+          active,
+          completed,
+          failed,
+        })),
+        Promise.all([
+          this.leetcodeQueue.getWaiting(),
+          this.leetcodeQueue.getActive(),
+          this.leetcodeQueue.getCompleted(),
+          this.leetcodeQueue.getFailed(),
+        ]).then(([waiting, active, completed, failed]) => ({
           name: "leetcode-sync",
-          waiting: await this.leetcodeQueue.getWaiting(),
-          active: await this.leetcodeQueue.getActive(),
-          completed: await this.leetcodeQueue.getCompleted(),
-          failed: await this.leetcodeQueue.getFailed(),
-        },
-        {
+          waiting,
+          active,
+          completed,
+          failed,
+        })),
+        Promise.all([
+          this.scoreQueue.getWaiting(),
+          this.scoreQueue.getActive(),
+          this.scoreQueue.getCompleted(),
+          this.scoreQueue.getFailed(),
+        ]).then(([waiting, active, completed, failed]) => ({
           name: "score-calculation",
-          waiting: await this.scoreQueue.getWaiting(),
-          active: await this.scoreQueue.getActive(),
-          completed: await this.scoreQueue.getCompleted(),
-          failed: await this.scoreQueue.getFailed(),
-        },
+          waiting,
+          active,
+          completed,
+          failed,
+        })),
       ]);
 
       return {

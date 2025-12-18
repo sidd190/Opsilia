@@ -10,7 +10,7 @@ describe("GitHub OAuth Flow (e2e)", () => {
   let prisma: PrismaService;
   let githubTokenService: GitHubTokenService;
   let userId: string;
-  let accessToken: string;
+  let _accessToken: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -41,7 +41,7 @@ describe("GitHub OAuth Flow (e2e)", () => {
         role: "DEVELOPER",
       });
 
-    accessToken = signupResponse.body.accessToken;
+    _accessToken = signupResponse.body.accessToken;
     userId = signupResponse.body.user.id;
   });
 

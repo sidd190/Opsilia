@@ -8,9 +8,10 @@ beforeAll(async () => {
   process.env.NODE_ENV = "test";
 
   if (!process.env.DATABASE_URL?.includes("test")) {
-    console.warn(
-      "Warning: Not using test database. Tests may affect production data.",
-    );
+    // Set test database URL if not provided
+    process.env.DATABASE_URL =
+      process.env.DATABASE_URL?.replace(/\/[^/]+$/, "/opsilia_test") ||
+      "postgresql://opsilia:opsilia_dev_password@localhost:5433/opsilia_test";
   }
 
   console.log("Test environment initialized");

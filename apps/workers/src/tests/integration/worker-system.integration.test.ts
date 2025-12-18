@@ -130,6 +130,7 @@ describe("Worker System Integration Tests", () => {
           timestamp: new Date(),
           score: 10,
           category: "commits",
+          externalId: "test-commit-123", // Test external ID
         },
       });
 

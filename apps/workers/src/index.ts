@@ -12,6 +12,7 @@ import { logger } from "./config/logger";
 dotenv.config({ path: "../../.env" });
 
 class WorkerManager {
+  private cleanupInterval: NodeJS.Timeout | null = null;
   private githubWorker: GitHubWorker;
   private leetcodeWorker: LeetCodeWorker;
   private scoreWorker: ScoreWorker;
@@ -35,15 +36,17 @@ class WorkerManager {
     this.startLeaderboardOptimization();
     this.startRetryScheduler();
 
-    logger.info("Workers initialized successfully");
+    logger.debug("Workers initialized successfully");
   }
 
   private async initializeEventDrivenSystem() {
     try {
       await this.eventDrivenWorker.start();
 
-      (global as any).eventDrivenWorker = this.eventDrivenWorker;
-      logger.info("Event-driven system ready for production scale");
+      // Set the exported variable for type-safe access
+      eventDrivenWorker = this.eventDrivenWorker;
+
+      logger.debug("Event-driven system ready for production scale");
     } catch (error: any) {
       logger.error("Failed to initialize event-driven system:", error);
     }
@@ -52,7 +55,7 @@ class WorkerManager {
   private startLeaderboardOptimization() {
     try {
       this.leaderboardJob.start();
-      logger.info("Leaderboard optimization started");
+      logger.debug("Leaderboard optimization started");
     } catch (error: any) {
       logger.error("Failed to start leaderboard optimization:", error);
     }
@@ -61,7 +64,7 @@ class WorkerManager {
   private startRetryScheduler() {
     try {
       this.retryScheduler.start();
-      logger.info("Smart retry scheduler started");
+      logger.debug("Smart retry scheduler started");
     } catch (error: any) {
       logger.error("Failed to start retry scheduler:", error);
     }
@@ -72,6 +75,9 @@ class WorkerManager {
       logger.info(`Received ${signal}, shutting down gracefully...`);
 
       try {
+        if (this.cleanupInterval) {
+          clearInterval(this.cleanupInterval);
+        }
         await Promise.all([
           this.githubWorker.close(),
           this.leetcodeWorker.close(),
@@ -96,7 +102,7 @@ class WorkerManager {
 
   private startPeriodicCleanup() {
     // Clean up old jobs every hour
-    setInterval(
+    this.cleanupInterval = setInterval(
       async () => {
         try {
           await QueueManager.cleanupQueues();
@@ -108,6 +114,9 @@ class WorkerManager {
     ); // 1 hour
   }
 }
+
+// Export for external access (replaces global object mutation)
+export let eventDrivenWorker: EventDrivenWorker | null = null;
 
 // Start the workers
 new WorkerManager();

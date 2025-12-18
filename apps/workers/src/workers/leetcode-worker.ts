@@ -14,6 +14,8 @@ export class LeetCodeWorker {
   constructor() {
     this.leetcodeService = new LeetCodeService();
     this.smartRetry = new SmartRetryService();
+
+    logger.debug("LeetCode worker initialized with proxy support");
     this.worker = new Worker(
       QUEUE_NAMES.LEETCODE_SYNC,
       async (job) => {
@@ -25,17 +27,11 @@ export class LeetCodeWorker {
         );
         const startTime = Date.now();
 
-        // Check if we should attempt processing
-        const shouldAttempt = await this.smartRetry.shouldAttempt(
-          userId,
-          "leetcode",
-        );
-        if (!shouldAttempt.shouldAttempt) {
-          logger.warn(
-            `Skipping LeetCode sync for user ${userId}: ${shouldAttempt.reason}`,
-          );
-          throw new Error(`Retry blocked: ${shouldAttempt.reason}`);
-        }
+        // const shouldAttempt = await this.smartRetry.shouldAttempt(userId, "leetcode");
+        // if (!shouldAttempt.shouldAttempt) {
+        //   logger.warn(`Skipping LeetCode sync for user ${userId}: ${shouldAttempt.reason}`);
+        //   return { success: false, skipped: true, userId, reason: shouldAttempt.reason };
+        // }
 
         try {
           const userTier = isPremium || tier === 0 ? "premium" : "essential";
@@ -149,30 +145,57 @@ export class LeetCodeWorker {
       },
       {
         connection: redis,
-        concurrency: 50,
+        concurrency: parseInt(process.env.LEETCODE_WORKER_CONCURRENCY || "5"), // Reduce concurrency
+        stalledInterval: 30 * 1000, // 30 seconds stall check
+        maxStalledCount: 1, // Max 1 stall before failing
         limiter: {
-          max: 20,
+          max: parseInt(process.env.LEETCODE_WORKER_RATE_LIMIT || "10"), // Reduce rate limit
           duration: 60 * 1000,
         },
       },
     );
 
+    // Add comprehensive debug logging
+    this.worker.on("ready", () => {
+      logger.info("Worker ready");
+    });
+
+    this.worker.on("active", (job) => {
+      logger.debug(`Processing job ${job.id}`);
+    });
+
     this.worker.on("completed", (job) => {
-      logger.debug(
-        `LeetCode job ${job.id} completed for user ${job.data.userId}`,
+      logger.info(
+        ` LeetCode job ${job.id} COMPLETED for user ${job.data.userId} in ${Date.now() - job.processedOn}ms`,
       );
     });
 
     this.worker.on("failed", (job, err) => {
       logger.error(
-        `LeetCode job ${job?.id} failed for user ${job?.data?.userId}:`,
-        err,
+        ` LeetCode job ${job?.id} FAILED for user ${job?.data?.userId}:`,
+        {
+          error: err?.message || "Unknown error",
+          stack: err?.stack,
+          jobData: job?.data,
+          failedReason: job?.failedReason,
+          leetcodeUsername: job?.data?.leetcodeUsername,
+        },
       );
     });
 
     this.worker.on("error", (err) => {
-      logger.error("LeetCode worker error:", err);
+      logger.error(" LeetCode worker ERROR:", {
+        error: err?.message || "Unknown error",
+        stack: err?.stack,
+        name: err?.name,
+      });
     });
+
+    this.worker.on("stalled", (jobId) => {
+      logger.warn(` LeetCode job ${jobId} STALLED`);
+    });
+
+    logger.info(" LeetCode Worker initialized and listening...");
   }
 
   async close(): Promise<void> {

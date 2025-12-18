@@ -22,7 +22,7 @@ export class EmailService {
     const verificationUrl = `${this.frontendUrl}/auth/verify-email?token=${token}`;
 
     const subject = "Verify your email address";
-    const html = this.getVerificationEmailTemplate(
+    const _html = this.getVerificationEmailTemplate(
       name || "User",
       verificationUrl,
     );

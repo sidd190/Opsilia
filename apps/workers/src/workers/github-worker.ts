@@ -3,19 +3,18 @@ import { redis } from "../config/redis";
 import { logger } from "../config/logger";
 import { QUEUE_NAMES, GitHubSyncJob } from "../queues";
 import { GitHubService } from "../services/github.service";
-import { GitHubBatchService } from "../services/github-batch.service";
+
 import { SmartRetryService } from "../services/smart-retry.service";
 import { scoreQueue } from "../queues";
 
 export class GitHubWorker {
   private worker: Worker;
   private githubService: GitHubService;
-  private batchProcessor: GitHubBatchService;
+
   private smartRetry: SmartRetryService;
 
   constructor() {
     this.githubService = new GitHubService();
-    this.batchProcessor = new GitHubBatchService();
     this.smartRetry = new SmartRetryService();
 
     this.worker = new Worker(
@@ -29,17 +28,11 @@ export class GitHubWorker {
         );
         const startTime = Date.now();
 
-        // Check if we should attempt processing
-        const shouldAttempt = await this.smartRetry.shouldAttempt(
-          userId,
-          "github",
-        );
-        if (!shouldAttempt.shouldAttempt) {
-          logger.warn(
-            `Skipping GitHub sync for user ${userId}: ${shouldAttempt.reason}`,
-          );
-          throw new Error(`Retry blocked: ${shouldAttempt.reason}`);
-        }
+        // const shouldAttempt = await this.smartRetry.shouldAttempt(userId, "github");
+        // if (!shouldAttempt.shouldAttempt) {
+        //   logger.warn(`Skipping GitHub sync for user ${userId}: ${shouldAttempt.reason}`);
+        //   return { success: false, skipped: true, userId, reason: shouldAttempt.reason };
+        // }
 
         try {
           const userTier = githubToken ? "premium" : "essential";
@@ -134,30 +127,54 @@ export class GitHubWorker {
       },
       {
         connection: redis,
-        concurrency: 100,
+        concurrency: parseInt(process.env.GITHUB_WORKER_CONCURRENCY || "10"), // Reduce concurrency
+        stalledInterval: 30 * 1000, // 30 seconds stall check
+        maxStalledCount: 1, // Max 1 stall before failing
         limiter: {
-          max: 120,
+          max: parseInt(process.env.GITHUB_WORKER_RATE_LIMIT || "60"), // Reduce rate limit
           duration: 60 * 1000,
         },
       },
     );
 
+    // Add comprehensive debug logging
+    this.worker.on("ready", () => {
+      logger.info("Worker ready");
+    });
+
+    this.worker.on("active", (job) => {
+      logger.debug(`Processing job ${job.id}`);
+    });
+
     this.worker.on("completed", (job) => {
-      logger.debug(
-        `GitHub job ${job.id} completed for user ${job.data.userId}`,
+      logger.info(
+        ` GitHub job ${job.id} COMPLETED for user ${job.data.userId} in ${Date.now() - job.processedOn}ms`,
       );
     });
 
     this.worker.on("failed", (job, err) => {
       logger.error(
-        `GitHub job ${job?.id} failed for user ${job?.data?.userId}:`,
-        err,
+        ` GitHub job ${job?.id} FAILED for user ${job?.data?.userId}:`,
+        {
+          error: err?.message || "Unknown error",
+          stack: err?.stack,
+          jobData: job?.data,
+        },
       );
     });
 
     this.worker.on("error", (err) => {
-      logger.error("GitHub worker error:", err);
+      logger.error(" GitHub worker ERROR:", {
+        error: err?.message || "Unknown error",
+        stack: err?.stack,
+      });
     });
+
+    this.worker.on("stalled", (jobId) => {
+      logger.warn(` GitHub job ${jobId} STALLED`);
+    });
+
+    logger.info(" GitHub Worker initialized and listening...");
   }
 
   async close(): Promise<void> {

@@ -30,6 +30,22 @@ export class RetryManagerService {
     jitter: true,
   };
 
+  /**
+   * Scan for keys matching pattern using SCAN instead of KEYS
+   */
+  private async scanKeys(pattern: string): Promise<string[]> {
+    const keys: string[] = [];
+    let cursor = "0";
+
+    do {
+      const result = await redis.scan(cursor, "MATCH", pattern, "COUNT", 100);
+      cursor = result[0];
+      keys.push(...result[1]);
+    } while (cursor !== "0");
+
+    return keys;
+  }
+
   private readonly platformConfigs: Record<string, RetryConfig> = {
     github: {
       maxAttempts: 8, // More attempts for GitHub due to rate limits
@@ -150,12 +166,15 @@ export class RetryManagerService {
   ): Promise<RetryContext[]> {
     try {
       const pattern = `${this.RETRY_CACHE_KEY}:${platform}:*`;
-      const keys = await redis.keys(pattern);
+      const keys = await this.scanKeys(pattern);
 
       const contexts: RetryContext[] = [];
+      if (keys.length === 0) return contexts;
 
-      for (const key of keys) {
-        const contextData = await redis.get(key);
+      // Use mget for batch retrieval instead of individual gets
+      const values = await redis.mget(...keys);
+
+      for (const contextData of values) {
         if (contextData) {
           const context: RetryContext = JSON.parse(contextData);
           if (
@@ -199,8 +218,8 @@ export class RetryManagerService {
   }> {
     try {
       const [githubKeys, leetcodeKeys, failedUsers] = await Promise.all([
-        redis.keys(`${this.RETRY_CACHE_KEY}:github:*`),
-        redis.keys(`${this.RETRY_CACHE_KEY}:leetcode:*`),
+        this.scanKeys(`${this.RETRY_CACHE_KEY}:github:*`),
+        this.scanKeys(`${this.RETRY_CACHE_KEY}:leetcode:*`),
         redis.smembers(this.FAILED_USERS_KEY),
       ]);
 

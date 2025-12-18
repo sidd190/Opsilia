@@ -54,6 +54,22 @@ export class DashboardProjectionHandler implements EventHandler {
   private readonly PROJECTION_KEY_PREFIX = "projection:dashboard:";
   private readonly GLOBAL_STATS_KEY = "projection:global:stats";
 
+  /**
+   * Scan for keys matching pattern using SCAN instead of KEYS
+   */
+  private async scanKeys(pattern: string): Promise<string[]> {
+    const keys: string[] = [];
+    let cursor = "0";
+
+    do {
+      const result = await redis.scan(cursor, "MATCH", pattern, "COUNT", 100);
+      cursor = result[0];
+      keys.push(...result[1]);
+    } while (cursor !== "0");
+
+    return keys;
+  }
+
   async handle(event: DomainEvent): Promise<void> {
     logger.debug(`Processing dashboard projection for event: ${event.type}`);
 
@@ -321,20 +337,73 @@ export class DashboardProjectionHandler implements EventHandler {
   ): Promise<void> {
     const today = timestamp.toISOString().split("T")[0];
     const streakKey = `streak:${userId}`;
+    const projectionKey = this.getProjectionKey(userId);
 
-    // Add today to streak set
-    pipeline.sadd(streakKey, today);
-    pipeline.expire(streakKey, 86400 * 365); // Keep for 1 year
+    // Use Lua script for atomic streak calculation
+    const luaScript = `
+      local streakKey = KEYS[1]
+      local projectionKey = KEYS[2]
+      local today = ARGV[1]
+      local expiry = ARGV[2]
+      
+      -- Add today to streak set
+      redis.call('SADD', streakKey, today)
+      redis.call('EXPIRE', streakKey, expiry)
+      
+      -- Get all streak dates and sort them
+      local streakDates = redis.call('SMEMBERS', streakKey)
+      table.sort(streakDates)
+      
+      -- Calculate current streak
+      local streak = 0
+      if #streakDates > 0 then
+        -- Check if today is included
+        local todayIncluded = false
+        for i, date in ipairs(streakDates) do
+          if date == today then
+            todayIncluded = true
+            break
+          end
+        end
+        
+        if todayIncluded then
+          streak = 1
+          -- Count backwards from today
+          for i = #streakDates - 1, 1, -1 do
+            local currentDate = streakDates[i + 1]
+            local prevDate = streakDates[i]
+            
+            -- Calculate day difference (simplified for consecutive dates)
+            local currentYear, currentMonth, currentDay = currentDate:match("(%d+)-(%d+)-(%d+)")
+            local prevYear, prevMonth, prevDay = prevDate:match("(%d+)-(%d+)-(%d+)")
+            
+            local currentTime = os.time({year=currentYear, month=currentMonth, day=currentDay})
+            local prevTime = os.time({year=prevYear, month=prevMonth, day=prevDay})
+            local dayDiff = (currentTime - prevTime) / 86400
+            
+            if dayDiff == 1 then
+              streak = streak + 1
+            else
+              break
+            end
+          end
+        end
+      end
+      
+      -- Update streak in projection
+      redis.call('HSET', projectionKey, 'currentStreak', streak)
+      
+      return streak
+    `;
 
-    // Calculate current streak
-    const streakDates = await redis.smembers(streakKey);
-    const sortedDates = streakDates.sort();
-    const currentStreak = this.calculateCurrentStreak(sortedDates);
-
-    pipeline.hset(
-      this.getProjectionKey(userId),
-      "currentStreak",
-      currentStreak,
+    // Execute the Lua script atomically
+    pipeline.eval(
+      luaScript,
+      2,
+      streakKey,
+      projectionKey,
+      today,
+      86400 * 365, // 1 year expiry
     );
   }
 
@@ -378,7 +447,8 @@ export class DashboardProjectionHandler implements EventHandler {
 
     pipeline.hincrby(this.GLOBAL_STATS_KEY, "totalEvents", 1);
     pipeline.hincrby(this.GLOBAL_STATS_KEY, `events:${event.type}`, 1);
-    pipeline.hincrby(this.GLOBAL_STATS_KEY, "activeUsers", 1);
+    // Use HyperLogLog for unique user counting
+    pipeline.pfadd(`${this.GLOBAL_STATS_KEY}:activeUsers`, event.userId);
 
     if (event.metadata.platform) {
       pipeline.hincrby(
@@ -500,7 +570,7 @@ export class DashboardProjectionHandler implements EventHandler {
 
     if (today !== yesterday) {
       // Reset daily counters for all users
-      const userKeys = await redis.keys(`${this.PROJECTION_KEY_PREFIX}*`);
+      const userKeys = await this.scanKeys(`${this.PROJECTION_KEY_PREFIX}*`);
 
       const pipeline = redis.pipeline();
       userKeys.forEach((key) => {

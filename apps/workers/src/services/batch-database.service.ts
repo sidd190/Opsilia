@@ -9,6 +9,7 @@ interface BatchUserProfile {
   leetcodeStats?: any;
   leetcodeScore?: number;
   combinedScore?: number;
+  retryCount?: number;
 }
 
 interface BatchActivity {
@@ -24,15 +25,19 @@ interface BatchActivity {
   category: string;
   difficulty?: string;
   tags: string[];
+  externalId?: string; // Platform-specific ID for deduplication
+  retryCount?: number;
 }
 
 export class BatchDatabaseService {
+  private intervalId: NodeJS.Timeout | null = null;
   private static instance: BatchDatabaseService;
   private profileBatch: BatchUserProfile[] = [];
   private activityBatch: BatchActivity[] = [];
   private batchSize = 50;
   private flushInterval = 5000; // 5 seconds
   private lastFlush = Date.now();
+  private maxRetries = 3;
 
   private constructor() {
     this.startBatchProcessor();
@@ -46,13 +51,21 @@ export class BatchDatabaseService {
   }
 
   private startBatchProcessor(): void {
-    setInterval(() => {
+    this.intervalId = setInterval(() => {
       if (Date.now() - this.lastFlush > this.flushInterval) {
         this.flushBatches().catch((error) => {
           logger.error("Batch flush failed:", error);
         });
       }
     }, 1000);
+  }
+
+  async shutdown(): Promise<void> {
+    if (this.intervalId) {
+      clearInterval(this.intervalId);
+      this.intervalId = null;
+    }
+    await this.forceFlush();
   }
 
   async addProfileUpdate(profile: BatchUserProfile): Promise<void> {
@@ -105,9 +118,8 @@ export class BatchDatabaseService {
     if (this.profileBatch.length === 0) return;
 
     const batch = [...this.profileBatch];
-    this.profileBatch = [];
 
-    logger.info(`🔄 Flushing ${batch.length} profile updates`);
+    logger.info(`Flushing ${batch.length} profile updates`);
 
     try {
       // Group by shard
@@ -128,11 +140,17 @@ export class BatchDatabaseService {
       );
 
       await Promise.all(shardPromises);
-      logger.info(`✅ Successfully flushed ${batch.length} profile updates`);
+      this.profileBatch = this.profileBatch.slice(batch.length);
+      logger.info(`Successfully flushed ${batch.length} profile updates`);
     } catch (error) {
       logger.error("Profile batch flush failed:", error);
-      // Re-add failed items to batch for retry
-      this.profileBatch.unshift(...batch);
+      const retriableItems = batch.filter(
+        (item) => (item.retryCount || 0) < this.maxRetries,
+      );
+      retriableItems.forEach(
+        (item) => (item.retryCount = (item.retryCount || 0) + 1),
+      );
+      //items remain in batch for next flush attempt
     }
   }
 
@@ -184,7 +202,7 @@ export class BatchDatabaseService {
     const batch = [...this.activityBatch];
     this.activityBatch = [];
 
-    logger.info(`🔄 Flushing ${batch.length} activities`);
+    logger.info(`Flushing ${batch.length} activities`);
 
     try {
       // Group by shard
@@ -205,11 +223,17 @@ export class BatchDatabaseService {
       );
 
       await Promise.all(shardPromises);
-      logger.info(`✅ Successfully flushed ${batch.length} activities`);
+      logger.info(`Successfully flushed ${batch.length} activities`);
     } catch (error) {
       logger.error("Activity batch flush failed:", error);
-      // Re-add failed items to batch for retry
-      this.activityBatch.unshift(...batch);
+      // Re-add failed items to batch for retry with retry limit
+      const retriableItems = batch.filter(
+        (item) => (item.retryCount || 0) < this.maxRetries,
+      );
+      retriableItems.forEach(
+        (item) => (item.retryCount = (item.retryCount || 0) + 1),
+      );
+      this.activityBatch.unshift(...retriableItems);
     }
   }
 
@@ -232,6 +256,7 @@ export class BatchDatabaseService {
         category: activity.category,
         difficulty: activity.difficulty,
         tags: activity.tags,
+        externalId: activity.externalId,
         createdAt: new Date(),
       })),
       skipDuplicates: true,

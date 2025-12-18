@@ -1,4 +1,4 @@
-import { redis } from "../config/redis";
+import { redis, CACHE_TTL } from "../config/redis";
 import { logger } from "../config/logger";
 import { DomainEvent, EventType } from "./event-types";
 
@@ -38,7 +38,7 @@ export class EventConsumer {
     }
 
     this.isRunning = true;
-    logger.info(`Starting event consumer: ${this.config.groupName}`);
+    logger.debug(`Starting event consumer: ${this.config.groupName}`);
 
     try {
       // Create consumer groups if they don't exist
@@ -120,9 +120,25 @@ class ConsumerProcess {
     private handlers: Map<EventType, EventHandler[]>,
   ) {}
 
+  /**
+   * Scan for keys matching pattern using SCAN instead of KEYS
+   */
+  private async scanKeys(pattern: string): Promise<string[]> {
+    const keys: string[] = [];
+    let cursor = "0";
+
+    do {
+      const result = await redis.scan(cursor, "MATCH", pattern, "COUNT", 100);
+      cursor = result[0];
+      keys.push(...result[1]);
+    } while (cursor !== "0");
+
+    return keys;
+  }
+
   async start(): Promise<void> {
     this.isRunning = true;
-    logger.info(`Starting consumer process: ${this.name}`);
+    logger.debug(`Starting consumer process: ${this.name}`);
 
     // Run consumer loop
     this.consumeLoop().catch((error) => {
@@ -155,6 +171,9 @@ class ConsumerProcess {
       return;
     }
 
+    // First, try to recover pending messages
+    await this.recoverPendingMessages(streams);
+
     const streamArgs = streams.flatMap((stream) => [stream, ">"]);
 
     try {
@@ -180,10 +199,51 @@ class ConsumerProcess {
     }
   }
 
+  private async recoverPendingMessages(streams: string[]): Promise<void> {
+    for (const stream of streams) {
+      try {
+        // Get pending messages older than 30 seconds
+        const pendingResult = await redis.xpending(
+          stream,
+          this.config.groupName,
+          "-",
+          "+",
+          10,
+        );
+
+        if (pendingResult && pendingResult.length > 1) {
+          const pendingMessages = pendingResult.slice(1);
+
+          for (const [messageId, consumerName, idleTime] of pendingMessages as [
+            string,
+            string,
+            string,
+          ][]) {
+            // Claim messages that have been idle for more than 30 seconds
+            if (parseInt(idleTime) > 30000) {
+              try {
+                await this.retryMessage(stream, messageId);
+                await redis.xack(stream, this.config.groupName, messageId);
+              } catch (error: any) {
+                logger.error(
+                  `Failed to recover pending message ${messageId}:`,
+                  error,
+                );
+              }
+            }
+          }
+        }
+      } catch (error: any) {
+        // Ignore errors in pending recovery to not block normal processing
+        logger.debug(`Pending recovery failed for stream ${stream}:`, error);
+      }
+    }
+  }
+
   private async getStreams(): Promise<string[]> {
     if (this.streamPattern.includes("*")) {
-      // Get matching streams
-      return await redis.keys(this.streamPattern);
+      // Get matching streams using SCAN
+      return await this.scanKeys(this.streamPattern);
     } else {
       // Single stream
       return [this.streamPattern];
@@ -265,7 +325,7 @@ class ConsumerProcess {
     // Get retry count
     const retryKey = `retry:${streamName}:${messageId}`;
     const retryCount = await redis.incr(retryKey);
-    await redis.expire(retryKey, 3600); // 1 hour TTL
+    await redis.expire(retryKey, CACHE_TTL.JOB_TRACKING);
 
     const maxRetries = this.config.maxRetries || 3;
 
@@ -278,7 +338,15 @@ class ConsumerProcess {
       const delay = Math.pow(2, retryCount - 1) * 1000;
       await this.sleep(delay);
 
-      // Don't acknowledge the message, it will be retried
+      // Re-process the message after backoff
+      try {
+        await this.retryMessage(streamName, messageId);
+        // Acknowledge on successful retry
+        await redis.xack(streamName, this.config.groupName, messageId);
+      } catch (retryError: any) {
+        // Retry failed, will be handled in next iteration or by pending recovery
+        logger.error(`Retry failed for message ${messageId}:`, retryError);
+      }
       return;
     }
 
@@ -287,6 +355,26 @@ class ConsumerProcess {
 
     // Acknowledge to remove from pending
     await redis.xack(streamName, this.config.groupName, messageId);
+  }
+
+  private async retryMessage(
+    streamName: string,
+    messageId: string,
+  ): Promise<void> {
+    // Claim the message to re-process it
+    const claimResult = await redis.xclaim(
+      streamName,
+      this.config.groupName,
+      this.config.consumerName,
+      0, // min-idle-time (0 to claim immediately)
+      messageId,
+    );
+
+    if (claimResult && claimResult.length > 0) {
+      const [claimedId, fields] = claimResult[0] as [string, any];
+      const event = this.parseEvent(claimedId, fields);
+      await this.handleEvent(streamName, claimedId, event);
+    }
   }
 
   private async moveToDeadLetterQueue(
