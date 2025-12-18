@@ -13,7 +13,11 @@ module.exports = {
       },
     ],
   },
-  collectCoverageFrom: ["src/**/*.(t|j)s", "!src/**/*.spec.ts", "!**/node_modules/**"],
+  collectCoverageFrom: [
+    "src/**/*.(t|j)s",
+    "!src/**/*.spec.ts",
+    "!**/node_modules/**",
+  ],
   coverageDirectory: "./coverage",
   testEnvironment: "node",
   moduleNameMapper: {
