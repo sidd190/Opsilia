@@ -10,7 +10,7 @@ import { PrismaService } from "../../database/prisma.service";
 describe("GitHubTokenService", () => {
   let service: GitHubTokenService;
   let prismaService: PrismaService;
-  let configService: ConfigService;
+  let _configService: ConfigService;
 
   const mockUserId = "user-123";
   const mockToken = "ghp_test_token_12345";
@@ -48,7 +48,7 @@ describe("GitHubTokenService", () => {
 
     service = module.get<GitHubTokenService>(GitHubTokenService);
     prismaService = module.get<PrismaService>(PrismaService);
-    configService = module.get<ConfigService>(ConfigService);
+    _configService = module.get<ConfigService>(ConfigService);
   });
 
   afterEach(() => {

@@ -8,13 +8,13 @@ import {
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { GitHubTokenService } from "./services/github-token.service";
+import { CACHE_TTL } from "@repo/redis";
 import { Octokit } from "@octokit/rest";
 import { GitHubRepoDto, GitHubReposResponseDto } from "./dto";
 
 @Injectable()
 export class GitHubService {
   private readonly logger = new Logger(GitHubService.name);
-  private readonly CACHE_TTL_SECONDS = 5 * 60; // 5 minutes
 
   constructor(
     private prisma: PrismaService,
@@ -126,7 +126,7 @@ export class GitHubService {
       await this.redisService.set(
         cacheKey,
         JSON.stringify(result),
-        this.CACHE_TTL_SECONDS,
+        CACHE_TTL.GITHUB_REPOS,
       );
       this.logger.debug(`Cached GitHub repos: ${cacheKey}`);
 

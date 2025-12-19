@@ -86,7 +86,7 @@ describe("GitHubController (e2e)", () => {
 
       // Test that query parameters are accepted without validation errors (400)
       // Note: Will return 401 (invalid token) or 200 (if token works), but not 400
-      const response = await request(app.getHttpServer())
+      const _response = await request(app.getHttpServer())
         .get("/api/github/repos?page=1&per_page=10&sort=updated")
         .set("Authorization", `Bearer ${accessToken}`)
         .expect((res) => {

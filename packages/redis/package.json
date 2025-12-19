@@ -1,0 +1,23 @@
+{
+  "name": "@repo/redis",
+  "version": "0.1.0",
+  "description": "Shared Redis configuration and utilities",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "ioredis": "^5.3.2"
+  },
+  "devDependencies": {
+    "@nestjs/common": "^10.4.20",
+    "@types/node": "^20.10.6",
+    "typescript": "^5.6.3"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^10.0.0"
+  }
+}

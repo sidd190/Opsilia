@@ -1,24 +1,10 @@
-import { createHash } from "crypto";
+// Re-export centralized Redis constants
+export { CACHE_TTL, REDIS_KEYS } from "@repo/redis";
 
-export const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
-export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
-
-export const REDIS_KEYS = {
-  // Note: Only one refresh token per user is supported (token rotation).
-  // Each new login/refresh invalidates the previous token for security.
-  // If multi-device support is needed, consider using tokenId similar to sessions.
-  refreshToken: (userId: string) => `refresh_token:${userId}`,
-  session: (userId: string, tokenId: string) => `session:${userId}:${tokenId}`,
-  sessionPattern: (userId: string) => `session:${userId}:*`,
-  // Hash email to avoid storing PII (GDPR/CCPA compliance)
-  loginAttempts: (email: string) => {
-    const emailHash = createHash("sha256")
-      .update(email.toLowerCase().trim())
-      .digest("hex");
-    return `login:attempts:${emailHash}`;
-  },
-  emailVerification: (token: string) => `email_verification:${token}`,
-} as const;
+// Auth-specific TTL constants (using centralized values)
+import { CACHE_TTL } from "@repo/redis";
+export const REFRESH_TOKEN_TTL_SECONDS = CACHE_TTL.REFRESH_TOKEN;
+export const SESSION_TTL_SECONDS = CACHE_TTL.SESSION;
 
 export const DEFAULT_USER_SELECT = {
   id: true,
@@ -31,6 +17,7 @@ export const DEFAULT_USER_SELECT = {
   website: true,
   githubId: true,
   githubUsername: true,
+  leetcodeUsername: true,
   emailVerified: true,
   isActive: true,
   createdAt: true,

@@ -9,6 +9,7 @@ import { PasswordService } from "./services/password.service";
 import { AccountLockoutService } from "./services/account-lockout.service";
 import { EmailVerificationService } from "./services/email-verification.service";
 import { GitHubTokenService } from "../github/services/github-token.service";
+import { SyncService } from "../sync/sync.service";
 
 describe("AuthService", () => {
   let service: AuthService;
@@ -19,7 +20,7 @@ describe("AuthService", () => {
   let accountLockoutService: jest.Mocked<AccountLockoutService>;
   let emailVerificationService: jest.Mocked<EmailVerificationService>;
   let githubTokenService: jest.Mocked<GitHubTokenService>;
-  let redisService: jest.Mocked<RedisService>;
+  let _redisService: jest.Mocked<RedisService>;
 
   const mockUser = {
     id: "user-123",
@@ -69,6 +70,11 @@ describe("AuthService", () => {
       storeToken: jest.fn(),
     };
 
+    const mockSyncService = {
+      syncGitHub: jest.fn(),
+      syncLeetCode: jest.fn(),
+    };
+
     const mockConfigService = {
       get: jest.fn((key: string) => {
         const config: Record<string, string> = {
@@ -99,6 +105,7 @@ describe("AuthService", () => {
           useValue: mockEmailVerificationService,
         },
         { provide: GitHubTokenService, useValue: mockGitHubTokenService },
+        { provide: SyncService, useValue: mockSyncService },
         { provide: ConfigService, useValue: mockConfigService },
         { provide: RedisService, useValue: mockRedisService },
       ],
@@ -111,7 +118,7 @@ describe("AuthService", () => {
     accountLockoutService = module.get(AccountLockoutService);
     emailVerificationService = module.get(EmailVerificationService);
     githubTokenService = module.get(GitHubTokenService);
-    redisService = module.get(RedisService);
+    _redisService = module.get(RedisService);
   });
 
   describe("signup", () => {

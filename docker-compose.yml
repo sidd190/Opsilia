@@ -43,7 +43,7 @@ services:
       TYPESENSE_API_KEY: opsilia_typesense_dev_key
     volumes:
       - typesense_data:/data
-    command: '--data-dir /data --api-key=opsilia_typesense_dev_key --enable-cors'
+    command: "--data-dir /data --api-key=opsilia_typesense_dev_key --enable-cors"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8108/health"]
       interval: 10s
@@ -55,10 +55,18 @@ services:
     container_name: opsilia-mailhog
     restart: unless-stopped
     ports:
-      - "1025:1025"  # SMTP
-      - "8025:8025"  # Web UI
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8025"]
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://localhost:8025",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -68,8 +76,8 @@ services:
     container_name: opsilia-minio
     restart: unless-stopped
     ports:
-      - "9000:9000"  # API
-      - "9001:9001"  # Console
+      - "9000:9000" # API
+      - "9001:9001" # Console
     environment:
       MINIO_ROOT_USER: opsilia
       MINIO_ROOT_PASSWORD: opsilia_minio_dev_password

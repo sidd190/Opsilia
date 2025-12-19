@@ -12,7 +12,7 @@ import {
 describe("JwtService", () => {
   let service: JwtService;
   let nestJwtService: jest.Mocked<NestJwtService>;
-  let configService: jest.Mocked<ConfigService>;
+  let _configService: jest.Mocked<ConfigService>;
   let redisService: jest.Mocked<RedisService>;
 
   const mockAccessToken = "access-token";
@@ -67,7 +67,7 @@ describe("JwtService", () => {
 
     service = module.get<JwtService>(JwtService);
     nestJwtService = module.get(NestJwtService);
-    configService = module.get(ConfigService);
+    _configService = module.get(ConfigService);
     redisService = module.get(RedisService);
   });
 

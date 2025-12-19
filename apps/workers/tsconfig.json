@@ -17,8 +17,16 @@
     "strictBindCallApply": false,
     "forceConsistentCasingInFileNames": false,
     "noFallthroughCasesInSwitch": false,
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    "paths": {
+      "@repo/redis": ["../../packages/redis/src"],
+      "@repo/database": ["../../packages/database/src"],
+      "@repo/core": ["../../packages/core/src"],
+      "@repo/types": ["../../packages/types/src"],
+      "@repo/utils": ["../../packages/utils/src"],
+      "@repo/validators": ["../../packages/validators/src"]
+    }
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist"]
+  "exclude": ["node_modules", "dist", "src/tests/e2e/**/*"]
 }
