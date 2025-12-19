@@ -404,29 +404,33 @@ export class DashboardService {
         overall: {
           rank: profile.leaderboardRank,
           score: profile.combinedScore,
-          percentile: profile.leaderboardRank
-            ? Math.round(
-                ((totalUsers - profile.leaderboardRank) / totalUsers) * 100,
-              )
-            : null,
+          percentile:
+            profile.leaderboardRank && totalUsers > 0
+              ? Math.round(
+                  ((totalUsers - profile.leaderboardRank) / totalUsers) * 100,
+                )
+              : null,
         },
         github: {
           rank: profile.githubRank,
           score: profile.githubScore,
-          percentile: profile.githubRank
-            ? Math.round(
-                ((githubUsers - profile.githubRank) / githubUsers) * 100,
-              )
-            : null,
+          percentile:
+            profile.githubRank && githubUsers > 0
+              ? Math.round(
+                  ((githubUsers - profile.githubRank) / githubUsers) * 100,
+                )
+              : null,
         },
         leetcode: {
           rank: profile.leetcodeRank,
           score: profile.leetcodeScore,
-          percentile: profile.leetcodeRank
-            ? Math.round(
-                ((leetcodeUsers - profile.leetcodeRank) / leetcodeUsers) * 100,
-              )
-            : null,
+          percentile:
+            profile.leetcodeRank && leetcodeUsers > 0
+              ? Math.round(
+                  ((leetcodeUsers - profile.leetcodeRank) / leetcodeUsers) *
+                    100,
+                )
+              : null,
         },
       };
     } catch (error: any) {
@@ -502,8 +506,10 @@ export class DashboardService {
         comparison: {
           totalScore: githubStats.score + leetcodeStats.score,
           activityRatio:
-            githubStats.activities /
-            (githubStats.activities + leetcodeStats.activities),
+            githubStats.activities + leetcodeStats.activities > 0
+              ? githubStats.activities /
+                (githubStats.activities + leetcodeStats.activities)
+              : 0,
           preferredPlatform:
             githubStats.score > leetcodeStats.score ? "github" : "leetcode",
         },
@@ -807,6 +813,8 @@ export class DashboardService {
   }
 
   private calculatePlatformDistribution(activities: any[]) {
+    if (activities.length === 0) return [];
+
     const distribution = new Map<string, number>();
 
     activities.forEach((activity) => {
@@ -822,6 +830,8 @@ export class DashboardService {
   }
 
   private calculateCategoryDistribution(activities: any[]) {
+    if (activities.length === 0) return [];
+
     const distribution = new Map<string, number>();
 
     activities.forEach((activity) => {

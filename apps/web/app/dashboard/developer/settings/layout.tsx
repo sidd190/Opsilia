@@ -65,6 +65,7 @@ const settingsNavItems = [
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"
+        aria-hidden="true"
       >
         <path
           strokeLinecap="round"
@@ -85,13 +86,14 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
         <aside className="w-full lg:w-64 flex-shrink-0">
           <h1 className="text-2xl font-semibold text-white mb-4">Settings</h1>
-          <nav className="space-y-1">
+          <nav className="space-y-1" aria-label="Settings navigation">
             {settingsNavItems.map((item) => {
               const active = pathname === item.href;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? "page" : undefined}
                   className={[
                     "flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors w-full",
                     active
