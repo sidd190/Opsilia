@@ -12,8 +12,8 @@ export function Header() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   return (
-    <header className="bg-[#0d1020] border-b border-gray-800 px-6 py-4 relative z-40">
-      <div className="flex items-center justify-between">
+    <header className="bg-[#0d1020] border-b border-gray-800 px-3 sm:px-4 md:px-6 py-3 sm:py-4 relative z-40">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center">
           <button
             onClick={toggle}
@@ -35,8 +35,8 @@ export function Header() {
           </button>
         </div>
 
-        <div className="flex items-center space-x-4">
-          <div className="w-64">
+        <div className="flex items-center space-x-3 sm:space-x-4">
+          <div className="w-40 sm:w-56 md:w-64">
             <div className="relative">
               <svg
                 className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none z-10"

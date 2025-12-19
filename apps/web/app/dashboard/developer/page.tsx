@@ -78,7 +78,7 @@ export default function DeveloperDashboard() {
             </div>
 
             <div className="hidden lg:grid lg:grid-cols-[23%_3%_44%_3%_19%_8%] xl:grid-cols-[25%_2.5%_42.5%_2.5%_19.5%_8%] gap-0">
-              <div className="bg-gray-900 border-r border-gray-800 p-4 lg:p-6 sticky top-0">
+              <div className="bg-gray-900 border-r border-gray-800 p-4 lg:p-6 sticky top-0 min-h-[calc(100vh-80px)] h-full overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                 <div className="space-y-4">
                   <div className="bg-gray-800 border border-gray-700 rounded-md px-3 py-2">
                     <div className="h-4 bg-gray-700 rounded w-3/4 mx-auto"></div>
@@ -256,7 +256,7 @@ export default function DeveloperDashboard() {
         </div>
 
         <div className="hidden lg:grid lg:grid-cols-[23%_3%_44%_3%_19%_8%] xl:grid-cols-[25%_2.5%_42.5%_2.5%_19.5%_8%] gap-0">
-          <div className="bg-gray-900 border-r border-gray-800 p-4 lg:p-6 sticky top-0">
+          <div className="bg-gray-900 border-r border-gray-800 p-4 lg:p-6 sticky top-0 min-h-[calc(100vh-80px)] h-full overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             <div className="mb-4 lg:mb-6">
               <div className="bg-gray-800 border border-gray-700 rounded-md px-3 py-2 mb-3">
                 <h3 className="text-white font-semibold text-xs lg:text-sm text-center">

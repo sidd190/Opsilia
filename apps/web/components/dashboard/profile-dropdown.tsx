@@ -35,6 +35,9 @@ export function ProfileDropdown() {
   return (
     <div className="relative flex items-center space-x-3" ref={dropdownRef}>
       <button
+        type="button"
+        aria-label="Open user menu"
+        aria-expanded={isDropdownOpen}
         onClick={() => setIsDropdownOpen(!isDropdownOpen)}
         className="flex items-center space-x-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:ring-offset-[#0d1020] rounded-full"
       >
@@ -48,7 +51,11 @@ export function ProfileDropdown() {
 
       {/* Dropdown Menu */}
       {isDropdownOpen && (
-        <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 bg-[#0d1020] rounded-lg shadow-xl border border-gray-800 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[calc(100vh-100px)] overflow-y-auto">
+        <div
+          role="menu"
+          aria-label="User menu"
+          className="absolute right-0 top-full mt-2 w-72 sm:w-80 bg-[#0d1020] rounded-lg shadow-xl border border-gray-800 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[calc(100vh-100px)] overflow-y-auto"
+        >
           {/* User Info Section */}
           <div className="p-4 border-b border-gray-800 bg-[#0a0b14]">
             <div className="flex items-center">
@@ -204,9 +211,9 @@ export function ProfileDropdown() {
           {/* Sign Out */}
           <div className="py-1">
             <button
-              onClick={() => {
+              onClick={async () => {
                 setIsDropdownOpen(false);
-                logout();
+                await logout();
                 router.push("/login");
               }}
               className="flex items-center space-x-3 px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors w-full text-left"

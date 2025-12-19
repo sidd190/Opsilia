@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useEffect } from "react";
+import FocusLock from "react-focus-lock";
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -42,12 +43,17 @@ export function SearchModal({
   if (!isOpen) return null;
 
   return (
-    <>
+    <FocusLock>
       {/* Backdrop */}
       <div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} />
 
       {/* Modal - positioned at top of page */}
-      <div className="fixed top-0 left-1/2 transform -translate-x-1/2 w-full max-w-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search"
+        className="fixed top-0 left-1/2 transform -translate-x-1/2 w-full max-w-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-200"
+      >
         <div className="bg-[#0d1020] border-b border-gray-800 shadow-xl">
           <div className="p-4">
             <div className="relative">
@@ -77,6 +83,6 @@ export function SearchModal({
           </div>
         </div>
       </div>
-    </>
+    </FocusLock>
   );
 }

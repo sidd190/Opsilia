@@ -42,9 +42,6 @@ export default function DeveloperProjectsPage() {
 
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
 
-  // GitHub connection check
-  const isConnected = isGitHubConnected(user);
-
   const handleCreateProject = () => {
     setSelectedProject(null);
     setShowCreateForm(true);
@@ -68,6 +65,9 @@ export default function DeveloperProjectsPage() {
   if (!user) {
     return null;
   }
+
+  // GitHub connection check (after null guard)
+  const isConnected = isGitHubConnected(user);
 
   return (
     <div className="p-6">

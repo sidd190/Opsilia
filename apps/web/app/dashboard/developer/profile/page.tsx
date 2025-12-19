@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { Card, CardContent } from "@repo/ui";
 import { GitHubLogoIcon } from "@radix-ui/react-icons";
@@ -7,10 +8,13 @@ import Link from "next/link";
 
 export default function DeveloperProfilePage() {
   const { user } = useAuth();
+  const [avatarError, setAvatarError] = useState(false);
 
   if (!user) {
     return null;
   }
+
+  const hasValidAvatar = user.avatar && user.avatar.trim() && !avatarError;
 
   return (
     <div className="p-6">
@@ -25,11 +29,12 @@ export default function DeveloperProfilePage() {
           <CardContent className="pt-6">
             <div className="flex items-start gap-6">
               <div className="flex-shrink-0">
-                {user.avatar ? (
+                {hasValidAvatar ? (
                   <img
                     src={user.avatar}
                     alt={user.name || "Profile"}
                     className="w-24 h-24 rounded-full border-2 border-gray-700"
+                    onError={() => setAvatarError(true)}
                   />
                 ) : (
                   <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white text-2xl font-bold">

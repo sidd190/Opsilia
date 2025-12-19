@@ -257,13 +257,13 @@ export class DashboardService {
       }
 
       const [activities, totalCount] = await Promise.all([
-        this.prisma.userActivity.findMany({
+        (this.prisma as any).userActivity.findMany({
           where: whereClause,
           orderBy: { timestamp: "desc" },
           take: filters.limit,
           skip: filters.offset,
         }),
-        this.prisma.userActivity.count({ where: whereClause }),
+        (this.prisma as any).userActivity.count({ where: whereClause }),
       ]);
 
       return {
@@ -297,7 +297,7 @@ export class DashboardService {
       const startDate = new Date();
       startDate.setDate(startDate.getDate() - days);
 
-      const activities = await this.prisma.userActivity.findMany({
+      const activities = await (this.prisma as any).userActivity.findMany({
         where: {
           userId,
           timestamp: { gte: startDate },
@@ -345,7 +345,7 @@ export class DashboardService {
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-      const activities = await this.prisma.userActivity.findMany({
+      const activities = await (this.prisma as any).userActivity.findMany({
         where: {
           userId,
           timestamp: { gte: thirtyDaysAgo },
@@ -556,7 +556,7 @@ export class DashboardService {
       const startDate = new Date(targetYear, 0, 1);
       const endDate = new Date(targetYear, 11, 31);
 
-      const activities = await this.prisma.userActivity.findMany({
+      const activities = await (this.prisma as any).userActivity.findMany({
         where: {
           userId,
           timestamp: {
@@ -669,7 +669,7 @@ export class DashboardService {
   }
 
   private async getTotalActivityCount(userId: string): Promise<number> {
-    return this.prisma.userActivity.count({ where: { userId } });
+    return (this.prisma as any).userActivity.count({ where: { userId } });
   }
 
   private async getAchievementCount(_userId: string): Promise<number> {
@@ -693,7 +693,7 @@ export class DashboardService {
   }
 
   private async getPlatformBreakdown(userId: string) {
-    const breakdown = await this.prisma.userActivity.groupBy({
+    const breakdown = await (this.prisma as any).userActivity.groupBy({
       by: ["platform"],
       where: { userId },
       _count: { platform: true },
@@ -708,7 +708,7 @@ export class DashboardService {
   }
 
   private async getCategoryBreakdown(userId: string) {
-    const breakdown = await this.prisma.userActivity.groupBy({
+    const breakdown = await (this.prisma as any).userActivity.groupBy({
       by: ["category"],
       where: { userId },
       _count: { category: true },
