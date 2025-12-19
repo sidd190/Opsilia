@@ -5,7 +5,7 @@ export function isGitHubConnected(user?: User | null): boolean {
 }
 
 export function extractErrorMessage(
-  error: any,
+  error: unknown,
   defaultMessage = "An error occurred",
 ): string {
   return (
@@ -16,7 +16,7 @@ export function extractErrorMessage(
   );
 }
 
-export function isGitHubConnectionError(error: any): boolean {
+export function isGitHubConnectionError(error: unknown): boolean {
   const errorMessage = extractErrorMessage(error, "").toLowerCase();
   return (
     (errorMessage.includes("github") &&

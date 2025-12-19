@@ -160,7 +160,7 @@ export function useBulkImportFromGitHub() {
         description: `Successfully imported ${result.imported || 0} projects from GitHub!`,
       });
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
       if (isGitHubConnectionError(error)) {
         toast({
           ...GITHUB_CONSTANTS.TOAST.NOT_CONNECTED,

@@ -125,7 +125,7 @@ export function BulkImportDialogue({
       });
       onOpenChange(false);
       setSelectedRepos(new Set());
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (isGitHubConnectionError(error)) {
         toast({
           ...GITHUB_CONSTANTS.TOAST.NOT_CONNECTED,

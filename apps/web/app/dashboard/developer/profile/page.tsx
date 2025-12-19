@@ -30,6 +30,7 @@ export default function DeveloperProfilePage() {
             <div className="flex items-start gap-6">
               <div className="flex-shrink-0">
                 {hasValidAvatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={user.avatar}
                     alt={user.name || "Profile"}

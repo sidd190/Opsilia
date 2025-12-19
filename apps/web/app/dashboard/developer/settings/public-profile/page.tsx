@@ -3,6 +3,16 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { Button, Input, Label } from "@repo/ui";
+import type { User } from "@repo/types";
+
+interface ExtendedUser extends User {
+  twitter?: string;
+  linkedin?: string;
+  social3?: string;
+  social4?: string;
+  pronouns?: string;
+  avatar?: string;
+}
 
 export default function PublicProfileSettingsPage() {
   const { user } = useAuth();
@@ -12,19 +22,20 @@ export default function PublicProfileSettingsPage() {
     bio: user?.bio || "",
     location: user?.location || "",
     socialAccounts: {
-      twitter: (user as any)?.twitter || "",
-      linkedin: (user as any)?.linkedin || "",
-      social3: (user as any)?.social3 || "",
-      social4: (user as any)?.social4 || "",
+      twitter: (user as ExtendedUser)?.twitter || "",
+      linkedin: (user as ExtendedUser)?.linkedin || "",
+      social3: (user as ExtendedUser)?.social3 || "",
+      social4: (user as ExtendedUser)?.social4 || "",
     },
-    pronouns: (user as any)?.pronouns || "",
+    pronouns: (user as ExtendedUser)?.pronouns || "",
     customPronouns: "",
   });
 
   // Sync form data when user loads
   useEffect(() => {
     if (user) {
-      const userPronouns = (user as any).pronouns || "";
+      const extendedUser = user as ExtendedUser;
+      const userPronouns = extendedUser.pronouns || "";
       const isCustom =
         userPronouns &&
         !["he/him", "she/her", "they/them"].includes(userPronouns);
@@ -34,10 +45,10 @@ export default function PublicProfileSettingsPage() {
         bio: user.bio || "",
         location: user.location || "",
         socialAccounts: {
-          twitter: (user as any)?.twitter || "",
-          linkedin: (user as any)?.linkedin || "",
-          social3: (user as any)?.social3 || "",
-          social4: (user as any)?.social4 || "",
+          twitter: extendedUser.twitter || "",
+          linkedin: extendedUser.linkedin || "",
+          social3: extendedUser.social3 || "",
+          social4: extendedUser.social4 || "",
         },
         pronouns: isCustom ? "custom" : userPronouns,
         customPronouns: isCustom ? userPronouns : "",
@@ -52,12 +63,13 @@ export default function PublicProfileSettingsPage() {
       : formData.pronouns;
 
   // Check if form has been modified
-  const originalPronouns = (user as any)?.pronouns || "";
+  const extendedUser = user as ExtendedUser;
+  const originalPronouns = extendedUser?.pronouns || "";
   const originalSocialAccounts = {
-    twitter: (user as any)?.twitter || "",
-    linkedin: (user as any)?.linkedin || "",
-    social3: (user as any)?.social3 || "",
-    social4: (user as any)?.social4 || "",
+    twitter: extendedUser?.twitter || "",
+    linkedin: extendedUser?.linkedin || "",
+    social3: extendedUser?.social3 || "",
+    social4: extendedUser?.social4 || "",
   };
   const hasChanges =
     formData.name !== (user?.name || "") ||
@@ -78,7 +90,8 @@ export default function PublicProfileSettingsPage() {
   };
 
   const handleCancel = () => {
-    const userPronouns = (user as any)?.pronouns || "";
+    const extendedUser = user as ExtendedUser;
+    const userPronouns = extendedUser?.pronouns || "";
     const isCustom =
       userPronouns &&
       !["he/him", "she/her", "they/them"].includes(userPronouns);
@@ -88,10 +101,10 @@ export default function PublicProfileSettingsPage() {
       bio: user?.bio || "",
       location: user?.location || "",
       socialAccounts: {
-        twitter: (user as any)?.twitter || "",
-        linkedin: (user as any)?.linkedin || "",
-        social3: (user as any)?.social3 || "",
-        social4: (user as any)?.social4 || "",
+        twitter: extendedUser.twitter || "",
+        linkedin: extendedUser.linkedin || "",
+        social3: extendedUser.social3 || "",
+        social4: extendedUser.social4 || "",
       },
       pronouns: isCustom ? "custom" : userPronouns,
       customPronouns: isCustom ? userPronouns : "",
@@ -164,7 +177,7 @@ export default function PublicProfileSettingsPage() {
     return null;
   }
 
-  const avatarUrl = (user as any)?.avatar as string | undefined;
+  const avatarUrl = (user as ExtendedUser)?.avatar;
   const hasAvatar = !!avatarUrl && avatarUrl.trim().length > 0;
   const avatarInitial =
     user.name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || "U";
@@ -263,7 +276,7 @@ export default function PublicProfileSettingsPage() {
                   onChange={(e) => handlePronounsChange(e.target.value)}
                   className="w-full rounded-md border border-gray-700 bg-[#050816] px-3 py-2 pr-8 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent appearance-none cursor-pointer"
                 >
-                  <option value="">Don't specify</option>
+                  <option value="">Don&apos;t specify</option>
                   <option value="he/him">he/him</option>
                   <option value="she/her">she/her</option>
                   <option value="they/them">they/them</option>
