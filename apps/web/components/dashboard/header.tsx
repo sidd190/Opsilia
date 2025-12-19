@@ -1,18 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Input, Avatar, AvatarFallback, AvatarImage } from "@repo/ui";
-import { useAuth } from "@/contexts/auth-context";
+import { Input } from "@repo/ui";
 import { useSidebar } from "@/contexts/sidebar-context";
+import { ProfileDropdown } from "./profile-dropdown";
+import { SearchModal } from "./search-modal";
 
 export function Header() {
-  const { user } = useAuth();
   const { toggle } = useSidebar();
   const [searchQuery, setSearchQuery] = useState("");
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   return (
-    <header className="bg-[#0d1020] border-b border-gray-800 px-6 py-4 relative z-40">
-      <div className="flex items-center justify-between">
+    <header className="bg-[#0d1020] border-b border-gray-800 px-3 sm:px-4 md:px-6 py-3 sm:py-4 relative z-40">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center">
           <button
             onClick={toggle}
@@ -34,11 +35,11 @@ export function Header() {
           </button>
         </div>
 
-        <div className="flex-1 flex justify-center px-8">
-          <div className="w-full max-w-md">
+        <div className="flex items-center space-x-3 sm:space-x-4">
+          <div className="w-40 sm:w-56 md:w-64">
             <div className="relative">
               <svg
-                className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400"
+                className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none z-10"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -52,16 +53,15 @@ export function Header() {
               </svg>
               <Input
                 type="text"
-                placeholder="Search projects, repos, problems..."
+                placeholder="Search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 bg-gray-800 border-gray-700 text-white placeholder-gray-400 focus:border-emerald-500 focus:ring-emerald-500/20"
+                onClick={() => setIsSearchOpen(true)}
+                onFocus={() => setIsSearchOpen(true)}
+                className="pl-10 h-9 text-sm bg-gray-800 border-gray-700 text-white placeholder-gray-400 focus:border-emerald-500 focus:ring-emerald-500/20 cursor-pointer"
               />
             </div>
           </div>
-        </div>
-
-        <div className="flex items-center space-x-4">
           <button className="p-2 text-gray-400 hover:text-white transition-colors rounded-lg hover:bg-gray-800">
             <svg
               className="w-6 h-6"
@@ -94,16 +94,16 @@ export function Header() {
             </svg>
           </button>
 
-          <div className="flex items-center space-x-3">
-            <Avatar className="w-8 h-8">
-              <AvatarImage src={user?.avatar} alt={user?.name || "User"} />
-              <AvatarFallback className="bg-emerald-600 text-white text-sm">
-                {user?.name?.charAt(0)?.toUpperCase() || "U"}
-              </AvatarFallback>
-            </Avatar>
-          </div>
+          <ProfileDropdown />
         </div>
       </div>
+
+      <SearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
     </header>
   );
 }

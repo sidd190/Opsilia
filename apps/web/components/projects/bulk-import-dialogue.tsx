@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
@@ -14,9 +15,19 @@ import {
   Badge,
   Spinner,
   useToast,
+  Card,
+  CardContent,
 } from "@repo/ui";
+import { GitHubLogoIcon } from "@radix-ui/react-icons";
 import { githubApi } from "../../lib/api/github";
 import { useBulkImportFromGitHub } from "../../lib/hooks/use-projects";
+import { useAuth } from "@/contexts/auth-context";
+import {
+  isGitHubConnected,
+  isGitHubConnectionError,
+  extractErrorMessage,
+} from "@/lib/utils/github-utils";
+import { GITHUB_CONSTANTS } from "@/lib/utils/github-constants";
 
 interface GitHubRepoItem {
   id: number;
@@ -38,14 +49,23 @@ export function BulkImportDialogue({
   open,
   onOpenChange,
 }: BulkImportDialogueProps) {
+  const { user } = useAuth();
+  const router = useRouter();
   const [selectedRepos, setSelectedRepos] = useState<Set<number>>(new Set());
   const [page, setPage] = useState(1);
   const { toast } = useToast();
 
-  const { data: reposData, isLoading } = useQuery({
+  // Check if GitHub is connected
+  const isConnected = isGitHubConnected(user);
+
+  const {
+    data: reposData,
+    isLoading,
+    error: reposError,
+  } = useQuery({
     queryKey: ["github-repos", page],
     queryFn: () => githubApi.getRepositories({ page, per_page: 20 }),
-    enabled: open,
+    enabled: open && isConnected,
   });
 
   const bulkImportMutation = useBulkImportFromGitHub();
@@ -74,6 +94,16 @@ export function BulkImportDialogue({
   };
 
   const handleImport = async () => {
+    if (!isConnected) {
+      toast({
+        ...GITHUB_CONSTANTS.TOAST.NOT_CONNECTED,
+        variant: "error",
+      });
+      onOpenChange(false);
+      router.push(GITHUB_CONSTANTS.PROFILE_ROUTE);
+      return;
+    }
+
     if (!reposData?.repos || selectedRepos.size === 0) return;
 
     const repositoriesToImport = reposData.repos
@@ -95,12 +125,24 @@ export function BulkImportDialogue({
       });
       onOpenChange(false);
       setSelectedRepos(new Set());
-    } catch {
-      toast({
-        title: "Import Failed",
-        description: "Failed to start bulk import. Please try again.",
-        variant: "error",
-      });
+    } catch (error: unknown) {
+      if (isGitHubConnectionError(error)) {
+        toast({
+          ...GITHUB_CONSTANTS.TOAST.NOT_CONNECTED,
+          variant: "error",
+        });
+        onOpenChange(false);
+        router.push(GITHUB_CONSTANTS.PROFILE_ROUTE);
+      } else {
+        toast({
+          title: "Import Failed",
+          description: extractErrorMessage(
+            error,
+            "Failed to start bulk import. Please try again.",
+          ),
+          variant: "error",
+        });
+      }
     }
   };
 
@@ -109,22 +151,76 @@ export function BulkImportDialogue({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[80vh] overflow-hidden flex flex-col bg-gray-900 border-gray-800">
-        <DialogHeader>
-          <DialogTitle className="text-white">
-            Bulk Import from GitHub
-          </DialogTitle>
+      <DialogContent
+        className="max-w-4xl h-[80vh] overflow-hidden flex flex-col bg-gray-900 border-gray-800 p-0"
+        style={{ display: "flex" }}
+      >
+        <DialogHeader className="flex-shrink-0 px-6 pt-6 pb-4">
+          <DialogTitle className="text-white">Import from GitHub</DialogTitle>
           <DialogDescription className="text-gray-300">
-            Select multiple repositories to import as projects. Only public,
-            non-fork, non-archived repositories are shown.
+            Select single/multiple repositories to import as projects. Only
+            public, non-fork, non-archived repositories are shown.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 overflow-hidden flex flex-col">
-          {isLoading ? (
+        <div className="overflow-hidden flex flex-col px-6 min-h-0">
+          {!isConnected ? (
+            <div className="space-y-6">
+              <Card className="bg-gray-800 border-gray-700">
+                <CardContent className="pt-6">
+                  <div className="text-center space-y-4">
+                    <GitHubLogoIcon className="h-12 w-12 text-white mx-auto" />
+                    <div>
+                      <h3 className="text-white font-semibold mb-2">
+                        {GITHUB_CONSTANTS.TOAST.CONNECTION_REQUIRED.title}
+                      </h3>
+                      <p className="text-white text-sm">
+                        {GITHUB_CONSTANTS.TOAST.CONNECTION_REQUIRED.description}
+                      </p>
+                    </div>
+                    <Button
+                      onClick={() => {
+                        onOpenChange(false);
+                        router.push(GITHUB_CONSTANTS.PROFILE_ROUTE);
+                      }}
+                      className={`w-full ${GITHUB_CONSTANTS.BUTTON_CLASSES}`}
+                    >
+                      <GitHubLogoIcon className="h-4 w-4 mr-2" />
+                      Connect GitHub Account
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          ) : isLoading ? (
             <div className="flex items-center justify-center py-8">
               <Spinner className="w-6 h-6" />
               <span className="ml-2 text-white">Loading repositories...</span>
+            </div>
+          ) : reposError ? (
+            <div className="text-center py-8">
+              <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-6">
+                <h3 className="text-red-400 font-semibold mb-2">
+                  Failed to Load Repositories
+                </h3>
+                <p className="text-gray-300 text-sm mb-4">
+                  {isGitHubConnectionError(reposError)
+                    ? "Your GitHub account appears to be disconnected. Please reconnect to continue."
+                    : "Unable to fetch your GitHub repositories. This might be due to a connection issue or expired permissions."}
+                </p>
+                <div className="flex gap-2 justify-center">
+                  <Button
+                    onClick={() => {
+                      onOpenChange(false);
+                      router.push(GITHUB_CONSTANTS.PROFILE_ROUTE);
+                    }}
+                    className={GITHUB_CONSTANTS.BUTTON_CLASSES}
+                  >
+                    <GitHubLogoIcon className="h-4 w-4 mr-2" />
+                    Reconnect GitHub
+                  </Button>
+                </div>
+              </div>
             </div>
           ) : !reposData ? (
             <div className="text-center py-8 text-red-400">
@@ -135,8 +231,8 @@ export function BulkImportDialogue({
               No repositories found. Make sure your GitHub account is connected.
             </div>
           ) : (
-            <>
-              <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-col h-full min-h-0">
+              <div className="flex items-center justify-between mb-4 flex-shrink-0">
                 <div className="flex gap-2">
                   <Button
                     variant="outline"
@@ -162,7 +258,10 @@ export function BulkImportDialogue({
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto border border-gray-700 rounded-lg bg-gray-800/50">
+              <div
+                className="flex-1 min-h-0 overflow-y-auto border border-gray-700 rounded-lg bg-gray-800/50"
+                style={{ height: 0 }}
+              >
                 <div className="space-y-2 p-4">
                   {repos.map((repo: GitHubRepoItem) => (
                     <div
@@ -204,7 +303,7 @@ export function BulkImportDialogue({
               </div>
 
               {pagination && pagination.total_pages > 1 && (
-                <div className="flex items-center justify-between mt-4">
+                <div className="flex items-center justify-between mt-4 flex-shrink-0">
                   <Button
                     variant="outline"
                     size="sm"
@@ -230,11 +329,11 @@ export function BulkImportDialogue({
                   </Button>
                 </div>
               )}
-            </>
+            </div>
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="flex-shrink-0 px-6 pb-6 pt-4">
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
@@ -253,7 +352,7 @@ export function BulkImportDialogue({
                 Importing...
               </>
             ) : (
-              `Import ${selectedRepos.size} Repository${selectedRepos.size !== 1 ? "ies" : ""}`
+              `Import ${selectedRepos.size} ${selectedRepos.size !== 1 ? "Repositories" : "Repository"}`
             )}
           </Button>
         </DialogFooter>

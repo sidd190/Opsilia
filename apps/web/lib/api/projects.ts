@@ -78,14 +78,6 @@ export const projectsApi = {
     await apiClient.delete(`/projects/${id}`);
   },
 
-  async importFromGitHub(data: ImportGitHubProjectRequest): Promise<Project> {
-    const response = await apiClient.post<Project>(
-      "/projects/import-github",
-      data,
-    );
-    return response.data;
-  },
-
   async importFromGitHubBulk(
     repositories: ImportGitHubProjectRequest[],
   ): Promise<{ imported: number; failed: number }> {

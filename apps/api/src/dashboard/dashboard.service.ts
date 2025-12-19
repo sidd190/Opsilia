@@ -257,13 +257,13 @@ export class DashboardService {
       }
 
       const [activities, totalCount] = await Promise.all([
-        this.prisma.userActivity.findMany({
+        (this.prisma as any).userActivity.findMany({
           where: whereClause,
           orderBy: { timestamp: "desc" },
           take: filters.limit,
           skip: filters.offset,
         }),
-        this.prisma.userActivity.count({ where: whereClause }),
+        (this.prisma as any).userActivity.count({ where: whereClause }),
       ]);
 
       return {
@@ -297,7 +297,7 @@ export class DashboardService {
       const startDate = new Date();
       startDate.setDate(startDate.getDate() - days);
 
-      const activities = await this.prisma.userActivity.findMany({
+      const activities = await (this.prisma as any).userActivity.findMany({
         where: {
           userId,
           timestamp: { gte: startDate },
@@ -345,7 +345,7 @@ export class DashboardService {
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-      const activities = await this.prisma.userActivity.findMany({
+      const activities = await (this.prisma as any).userActivity.findMany({
         where: {
           userId,
           timestamp: { gte: thirtyDaysAgo },
@@ -404,29 +404,33 @@ export class DashboardService {
         overall: {
           rank: profile.leaderboardRank,
           score: profile.combinedScore,
-          percentile: profile.leaderboardRank
-            ? Math.round(
-                ((totalUsers - profile.leaderboardRank) / totalUsers) * 100,
-              )
-            : null,
+          percentile:
+            profile.leaderboardRank && totalUsers > 0
+              ? Math.round(
+                  ((totalUsers - profile.leaderboardRank) / totalUsers) * 100,
+                )
+              : null,
         },
         github: {
           rank: profile.githubRank,
           score: profile.githubScore,
-          percentile: profile.githubRank
-            ? Math.round(
-                ((githubUsers - profile.githubRank) / githubUsers) * 100,
-              )
-            : null,
+          percentile:
+            profile.githubRank && githubUsers > 0
+              ? Math.round(
+                  ((githubUsers - profile.githubRank) / githubUsers) * 100,
+                )
+              : null,
         },
         leetcode: {
           rank: profile.leetcodeRank,
           score: profile.leetcodeScore,
-          percentile: profile.leetcodeRank
-            ? Math.round(
-                ((leetcodeUsers - profile.leetcodeRank) / leetcodeUsers) * 100,
-              )
-            : null,
+          percentile:
+            profile.leetcodeRank && leetcodeUsers > 0
+              ? Math.round(
+                  ((leetcodeUsers - profile.leetcodeRank) / leetcodeUsers) *
+                    100,
+                )
+              : null,
         },
       };
     } catch (error: any) {
@@ -502,8 +506,10 @@ export class DashboardService {
         comparison: {
           totalScore: githubStats.score + leetcodeStats.score,
           activityRatio:
-            githubStats.activities /
-            (githubStats.activities + leetcodeStats.activities),
+            githubStats.activities + leetcodeStats.activities > 0
+              ? githubStats.activities /
+                (githubStats.activities + leetcodeStats.activities)
+              : 0,
           preferredPlatform:
             githubStats.score > leetcodeStats.score ? "github" : "leetcode",
         },
@@ -556,7 +562,7 @@ export class DashboardService {
       const startDate = new Date(targetYear, 0, 1);
       const endDate = new Date(targetYear, 11, 31);
 
-      const activities = await this.prisma.userActivity.findMany({
+      const activities = await (this.prisma as any).userActivity.findMany({
         where: {
           userId,
           timestamp: {
@@ -669,7 +675,7 @@ export class DashboardService {
   }
 
   private async getTotalActivityCount(userId: string): Promise<number> {
-    return this.prisma.userActivity.count({ where: { userId } });
+    return (this.prisma as any).userActivity.count({ where: { userId } });
   }
 
   private async getAchievementCount(_userId: string): Promise<number> {
@@ -693,7 +699,7 @@ export class DashboardService {
   }
 
   private async getPlatformBreakdown(userId: string) {
-    const breakdown = await this.prisma.userActivity.groupBy({
+    const breakdown = await (this.prisma as any).userActivity.groupBy({
       by: ["platform"],
       where: { userId },
       _count: { platform: true },
@@ -708,7 +714,7 @@ export class DashboardService {
   }
 
   private async getCategoryBreakdown(userId: string) {
-    const breakdown = await this.prisma.userActivity.groupBy({
+    const breakdown = await (this.prisma as any).userActivity.groupBy({
       by: ["category"],
       where: { userId },
       _count: { category: true },
@@ -807,6 +813,8 @@ export class DashboardService {
   }
 
   private calculatePlatformDistribution(activities: any[]) {
+    if (activities.length === 0) return [];
+
     const distribution = new Map<string, number>();
 
     activities.forEach((activity) => {
@@ -822,6 +830,8 @@ export class DashboardService {
   }
 
   private calculateCategoryDistribution(activities: any[]) {
+    if (activities.length === 0) return [];
+
     const distribution = new Map<string, number>();
 
     activities.forEach((activity) => {
