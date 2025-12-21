@@ -3,9 +3,12 @@ import {
   Post,
   Get,
   Body,
+  Param,
   UseGuards,
   Request,
   Logger,
+  HttpException,
+  HttpStatus,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -18,6 +21,8 @@ import { RolesGuard } from "../auth/guards/roles.guard";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { SyncService } from "./sync.service";
 import { GitHubTokenService } from "../github/services/github-token.service";
+import { UserTierService } from "./services/user-tier.service";
+import { PrismaService } from "../database/prisma.service";
 
 @ApiTags("sync")
 @Controller("sync")
@@ -29,6 +34,8 @@ export class SyncController {
   constructor(
     private readonly syncService: SyncService,
     private readonly githubTokenService: GitHubTokenService,
+    private readonly userTierService: UserTierService,
+    private readonly prisma: PrismaService,
   ) {}
 
   @Post("github")
@@ -164,6 +171,53 @@ export class SyncController {
     });
   }
 
+  @Post("force-sync/:platform")
+  @ApiOperation({ summary: "Force sync for a specific platform (debug)" })
+  @ApiResponse({
+    status: 200,
+    description: "Force sync triggered successfully",
+  })
+  async forceSync(
+    @Request() req: any,
+    @Param("platform") platform: "github" | "leetcode",
+  ) {
+    const userId = req.user.id;
+    
+    if (platform === "github") {
+      const githubUsername = req.user.githubUsername;
+      if (!githubUsername) {
+        return {
+          success: false,
+          message: "GitHub username not found. Please connect your GitHub account first.",
+        };
+      }
+
+      // Get encrypted token from secure storage
+      const githubToken = await this.githubTokenService.getToken(userId);
+      
+      return await this.syncService.syncGitHub(
+        userId,
+        githubUsername,
+        githubToken,
+        "instant",
+      );
+    } else {
+      const leetcodeUsername = req.user.leetcodeUsername;
+      if (!leetcodeUsername) {
+        return {
+          success: false,
+          message: "LeetCode username not found. Please add your LeetCode username first.",
+        };
+      }
+
+      return await this.syncService.syncLeetCode(
+        userId,
+        leetcodeUsername,
+        "instant",
+      );
+    }
+  }
+
   @Get("status")
   @ApiOperation({ summary: "Get sync status and scores for current user" })
   @ApiResponse({
@@ -185,5 +239,55 @@ export class SyncController {
   })
   async getQueueStats() {
     return await this.syncService.getQueueStats();
+  }
+
+  @Get("debug/:userId")
+  @UseGuards(RolesGuard)
+  @Roles("ADMIN")
+  @ApiOperation({ summary: "Debug sync status for specific user (admin only)" })
+  async debugSyncStatus(@Param("userId") userId: string) {
+    try {
+      const syncStatus = await this.syncService.getUserSyncStatus(userId);
+      
+      // Also get raw database data for comparison
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          email: true,
+          githubUsername: true,
+          leetcodeUsername: true,
+          developerProfile: {
+            select: {
+              githubStats: true,
+              leetcodeStats: true,
+              githubScore: true,
+              leetcodeScore: true,
+              githubAnalyzedAt: true,
+              leetcodeAnalyzedAt: true,
+              githubDataSource: true,
+            },
+          },
+        },
+      });
+
+      const hasGithubToken = await this.githubTokenService.hasToken(userId);
+
+      return {
+        syncStatus,
+        rawDatabaseData: user,
+        hasGithubToken,
+        debug: {
+          timestamp: new Date().toISOString(),
+          userId,
+        },
+      };
+    } catch (error: any) {
+      return {
+        error: error.message,
+        userId,
+        timestamp: new Date().toISOString(),
+      };
+    }
   }
 }

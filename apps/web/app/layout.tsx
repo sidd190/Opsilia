@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import { AuthProvider } from "@/contexts/auth-context";
-import { QueryProvider } from "@/lib/providers/QueryProvider";
-import { Toaster } from "@repo/ui";
+import { ClientProviders } from "./client-providers";
 import "./globals.css";
 
 const inter = Inter({
@@ -24,12 +22,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${inter.variable} font-sans antialiased`}>
-        <QueryProvider>
-          <AuthProvider>
-            {children}
-            <Toaster />
-          </AuthProvider>
-        </QueryProvider>
+        <ClientProviders>
+          {children}
+        </ClientProviders>
       </body>
     </html>
   );

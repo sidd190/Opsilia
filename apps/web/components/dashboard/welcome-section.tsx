@@ -1,6 +1,7 @@
 "use client";
 
 import { Card, CardContent } from "@repo/ui";
+import { useState, useEffect } from "react";
 
 interface WelcomeSectionProps {
   userName: string;
@@ -14,13 +15,39 @@ interface WelcomeSectionProps {
     medium: number;
     hard: number;
   };
+  syncStatus?: any;
 }
 
 export function WelcomeSection({
   userName,
   githubStats,
   leetcodeStats,
+  syncStatus,
 }: WelcomeSectionProps) {
+  const isGitHubConnected = syncStatus?.github?.connected;
+  const isLeetCodeConnected = syncStatus?.leetcode?.connected;
+  const isGitHubSyncing = syncStatus?.github?.needsSync && isGitHubConnected;
+  const isLeetCodeSyncing = syncStatus?.leetcode?.needsSync && isLeetCodeConnected;
+
+  // Keep previous data during updates (progressive loading)
+  const [cachedGithubStats, setCachedGithubStats] = useState(githubStats);
+  const [cachedLeetcodeStats, setCachedLeetcodeStats] = useState(leetcodeStats);
+
+  useEffect(() => {
+    if (githubStats && (githubStats.commits > 0 || githubStats.prs > 0 || githubStats.issues > 0)) {
+      setCachedGithubStats(githubStats);
+    }
+  }, [githubStats]);
+
+  useEffect(() => {
+    if (leetcodeStats && (leetcodeStats.easy > 0 || leetcodeStats.medium > 0 || leetcodeStats.hard > 0)) {
+      setCachedLeetcodeStats(leetcodeStats);
+    }
+  }, [leetcodeStats]);
+
+  const displayGithubStats = cachedGithubStats || githubStats;
+  const displayLeetcodeStats = cachedLeetcodeStats || leetcodeStats;
+
   return (
     <div className="space-y-4 lg:space-y-6 py-4 lg:py-[69px]">
       <div>
@@ -30,7 +57,7 @@ export function WelcomeSection({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
-        <Card className="bg-gray-900 border-gray-800">
+        <Card className="bg-gray-900 border-gray-800 relative">
           <CardContent className="p-6">
             <div className="flex items-center space-x-3 mb-4">
               <div className="w-8 h-8 bg-gray-800 rounded-lg flex items-center justify-center">
@@ -43,24 +70,38 @@ export function WelcomeSection({
                 </svg>
               </div>
               <span className="text-white font-medium">github</span>
+              {!isGitHubConnected && (
+                <span className="text-xs text-gray-500 bg-gray-800 px-2 py-1 rounded">
+                  Not connected
+                </span>
+              )}
+              {isGitHubSyncing && (
+                <span className="text-xs text-blue-400 bg-blue-900/30 px-2 py-1 rounded flex items-center gap-1">
+                  <svg className="animate-spin h-3 w-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Syncing...
+                </span>
+              )}
             </div>
 
             <div className="grid grid-cols-3 gap-4">
               <div className="text-center">
-                <div className="text-2xl font-bold text-white">
-                  {githubStats?.commits || 322}
+                <div className={`text-2xl font-bold text-white ${isGitHubSyncing ? 'opacity-60' : ''}`}>
+                  {isGitHubConnected ? (displayGithubStats?.commits || 0) : "--"}
                 </div>
-                <div className="text-sm text-gray-400">com</div>
+                <div className="text-sm text-gray-400">commits</div>
               </div>
               <div className="text-center">
-                <div className="text-2xl font-bold text-white">
-                  {githubStats?.prs || 48}
+                <div className={`text-2xl font-bold text-white ${isGitHubSyncing ? 'opacity-60' : ''}`}>
+                  {isGitHubConnected ? (displayGithubStats?.prs || 0) : "--"}
                 </div>
                 <div className="text-sm text-gray-400">PRs</div>
               </div>
               <div className="text-center">
-                <div className="text-2xl font-bold text-white">
-                  {githubStats?.issues || 22}
+                <div className={`text-2xl font-bold text-white ${isGitHubSyncing ? 'opacity-60' : ''}`}>
+                  {isGitHubConnected ? (displayGithubStats?.issues || 0) : "--"}
                 </div>
                 <div className="text-sm text-gray-400">issues</div>
               </div>
@@ -68,7 +109,7 @@ export function WelcomeSection({
           </CardContent>
         </Card>
 
-        <Card className="bg-gray-900 border-gray-800">
+        <Card className="bg-gray-900 border-gray-800 relative">
           <CardContent className="p-6">
             <div className="flex items-center space-x-3 mb-4">
               <div className="w-8 h-8 bg-gray-800 rounded-lg flex items-center justify-center">
@@ -82,24 +123,38 @@ export function WelcomeSection({
                 </svg>
               </div>
               <span className="text-white font-medium">leetcode</span>
+              {!isLeetCodeConnected && (
+                <span className="text-xs text-gray-500 bg-gray-800 px-2 py-1 rounded">
+                  Not connected
+                </span>
+              )}
+              {isLeetCodeSyncing && (
+                <span className="text-xs text-orange-400 bg-orange-900/30 px-2 py-1 rounded flex items-center gap-1">
+                  <svg className="animate-spin h-3 w-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Syncing...
+                </span>
+              )}
             </div>
 
             <div className="grid grid-cols-3 gap-4">
               <div className="text-center">
-                <div className="text-2xl font-bold text-green-400">
-                  {leetcodeStats?.easy || 46}
+                <div className={`text-2xl font-bold text-green-400 ${isLeetCodeSyncing ? 'opacity-60' : ''}`}>
+                  {isLeetCodeConnected ? (displayLeetcodeStats?.easy || 0) : "--"}
                 </div>
                 <div className="text-sm text-gray-400">easy</div>
               </div>
               <div className="text-center">
-                <div className="text-2xl font-bold text-yellow-400">
-                  {leetcodeStats?.medium || 55}
+                <div className={`text-2xl font-bold text-yellow-400 ${isLeetCodeSyncing ? 'opacity-60' : ''}`}>
+                  {isLeetCodeConnected ? (displayLeetcodeStats?.medium || 0) : "--"}
                 </div>
                 <div className="text-sm text-gray-400">med</div>
               </div>
               <div className="text-center">
-                <div className="text-2xl font-bold text-red-400">
-                  {leetcodeStats?.hard || 55}
+                <div className={`text-2xl font-bold text-red-400 ${isLeetCodeSyncing ? 'opacity-60' : ''}`}>
+                  {isLeetCodeConnected ? (displayLeetcodeStats?.hard || 0) : "--"}
                 </div>
                 <div className="text-sm text-gray-400">hard</div>
               </div>

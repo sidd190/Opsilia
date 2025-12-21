@@ -14,6 +14,9 @@ importers:
       axios:
         specifier: ^1.13.2
         version: 1.13.2
+      ioredis:
+        specifier: ^5.8.2
+        version: 5.8.2
     devDependencies:
       husky:
         specifier: ^9.1.7

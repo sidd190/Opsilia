@@ -120,6 +120,9 @@ export class AuthService {
     // Reset failed attempts on successful login
     await this.accountLockoutService.resetFailedAttempts(email);
 
+    // Smart sync: only trigger if data is stale
+    await this.triggerSmartLoginSync(user.id);
+
     return this.buildAuthResponse(user);
   }
 
@@ -169,6 +172,9 @@ export class AuthService {
 
     await this.ensureDeveloperProfile(user.id, user.role, "none");
 
+    // Smart sync: only trigger if data is stale
+    await this.triggerSmartLoginSync(user.id);
+
     return this.buildAuthResponse(user);
   }
 
@@ -186,15 +192,22 @@ export class AuthService {
     await this.ensureDeveloperProfile(user.id, user.role, "oauth");
     await this.githubTokenService.storeToken(user.id, githubToken);
 
-    // Store sync trigger data in Redis for the sync service to pick up
+    this.logger.log(
+      `GitHub OAuth completed for user ${user.id}: username=${githubUsername}, hasToken=true`,
+    );
+
+    // GitHub OAuth upgrade: always trigger detailed sync for new OAuth data
     if (githubUsername) {
       this.triggerAutoSync(user.id, githubUsername).catch((error) => {
         this.logger.error(
-          `Auto-sync setup failed for user ${user.id}:`,
+          `OAuth upgrade sync failed for user ${user.id}:`,
           error.message,
         );
       });
     }
+
+    // Also trigger smart sync for other platforms
+    await this.triggerSmartLoginSync(user.id);
 
     return this.buildAuthResponse(user);
   }
@@ -217,19 +230,36 @@ export class AuthService {
         where: { userId },
         data: {
           githubDataSource: "oauth",
-          // We can add a needsSync flag to the schema later
         },
       });
 
-      this.logger.log(
-        `Auto-sync prepared for GitHub user: ${userId} (${githubUsername})`,
-      );
+      // Check if GitHub data is stale or never synced
+      const profile = await this.prisma.developerProfile.findUnique({
+        where: { userId },
+        select: { githubAnalyzedAt: true },
+      });
+
+      const shouldSync = this.shouldTriggerSync(profile?.githubAnalyzedAt);
+
+      if (shouldSync) {
+        const githubToken = await this.githubTokenService.getToken(userId);
+        if (githubToken) {
+          // Trigger detailed GitHub sync for OAuth upgrade
+          await this.triggerPlatformSync("github", userId, githubUsername, githubToken);
+          this.logger.log(
+            `OAuth upgrade sync triggered for GitHub user: ${userId} (${githubUsername})`,
+          );
+        }
+      } else {
+        this.logger.log(
+          `GitHub data is fresh for user ${userId}, skipping OAuth upgrade sync`,
+        );
+      }
     } catch (error) {
       this.logger.error(
-        `Failed to prepare auto-sync for user ${userId}:`,
+        `Failed to trigger auto-sync for user ${userId}:`,
         error,
       );
-      // Don't throw - this is a background operation
     }
   }
 
@@ -327,19 +357,26 @@ export class AuthService {
       // Sanitize and validate usernames
       const updateData: any = {};
       if (githubUsername) {
-        // Additional GitHub username validation
         if (githubUsername.length > 39) {
           throw new ConflictException("GitHub username too long");
         }
         updateData.githubUsername = githubUsername.trim().toLowerCase();
       }
       if (leetcodeUsername) {
-        // Additional LeetCode username validation
         if (leetcodeUsername.length > 50) {
           throw new ConflictException("LeetCode username too long");
         }
         updateData.leetcodeUsername = leetcodeUsername.trim();
       }
+
+      // Get current sync status before updating
+      const currentProfile = await this.prisma.developerProfile.findUnique({
+        where: { userId },
+        select: {
+          githubAnalyzedAt: true,
+          leetcodeAnalyzedAt: true,
+        },
+      });
 
       // Use transaction to ensure data consistency
       await this.prisma.$transaction(async (tx) => {
@@ -353,7 +390,7 @@ export class AuthService {
           await tx.developerProfile.update({
             where: { userId },
             data: {
-              githubDataSource: "username", // User provided username manually
+              githubDataSource: "username",
             },
           });
         }
@@ -365,10 +402,42 @@ export class AuthService {
         `Platforms connected for user ${userId}: GitHub=${!!githubUsername}, LeetCode=${!!leetcodeUsername}`,
       );
 
-      // Trigger sync if requested
+      // Smart sync: only trigger if requested and data is stale
       let syncResult = null;
       if (triggerSync) {
-        syncResult = await this.triggerUserSync(userId);
+        const syncPromises = [];
+
+        // Check if GitHub sync is needed
+        if (githubUsername && this.shouldTriggerSync(currentProfile?.githubAnalyzedAt)) {
+          const githubToken = await this.githubTokenService.getToken(userId);
+          syncPromises.push(
+            this.triggerPlatformSync("github", userId, githubUsername, githubToken)
+          );
+        }
+
+        // Check if LeetCode sync is needed
+        if (leetcodeUsername && this.shouldTriggerSync(currentProfile?.leetcodeAnalyzedAt)) {
+          syncPromises.push(
+            this.triggerPlatformSync("leetcode", userId, leetcodeUsername)
+          );
+        }
+
+        if (syncPromises.length > 0) {
+          const results = await Promise.allSettled(syncPromises);
+          const successful = results.filter((r) => r.status === "fulfilled").length;
+          
+          syncResult = {
+            triggered: successful,
+            total: syncPromises.length,
+            message: `${successful}/${syncPromises.length} platforms synced`,
+          };
+        } else {
+          syncResult = {
+            triggered: 0,
+            total: 0,
+            message: "All platform data is up to date",
+          };
+        }
       }
 
       return {
@@ -498,6 +567,12 @@ export class AuthService {
           githubUsername: true,
           githubToken: true,
           leetcodeUsername: true,
+          developerProfile: {
+            select: {
+              githubAnalyzedAt: true,
+              leetcodeAnalyzedAt: true,
+            },
+          },
         },
       });
 
@@ -507,31 +582,42 @@ export class AuthService {
 
       const syncPromises = [];
 
-      // Trigger GitHub sync if connected
+      // Trigger GitHub sync only if stale or never synced
       if (user.githubUsername) {
-        // Get encrypted token from secure storage
-        const githubToken = await this.githubTokenService.getToken(userId);
-        syncPromises.push(
-          this.triggerPlatformSync(
-            "github",
-            userId,
-            user.githubUsername,
-            githubToken,
-          ),
-        );
+        const shouldSyncGitHub = this.shouldTriggerSync(user.developerProfile?.githubAnalyzedAt);
+        
+        if (shouldSyncGitHub) {
+          const githubToken = await this.githubTokenService.getToken(userId);
+          syncPromises.push(
+            this.triggerPlatformSync(
+              "github",
+              userId,
+              user.githubUsername,
+              githubToken,
+            ),
+          );
+        } else {
+          this.logger.log(`GitHub data is fresh for user ${userId}, skipping sync`);
+        }
       }
 
-      // Trigger LeetCode sync if connected
+      // Trigger LeetCode sync only if stale or never synced
       if (user.leetcodeUsername) {
-        syncPromises.push(
-          this.triggerPlatformSync("leetcode", userId, user.leetcodeUsername),
-        );
+        const shouldSyncLeetCode = this.shouldTriggerSync(user.developerProfile?.leetcodeAnalyzedAt);
+        
+        if (shouldSyncLeetCode) {
+          syncPromises.push(
+            this.triggerPlatformSync("leetcode", userId, user.leetcodeUsername),
+          );
+        } else {
+          this.logger.log(`LeetCode data is fresh for user ${userId}, skipping sync`);
+        }
       }
 
       if (syncPromises.length === 0) {
         return {
-          success: false,
-          message: "No platforms connected to sync",
+          success: true,
+          message: "All platform data is up to date",
         };
       }
 
@@ -540,7 +626,7 @@ export class AuthService {
 
       return {
         success: successful > 0,
-        message: `Sync triggered for ${successful}/${results.length} platforms`,
+        message: `Sync triggered for ${successful}/${results.length} stale platforms`,
         platforms: {
           github: user.githubUsername ? "triggered" : "not_connected",
           leetcode: user.leetcodeUsername ? "triggered" : "not_connected",
@@ -598,6 +684,113 @@ export class AuthService {
     return recommendations;
   }
 
+  async triggerPremiumUpgradeSync(userId: string, platform: "leetcode" | "github") {
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          githubUsername: true,
+          leetcodeUsername: true,
+        },
+      });
+
+      if (!user) {
+        throw new Error("User not found");
+      }
+
+      let result;
+      if (platform === "github" && user.githubUsername) {
+        // Trigger detailed GitHub sync for OAuth upgrade
+        const githubToken = await this.githubTokenService.getToken(userId);
+        result = await this.triggerPlatformSync("github", userId, user.githubUsername, githubToken);
+        
+        this.logger.log(`GitHub premium upgrade sync triggered for user ${userId}`);
+      } else if (platform === "leetcode" && user.leetcodeUsername) {
+        // Trigger detailed LeetCode sync for premium upgrade
+        result = await this.triggerPlatformSync("leetcode", userId, user.leetcodeUsername);
+        
+        this.logger.log(`LeetCode premium upgrade sync triggered for user ${userId}`);
+      } else {
+        return {
+          success: false,
+          message: `${platform} not connected for this user`,
+        };
+      }
+
+      return {
+        success: true,
+        message: `${platform} premium upgrade sync triggered successfully`,
+        jobId: result?.jobId,
+      };
+    } catch (error: any) {
+      this.logger.error(`Failed to trigger premium upgrade sync for user ${userId}:`, error);
+      throw error;
+    }
+  }
+
+  private async triggerSmartLoginSync(userId: string): Promise<void> {
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          githubUsername: true,
+          leetcodeUsername: true,
+          developerProfile: {
+            select: {
+              githubAnalyzedAt: true,
+              leetcodeAnalyzedAt: true,
+            },
+          },
+        },
+      });
+
+      if (!user) return;
+
+      const syncPromises = [];
+
+      // Check GitHub sync need - only if data is stale AND user has username
+      if (user.githubUsername && this.shouldTriggerSync(user.developerProfile?.githubAnalyzedAt)) {
+        const githubToken = await this.githubTokenService.getToken(userId);
+        syncPromises.push(
+          this.triggerPlatformSync("github", userId, user.githubUsername, githubToken)
+        );
+        this.logger.log(`Login sync triggered for GitHub user ${userId} (stale data)`);
+      } else if (user.githubUsername) {
+        this.logger.log(`GitHub data is fresh for user ${userId}, skipping login sync`);
+      }
+
+      // Check LeetCode sync need - only if data is stale AND user has username
+      if (user.leetcodeUsername && this.shouldTriggerSync(user.developerProfile?.leetcodeAnalyzedAt)) {
+        syncPromises.push(
+          this.triggerPlatformSync("leetcode", userId, user.leetcodeUsername)
+        );
+        this.logger.log(`Login sync triggered for LeetCode user ${userId} (stale data)`);
+      } else if (user.leetcodeUsername) {
+        this.logger.log(`LeetCode data is fresh for user ${userId}, skipping login sync`);
+      }
+
+      if (syncPromises.length > 0) {
+        await Promise.allSettled(syncPromises);
+        this.logger.log(`Login sync completed for user ${userId}: ${syncPromises.length} platforms synced`);
+      } else {
+        this.logger.log(`No login sync needed for user ${userId}: all data is fresh or no platforms connected`);
+      }
+    } catch (error) {
+      this.logger.error(`Smart login sync failed for user ${userId}:`, error);
+    }
+  }
+
+  private shouldTriggerSync(lastSynced: Date | null): boolean {
+    if (!lastSynced) {
+      // Never synced - let auto-sync scheduler handle new users
+      // Don't trigger on every login for users who just added usernames
+      return false;
+    }
+    
+    const sixHoursAgo = new Date(Date.now() - 6 * 60 * 60 * 1000);
+    return lastSynced < sixHoursAgo; // Only sync if truly stale (>6 hours)
+  }
+
   private async triggerPlatformSync(
     platform: string,
     userId: string,
@@ -611,13 +804,13 @@ export class AuthService {
           userId,
           username,
           token,
-          "instant",
+          "normal", // Use normal priority to respect cache
         );
       } else if (platform === "leetcode") {
         result = await this.syncService.syncLeetCode(
           userId,
           username,
-          "instant",
+          "normal", // Use normal priority to respect cache
         );
       }
 
