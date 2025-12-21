@@ -106,6 +106,26 @@ export class DashboardController {
     return this.dashboardService.getLeaderboardPosition(req.user.id);
   }
 
+  @Get("leaderboard")
+  @ApiOperation({ summary: "Get leaderboard data" })
+  @ApiResponse({
+    status: 200,
+    description: "Leaderboard data retrieved successfully",
+  })
+  async getLeaderboard(
+    @Request() req,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string,
+    @Query("type") type?: "combined" | "github" | "leetcode"
+  ) {
+    return this.dashboardService.getLeaderboard(
+      req.user.id,
+      parseInt(page || "1"),
+      parseInt(limit || "20"),
+      type || "combined"
+    );
+  }
+
   @Get("skill-breakdown")
   @ApiOperation({ summary: "Get detailed skill breakdown and progress" })
   @ApiResponse({

@@ -12,9 +12,11 @@ import { ProjectsModule } from "./projects/projects.module";
 import { StorageModule } from "./storage/storage.module";
 import { SyncModule } from "./sync/sync.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
+import { ValidationModule } from "./validation/validation.module";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { HealthController } from "./health/health.controller";
 import { LoggerMiddleware } from "./common/middleware/logger.middleware";
+import { ActivityTrackerMiddleware } from "./common/middleware/activity-tracker.middleware";
 import { SessionService } from "./common/services/session.service";
 
 @Module({
@@ -39,6 +41,7 @@ import { SessionService } from "./common/services/session.service";
     StorageModule,
     SyncModule,
     DashboardModule,
+    ValidationModule,
   ],
   controllers: [HealthController],
   providers: [
@@ -47,11 +50,16 @@ import { SessionService } from "./common/services/session.service";
       useClass: JwtAuthGuard,
     },
     SessionService,
+    ActivityTrackerMiddleware,
   ],
-  exports: [SessionService],
+  exports: [SessionService, ActivityTrackerMiddleware],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(LoggerMiddleware).forRoutes("*");
+    consumer
+      .apply(LoggerMiddleware)
+      .forRoutes("*")
+      .apply(ActivityTrackerMiddleware)
+      .forRoutes("*"); // Track activity on all authenticated routes
   }
 }

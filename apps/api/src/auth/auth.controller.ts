@@ -299,7 +299,7 @@ export class AuthController {
   @Throttle({ default: { limit: 3, ttl: 600000 } }) // 3 requests per 10 minutes
   @Post("trigger-sync")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Trigger immediate sync for connected platforms" })
+  @ApiOperation({ summary: "Trigger sync for connected platforms if data is stale" })
   @ApiResponse({
     status: 200,
     description: "Sync triggered successfully",
@@ -309,5 +309,24 @@ export class AuthController {
   async triggerSync(@Request() req) {
     const userId = req.user.id;
     return await this.authService.triggerUserSync(userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 2, ttl: 300000 } }) // 2 requests per 5 minutes
+  @Post("trigger-premium-upgrade-sync")
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Trigger detailed sync after premium upgrade" })
+  @ApiResponse({
+    status: 200,
+    description: "Premium upgrade sync triggered successfully",
+  })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  @ApiResponse({ status: 429, description: "Too many requests" })
+  async triggerPremiumUpgradeSync(
+    @Request() req,
+    @Body() body: { platform: "leetcode" | "github" }
+  ) {
+    const userId = req.user.id;
+    return await this.authService.triggerPremiumUpgradeSync(userId, body.platform);
   }
 }

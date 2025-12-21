@@ -8,6 +8,7 @@ import { QueueManager } from "./utils/queue-manager";
 import { EventDrivenWorker } from "./event-driven-worker";
 import { LeaderboardPrecomputeJob } from "./jobs/leaderboard-precompute.job";
 import { RetrySchedulerJob } from "./jobs/retry-scheduler.job";
+import { AutoSyncSchedulerJob } from "./jobs/auto-sync-scheduler.job";
 import { logger } from "./config/logger";
 
 // Load environment variables
@@ -21,6 +22,7 @@ class WorkerManager {
   private eventDrivenWorker: EventDrivenWorker;
   private leaderboardJob: LeaderboardPrecomputeJob;
   private retryScheduler: RetrySchedulerJob;
+  private autoSyncScheduler: AutoSyncSchedulerJob;
 
   constructor() {
     logger.info("Starting Opsilia Workers");
@@ -31,12 +33,14 @@ class WorkerManager {
     this.eventDrivenWorker = new EventDrivenWorker();
     this.leaderboardJob = new LeaderboardPrecomputeJob();
     this.retryScheduler = new RetrySchedulerJob();
+    this.autoSyncScheduler = new AutoSyncSchedulerJob();
 
     this.setupGracefulShutdown();
     this.startPeriodicCleanup();
     this.initializeEventDrivenSystem();
     this.startLeaderboardOptimization();
     this.startRetryScheduler();
+    this.startAutoSyncScheduler();
 
     logger.debug("Workers initialized successfully");
   }
@@ -72,6 +76,15 @@ class WorkerManager {
     }
   }
 
+  private startAutoSyncScheduler() {
+    try {
+      this.autoSyncScheduler.start();
+      logger.info("🤖 Auto-sync scheduler started - automatic syncing enabled");
+    } catch (error: any) {
+      logger.error("Failed to start auto-sync scheduler:", error);
+    }
+  }
+
   private setupGracefulShutdown() {
     const shutdown = async (signal: string) => {
       logger.info(`Received ${signal}, shutting down gracefully...`);
@@ -89,6 +102,7 @@ class WorkerManager {
 
         this.leaderboardJob.stop();
         this.retryScheduler.stop();
+        this.autoSyncScheduler.stop();
 
         logger.info("All workers and event systems closed successfully");
         process.exit(0);

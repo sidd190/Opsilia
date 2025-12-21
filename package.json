@@ -11,7 +11,10 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,md,json}\"",
     "check-types": "turbo run check-types",
     "prepare": "husky",
-    "pre-commit": "pnpm run lint && pnpm run test && pnpm run check-types && pnpm run format && pnpm run build"
+    "pre-commit": "pnpm run lint && pnpm run test && pnpm run check-types && pnpm run format && pnpm run build",
+    "reset": "node quick-reset.js",
+    "reset:full": "./reset-everything.sh",
+    "start:fresh": "./start-fresh.sh"
   },
   "devDependencies": {
     "husky": "^9.1.7",
@@ -26,6 +29,7 @@
   },
   "dependencies": {
     "@prisma/client": "^5.8.0",
-    "axios": "^1.13.2"
+    "axios": "^1.13.2",
+    "ioredis": "^5.8.2"
   }
 }

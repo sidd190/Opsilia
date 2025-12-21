@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { GitHubTokenService } from "../github/services/github-token.service";
+import { UserTierService } from "./services/user-tier.service";
 import { Queue } from "bullmq";
 
 @Injectable()
@@ -15,6 +16,7 @@ export class SyncService {
     private prisma: PrismaService,
     private redisService: RedisService,
     private githubTokenService: GitHubTokenService,
+    private userTierService: UserTierService,
   ) {
     // Initialize queues
     this.githubQueue = new Queue("github-sync", {
@@ -50,6 +52,69 @@ export class SyncService {
     priority: "instant" | "normal" | "low" = "normal",
   ) {
     try {
+      // Use Redis lock to prevent duplicate syncs
+      const lockKey = `sync_lock:github:${userId}`;
+      const lockValue = Date.now().toString();
+      const lockTTL = 300; // 5 minutes lock
+      
+      // Try to acquire lock - check if key exists first
+      const existingLock = await this.redisService.get(lockKey);
+      if (existingLock) {
+        this.logger.warn(`GitHub sync locked for user ${userId}, existing lock: ${existingLock}`);
+        return {
+          success: false,
+          message: "GitHub sync already in progress",
+          estimatedTime: "Please wait for current sync to complete",
+        };
+      }
+      
+      // Set the lock
+      await this.redisService.set(lockKey, lockValue, lockTTL);
+
+      // Check if there's already an active job for this user
+      const activeJobs = await this.githubQueue.getJobs(['waiting', 'active'], 0, -1);
+      const existingJob = activeJobs.find(job => job.data.userId === userId);
+      
+      if (existingJob) {
+        this.logger.warn(`GitHub sync already in progress for user ${userId}, job: ${existingJob.id}`);
+        return {
+          success: true,
+          jobId: existingJob.id,
+          message: "GitHub sync already in progress",
+          estimatedTime: "Already running",
+        };
+      }
+
+      // Check last sync time to prevent too frequent syncs
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          developerProfile: {
+            select: {
+              githubAnalyzedAt: true,
+            },
+          },
+        },
+      });
+
+      const lastSynced = user?.developerProfile?.githubAnalyzedAt;
+      if (lastSynced && priority !== "instant") {
+        const timeSinceLastSync = Date.now() - lastSynced.getTime();
+        const minInterval = 5 * 60 * 1000; // 5 minutes minimum between syncs
+        
+        if (timeSinceLastSync < minInterval) {
+          const remainingTime = Math.ceil((minInterval - timeSinceLastSync) / 1000 / 60);
+          // Release lock since we're not proceeding
+          await this.redisService.del(lockKey);
+          this.logger.warn(`GitHub sync too frequent for user ${userId}, last synced ${remainingTime}m ago`);
+          return {
+            success: false,
+            message: `Please wait ${remainingTime} more minutes before syncing again`,
+            remainingTime: Math.ceil((minInterval - timeSinceLastSync) / 1000),
+          };
+        }
+      }
+
       const tierMap = {
         instant: 0,
         normal: 1,
@@ -64,10 +129,14 @@ export class SyncService {
           githubToken,
           tier: tierMap[priority],
           forceRefresh: priority === "instant",
+          lockKey, // Pass lock key to worker for cleanup
         },
         {
           priority: tierMap[priority],
           delay: priority === "instant" ? 0 : tierMap[priority] * 1000,
+          jobId: `github-${userId}-${Date.now()}`, // Unique job ID
+          removeOnComplete: 10,
+          removeOnFail: 5,
         },
       );
 
@@ -97,6 +166,69 @@ export class SyncService {
     priority: "instant" | "normal" | "low" = "normal",
   ) {
     try {
+      // Use Redis lock to prevent duplicate syncs
+      const lockKey = `sync_lock:leetcode:${userId}`;
+      const lockValue = Date.now().toString();
+      const lockTTL = 300; // 5 minutes lock
+      
+      // Try to acquire lock - check if key exists first
+      const existingLock = await this.redisService.get(lockKey);
+      if (existingLock) {
+        this.logger.warn(`LeetCode sync locked for user ${userId}, existing lock: ${existingLock}`);
+        return {
+          success: false,
+          message: "LeetCode sync already in progress",
+          estimatedTime: "Please wait for current sync to complete",
+        };
+      }
+      
+      // Set the lock
+      await this.redisService.set(lockKey, lockValue, lockTTL);
+
+      // Check if there's already an active job for this user
+      const activeJobs = await this.leetcodeQueue.getJobs(['waiting', 'active'], 0, -1);
+      const existingJob = activeJobs.find(job => job.data.userId === userId);
+      
+      if (existingJob) {
+        this.logger.warn(`LeetCode sync already in progress for user ${userId}, job: ${existingJob.id}`);
+        return {
+          success: true,
+          jobId: existingJob.id,
+          message: "LeetCode sync already in progress",
+          estimatedTime: "Already running",
+        };
+      }
+
+      // Check last sync time to prevent too frequent syncs
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          developerProfile: {
+            select: {
+              leetcodeAnalyzedAt: true,
+            },
+          },
+        },
+      });
+
+      const lastSynced = user?.developerProfile?.leetcodeAnalyzedAt;
+      if (lastSynced && priority !== "instant") {
+        const timeSinceLastSync = Date.now() - lastSynced.getTime();
+        const minInterval = 10 * 60 * 1000; // 10 minutes minimum between syncs for LeetCode
+        
+        if (timeSinceLastSync < minInterval) {
+          const remainingTime = Math.ceil((minInterval - timeSinceLastSync) / 1000 / 60);
+          // Release lock since we're not proceeding
+          await this.redisService.del(lockKey);
+          this.logger.warn(`LeetCode sync too frequent for user ${userId}, last synced ${remainingTime}m ago`);
+          return {
+            success: false,
+            message: `Please wait ${remainingTime} more minutes before syncing again`,
+            remainingTime: Math.ceil((minInterval - timeSinceLastSync) / 1000),
+          };
+        }
+      }
+
       const tierMap = {
         instant: 0,
         normal: 1,
@@ -110,10 +242,14 @@ export class SyncService {
           leetcodeUsername,
           tier: tierMap[priority],
           forceRefresh: priority === "instant",
+          lockKey, // Pass lock key to worker for cleanup
         },
         {
           priority: tierMap[priority],
           delay: priority === "instant" ? 0 : tierMap[priority] * 1000,
+          jobId: `leetcode-${userId}-${Date.now()}`, // Unique job ID
+          removeOnComplete: 10,
+          removeOnFail: 5,
         },
       );
 
@@ -229,8 +365,8 @@ export class SyncService {
 
       if (!user || !user.developerProfile) {
         return {
-          github: { connected: false, score: 0 },
-          leetcode: { connected: false, score: 0 },
+          github: { connected: false, score: 0, tier: "essential" },
+          leetcode: { connected: false, score: 0, tier: "essential" },
           combined: { score: 0 },
           message: "Profile not found",
         };
@@ -241,26 +377,58 @@ export class SyncService {
       const now = new Date();
       const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
 
+      // Check if there are active jobs in the queue
+      const [githubActiveJobs, leetcodeActiveJobs] = await Promise.all([
+        this.githubQueue.getJobs(['waiting', 'active'], 0, -1),
+        this.leetcodeQueue.getJobs(['waiting', 'active'], 0, -1),
+      ]);
+
+      const hasActiveGithubJob = githubActiveJobs.some(job => job.data.userId === userId);
+      const hasActiveLeetcodeJob = leetcodeActiveJobs.some(job => job.data.userId === userId);
+
+      // Determine GitHub tier
+      const hasGithubToken = await this.githubTokenService.hasToken(userId);
+      const githubTier = hasGithubToken ? "premium" : "essential";
+
+      // Determine LeetCode tier (for now, assume essential unless premium user)
+      const leetcodeTier = "essential"; // This could be enhanced with premium user detection
+
       return {
         github: {
           connected: !!user.githubUsername,
-          hasToken: await this.githubTokenService.hasToken(userId),
+          hasToken: hasGithubToken,
           username: user.githubUsername,
           score: profile.githubScore || 0,
           lastSynced: profile.githubAnalyzedAt,
-          needsSync:
-            !profile.githubAnalyzedAt || profile.githubAnalyzedAt < oneHourAgo,
-          stats: profile.githubStats,
+          needsSync: hasActiveGithubJob || !profile.githubAnalyzedAt || profile.githubAnalyzedAt < oneHourAgo || (hasGithubToken && !profile.githubAnalyzedAt),
+          stats: profile.githubStats || {
+            totalCommits: 0,
+            totalPRs: 0,
+            totalIssues: 0,
+            reviews: 0,
+            stars: 0,
+            activityLevel: "low",
+            primaryLanguage: "Unknown"
+          },
+          tier: githubTier,
         },
         leetcode: {
           connected: !!user.leetcodeUsername,
           username: user.leetcodeUsername,
           score: profile.leetcodeScore || 0,
           lastSynced: profile.leetcodeAnalyzedAt,
-          needsSync:
-            !profile.leetcodeAnalyzedAt ||
-            profile.leetcodeAnalyzedAt < oneHourAgo,
-          stats: profile.leetcodeStats,
+          needsSync: hasActiveLeetcodeJob || !profile.leetcodeAnalyzedAt || profile.leetcodeAnalyzedAt < oneHourAgo,
+          stats: profile.leetcodeStats || {
+            totalSolved: 0,
+            easySolved: 0,
+            mediumSolved: 0,
+            hardSolved: 0,
+            ranking: 0,
+            acceptanceRate: 0,
+            contestRating: 0,
+            badges: 0
+          },
+          tier: leetcodeTier,
         },
         combined: {
           score: profile.combinedScore || 0,

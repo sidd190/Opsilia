@@ -442,6 +442,100 @@ export class DashboardService {
     }
   }
 
+  async getLeaderboard(
+    userId: string,
+    page: number = 1,
+    limit: number = 20,
+    type: "combined" | "github" | "leetcode" = "combined"
+  ) {
+    try {
+      const offset = (page - 1) * limit;
+      
+      // Build the where clause and order by based on type
+      let whereClause: any = {};
+      let orderBy: any = {};
+      
+      if (type === "github") {
+        whereClause = { githubScore: { gt: 0 } };
+        orderBy = { githubScore: "desc" };
+      } else if (type === "leetcode") {
+        whereClause = { leetcodeScore: { gt: 0 } };
+        orderBy = { leetcodeScore: "desc" };
+      } else {
+        whereClause = { combinedScore: { gt: 0 } };
+        orderBy = { combinedScore: "desc" };
+      }
+
+      const [profiles, totalUsers] = await Promise.all([
+        this.prisma.developerProfile.findMany({
+          where: whereClause,
+          include: {
+            user: {
+              select: {
+                name: true,
+                githubUsername: true,
+                leetcodeUsername: true,
+                avatar: true,
+              },
+            },
+          },
+          orderBy,
+          skip: offset,
+          take: limit,
+        }),
+        this.prisma.developerProfile.count({ where: whereClause }),
+      ]);
+
+      const entries = profiles.map((profile, index) => ({
+        userId: profile.userId,
+        name: profile.user.name || "Anonymous",
+        githubUsername: profile.user.githubUsername || undefined,
+        leetcodeUsername: profile.user.leetcodeUsername || undefined,
+        combinedScore: profile.combinedScore || 0,
+        githubScore: profile.githubScore || 0,
+        leetcodeScore: profile.leetcodeScore || 0,
+        rank: offset + index + 1,
+        avatar: profile.user.avatar || undefined,
+      }));
+
+      const totalPages = Math.ceil(totalUsers / limit);
+
+      return {
+        entries,
+        totalUsers,
+        lastUpdated: new Date(),
+        pagination: {
+          page,
+          limit,
+          totalPages,
+          hasNext: page < totalPages,
+          hasPrev: page > 1
+        },
+        type
+      };
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to get leaderboard for user ${userId}:`,
+        error,
+      );
+      
+      // Return empty leaderboard as fallback
+      return {
+        entries: [],
+        totalUsers: 0,
+        lastUpdated: new Date(),
+        pagination: {
+          page: 1,
+          limit,
+          totalPages: 0,
+          hasNext: false,
+          hasPrev: false
+        },
+        type
+      };
+    }
+  }
+
   async getSkillBreakdown(userId: string) {
     const cacheKey = `dashboard:skills:${userId}`;
 
