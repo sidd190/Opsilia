@@ -122,22 +122,26 @@ function AuthCallbackContent() {
         try {
           setStatus("Storing authentication tokens...");
 
-          // Use secure auth storage
+          // Use secure auth storage (single source of truth for tokens)
           authStorage.setTokens({ accessToken, refreshToken });
           localStorage.setItem("user", user);
-
-          document.cookie = `accessToken=${accessToken}; path=/; max-age=${15 * 60}`;
-          document.cookie = `refreshToken=${refreshToken}; path=/; max-age=${7 * 24 * 60 * 60}`;
 
           setStatus("Updating user profile...");
           // Refresh user data to get the latest provider connection info
           await refreshUser();
 
           // Parse user data to check if GitHub was connected
-          const userData = JSON.parse(user);
-          const wasGitHubConnected =
-            userData.githubUsername || userData.githubId;
-          const wasGoogleConnected = userData.googleId;
+          let wasGitHubConnected = false;
+          let wasGoogleConnected = false;
+          try {
+            const userData = JSON.parse(user);
+            wasGitHubConnected =
+              userData.githubUsername || userData.githubId;
+            wasGoogleConnected = userData.googleId;
+          } catch (parseError) {
+            console.error("Failed to parse user data from URL:", parseError);
+            // Continue with default values (false) - authentication still succeeded
+          }
 
           // Check if user came from settings page (stored in sessionStorage)
           const returnTo = sessionStorage.getItem("oauth_return_to");
@@ -209,24 +213,30 @@ function AuthCallbackContent() {
       // Get user data to check if GitHub was connected
       const userData = localStorage.getItem("user");
       if (userData) {
-        const user = JSON.parse(userData);
-        if (user.githubUsername || user.githubId) {
-          setStatus("GitHub connected! Upgrading to premium sync...");
-          // Trigger instant sync for GitHub OAuth users
-          try {
-            const syncResult = await syncApi.triggerInstantSync();
-            if (syncResult.success) {
-              setStatus("Premium sync started! Your data is being upgraded...");
-            } else {
-              setStatus("Connected successfully! Sync will start shortly...");
+        try {
+          const user = JSON.parse(userData);
+          if (user.githubUsername || user.githubId) {
+            setStatus("GitHub connected! Upgrading to premium sync...");
+            // Trigger instant sync for GitHub OAuth users
+            try {
+              const syncResult = await syncApi.triggerInstantSync();
+              if (syncResult.success) {
+                setStatus("Premium sync started! Your data is being upgraded...");
+              } else {
+                setStatus("Connected successfully! Sync will start shortly...");
+              }
+            } catch (syncError: any) {
+              console.error("Sync trigger failed:", syncError);
+              setStatus(
+                "Connected successfully! Please refresh to see updated data.",
+              );
             }
-          } catch (syncError: any) {
-            console.error("Sync trigger failed:", syncError);
-            setStatus(
-              "Connected successfully! Please refresh to see updated data.",
-            );
+          } else {
+            setStatus("Accounts merged successfully! Redirecting...");
           }
-        } else {
+        } catch (parseError) {
+          console.error("Failed to parse user data from localStorage:", parseError);
+          // Continue without sync - merge still succeeded
           setStatus("Accounts merged successfully! Redirecting...");
         }
       } else {

@@ -15,6 +15,9 @@ import { GitHubTokenService } from "../github/services/github-token.service";
 import { SyncService } from "../sync/sync.service";
 import {
   DEFAULT_USER_SELECT,
+  USER_SELECT_MINIMAL,
+  USER_SELECT_PUBLIC,
+  USER_SELECT_FULL,
   DEFAULT_DEVELOPER_PROFILE_DATA,
 } from "./constants/auth.constants";
 import { MergeRequiredException } from "./exceptions/merge-required.exception";
@@ -53,6 +56,8 @@ export class AuthService {
 
     const hashedPassword = await this.passwordService.hashPassword(password);
 
+    // Use public select for signup - user is creating their own account
+    // Sensitive fields will be available via getCurrentUser after authentication
     const user = await this.prisma.user.create({
       data: {
         email,
@@ -81,7 +86,7 @@ export class AuthService {
           },
         }),
       },
-      select: DEFAULT_USER_SELECT,
+      select: USER_SELECT_PUBLIC,
     });
 
     this.logger.log(`User created with ${role} profile: ${user.id}`);
@@ -137,9 +142,10 @@ export class AuthService {
   async refreshToken(refreshToken: string): Promise<AuthResponseDto> {
     const payload = await this.jwtService.validateRefreshToken(refreshToken);
 
+    // Use public select for token refresh - buildAuthResponse doesn't use developerProfile
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: DEFAULT_USER_SELECT,
+      select: USER_SELECT_PUBLIC,
     });
 
     if (!user) {
@@ -156,10 +162,13 @@ export class AuthService {
   }
 
   async getCurrentUser(userId: string) {
+    // Use FULL select for authenticated user's own profile
+    // This includes sensitive fields like resume, expectedSalary, scores
+    // Authorization: User can only access their own data (enforced by JWT guard)
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
-        ...DEFAULT_USER_SELECT,
+        ...USER_SELECT_FULL,
         password: true, // Include password to check if it exists (we won't return the actual value)
       },
     });
@@ -362,10 +371,12 @@ export class AuthService {
       newProvider: "google" | "github";
     };
   }> {
+    // Use public select for OAuth user lookup - we don't need sensitive fields yet
+    // Sensitive fields will be available after successful authentication via getCurrentUser
     const user = await this.prisma.user.findUnique({
       where: { email },
       select: {
-        ...DEFAULT_USER_SELECT,
+        ...USER_SELECT_PUBLIC,
         googleId: true,
         githubId: true,
         password: true,
@@ -375,10 +386,11 @@ export class AuthService {
 
     if (!user) {
       // New user - create account
-      // OAuth providers (Google/GitHub) require email verification, so set emailVerified to true
-      // Default to true if providerEmailVerified is undefined (OAuth providers typically verify emails)
-      const emailVerified = providerEmailVerified ?? true;
+      // Security: Only set emailVerified to true if explicitly verified by provider
+      // Default to false if verification status is missing/undefined (defense in depth)
+      const emailVerified = providerEmailVerified === true;
 
+      // Use public select for OAuth user creation - sensitive fields available via getCurrentUser
       const createdUser = await this.prisma.user.create({
         data: {
           email,
@@ -394,7 +406,7 @@ export class AuthService {
             },
           },
         },
-        select: DEFAULT_USER_SELECT,
+        select: USER_SELECT_PUBLIC,
       });
       this.logger.log(
         `${provider} OAuth user created with profile: ${createdUser.id}, emailVerified: ${emailVerified}`,
@@ -408,9 +420,10 @@ export class AuthService {
 
     if (isProviderLinked) {
       // Provider already linked - return existing user (normal login)
+      // Use public select - sensitive fields available via getCurrentUser
       const freshUser = await this.prisma.user.findUnique({
         where: { id: user.id },
-        select: DEFAULT_USER_SELECT,
+        select: USER_SELECT_PUBLIC,
       });
       return { user: freshUser! };
     }

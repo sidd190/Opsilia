@@ -12,6 +12,12 @@ export interface User {
   website?: string;
   githubId?: string;
   githubUsername?: string;
+  googleId?: string;
+  hasPassword?: boolean;
+  leetcodeUsername?: string;
+  pronouns?: string;
+  twitter?: string;
+  linkedin?: string;
   emailVerified: boolean;
   isActive: boolean;
   createdAt: Date;
@@ -24,7 +30,6 @@ export interface DeveloperProfile {
   title?: string;
   experience?: number;
   skills: string[];
-  languages: string[];
   availability?: string;
   expectedSalary?: number;
   resume?: string;

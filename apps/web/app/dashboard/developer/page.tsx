@@ -143,27 +143,15 @@ export default function DeveloperDashboard() {
   // Extract REAL GitHub repository data from sync status
   const githubRepos = (syncStatus?.github?.stats as any)?.topRepos || [];
 
-  // Debug: Log the actual data structure
-  console.log("🔍 Real GitHub Data:", {
-    topRepos: (syncStatus?.github?.stats as any)?.topRepos,
-    followers: (syncStatus?.github?.stats as any)?.followers,
-    publicRepos: (syncStatus?.github?.stats as any)?.publicRepos,
-    totalStars: (syncStatus?.github?.stats as any)?.totalStars,
-    connected: syncStatus?.github?.connected,
-  });
-
   // Recent projects (latest repositories) - use real data
   const recentProjects = githubRepos.slice(0, 3);
 
   // Top repos by stars - use real data (already sorted by stars in API)
   const topRepos = githubRepos.slice(0, 3);
 
-  // Ensure we show at least 3 items in each section
-  const displayRecentProjects = recentProjects.slice(
-    0,
-    Math.max(3, recentProjects.length),
-  );
-  const displayTopRepos = topRepos.slice(0, Math.max(3, topRepos.length));
+  // Limit display to 3 items in each section
+  const displayRecentProjects = recentProjects.slice(0, 3);
+  const displayTopRepos = topRepos.slice(0, 3);
 
   // GitHub social stats - use REAL data from sync status
   const githubSocialStats = {

@@ -80,11 +80,6 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
   const hasRepository = !!project.repoUrl;
   const isGitHubProject = project.sourceType === "github";
 
-  // Extract owner/repo from GitHub URL for image fallback
-  const githubMatch = project.repoUrl?.match(/github\.com\/([^\/]+)\/([^\/]+)/);
-  const githubOwner = githubMatch ? githubMatch[1] : null;
-  const githubRepo = githubMatch ? githubMatch[2] : null;
-
   // Process README to convert relative image URLs to absolute GitHub URLs
   const processReadmeImages = (
     readme: string,
@@ -106,11 +101,12 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
     let processed = readme.replace(
       /!\[([^\]]*)\]\((?!https?:\/\/|data:)([^\)]+)\)/g,
       (match, alt, path) => {
-        // Skip if already absolute URL or data URI
+        // Skip if already absolute URL, protocol-relative URL, or data URI
         if (
           path.startsWith("http://") ||
           path.startsWith("https://") ||
-          path.startsWith("data:")
+          path.startsWith("data:") ||
+          path.startsWith("//")
         ) {
           return match;
         }
@@ -124,11 +120,12 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
     processed = processed.replace(
       /<img([^>]*)\ssrc=["'](?!https?:\/\/|data:)([^"']+)["']([^>]*)>/gi,
       (match, before, src, after) => {
-        // Skip if already absolute URL or data URI
+        // Skip if already absolute URL, protocol-relative URL, or data URI
         if (
           src.startsWith("http://") ||
           src.startsWith("https://") ||
-          src.startsWith("data:")
+          src.startsWith("data:") ||
+          src.startsWith("//")
         ) {
           return match;
         }
@@ -211,9 +208,9 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
                     rehypePlugins={[rehypeRaw, rehypeHighlight]}
                     components={{
                       // Style code blocks
-                      code: ({ className, children, ...props }: any) => {
+                      code: ({ className, children, inline, ...props }: any) => {
                         const match = /language-(\w+)/.exec(className || "");
-                        const isInline = !match;
+                        const isInline = inline ?? !match;
 
                         // Helper function to extract text from React children (handles objects, arrays, elements)
                         const extractText = (node: any): string => {

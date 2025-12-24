@@ -162,7 +162,6 @@ export default function AccountSettingsPage() {
                 <Button
                   onClick={() => {
                     // TODO: Implement connection flow
-                    console.log("Connect LeetCode");
                   }}
                   className="bg-[#00AA00] text-foreground hover:bg-[#00CC00] flex-shrink-0"
                 >

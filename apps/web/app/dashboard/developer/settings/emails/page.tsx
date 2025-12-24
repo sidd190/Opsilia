@@ -17,6 +17,12 @@ import { useToast } from "@repo/ui";
 import { isGitHubConnected } from "@/lib/utils/github-utils";
 import { authApi } from "@/lib/api/auth";
 
+// Email validation helper
+const isValidEmail = (email: string): boolean => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
+
 export default function EmailSettingsPage() {
   const { user, refreshUser } = useAuth();
   const { toast } = useToast();
@@ -39,14 +45,14 @@ export default function EmailSettingsPage() {
 
   // Check if user logged in via email/password (not GitHub or Google)
   const isEmailPasswordLogin =
-    !isGitHubConnected(user) && !(user as any).googleId;
+    !isGitHubConnected(user) && !user.googleId;
   const isEmailVerified = user.emailVerified ?? false;
   const needsVerification = isEmailPasswordLogin && !isEmailVerified;
 
   // Determine verification method
   const verificationMethod = isGitHubConnected(user)
     ? "GitHub"
-    : (user as any).googleId
+    : user.googleId
       ? "Google"
       : isEmailVerified
         ? "Email"
@@ -116,7 +122,7 @@ export default function EmailSettingsPage() {
   };
 
   const handleAddEmail = async () => {
-    if (!newEmail || !newEmail.includes("@")) {
+    if (!newEmail || !isValidEmail(newEmail)) {
       toast({
         title: "Invalid email",
         description: "Please enter a valid email address.",
@@ -155,7 +161,7 @@ export default function EmailSettingsPage() {
   };
 
   const handleChangeEmail = async () => {
-    if (!changeEmailValue || !changeEmailValue.includes("@")) {
+    if (!changeEmailValue || !isValidEmail(changeEmailValue)) {
       toast({
         title: "Invalid email",
         description: "Please enter a valid email address.",
@@ -259,7 +265,7 @@ export default function EmailSettingsPage() {
                     Verified via GitHub
                   </span>
                 )}
-                {(user as any).googleId && (
+                {user.googleId && (
                   <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-700 text-white">
                     Verified via Google
                   </span>
@@ -322,7 +328,7 @@ export default function EmailSettingsPage() {
                 <p className="text-xs text-foreground/70">
                   {isGitHubConnected(user)
                     ? "This email address is the default for GitHub notifications, such as replies to issues, pull requests, and similar activity."
-                    : (user as any).googleId
+                    : user.googleId
                       ? "This email address is verified through your Google account."
                       : "This email address is verified and can be used for account-related notifications."}
                 </p>
@@ -389,7 +395,11 @@ export default function EmailSettingsPage() {
               <select
                 id="primary-email-select"
                 value={primaryEmail}
-                onChange={(e) => setPrimaryEmail(e.target.value)}
+                onChange={(e) => {
+                  setPrimaryEmail(e.target.value);
+                  // TODO: Implement API call to persist primary email preference
+                  // await emailSettingsApi.updatePrimaryEmail(e.target.value);
+                }}
                 className="w-full px-3 py-2 bg-muted/50 dark:bg-gray-800/50 border border-border rounded-md text-foreground focus:outline-none focus:ring-2 focus:ring-[#00AA00] appearance-none pr-8"
               >
                 <option value={user.email || ""}>
@@ -423,7 +433,7 @@ export default function EmailSettingsPage() {
                   GitHub account
                 </span>
               )}
-              {(user as any).googleId && (
+              {user.googleId && (
                 <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-700 text-white">
                   Google verified
                 </span>
@@ -455,7 +465,11 @@ export default function EmailSettingsPage() {
               <select
                 id="backup-email-select"
                 value={backupEmail}
-                onChange={(e) => setBackupEmail(e.target.value)}
+                onChange={(e) => {
+                  setBackupEmail(e.target.value);
+                  // TODO: Implement API call to persist backup email preference
+                  // await emailSettingsApi.updateBackupEmail(e.target.value);
+                }}
                 className="w-full px-3 py-2 bg-muted/50 dark:bg-gray-800/50 border border-border rounded-md text-foreground focus:outline-none focus:ring-2 focus:ring-[#00AA00] appearance-none pr-8"
               >
                 <option value="Allow all verified emails">
@@ -504,7 +518,12 @@ export default function EmailSettingsPage() {
             <button
               type="button"
               id="email-privacy"
-              onClick={() => setKeepEmailPrivate(!keepEmailPrivate)}
+              onClick={async () => {
+                const newValue = !keepEmailPrivate;
+                setKeepEmailPrivate(newValue);
+                // TODO: Implement API call to persist email privacy preference
+                // await emailSettingsApi.updateEmailPrivacy(newValue);
+              }}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#00AA00] focus:ring-offset-2 ${
                 keepEmailPrivate ? "bg-[#00AA00]" : "bg-gray-600"
               }`}

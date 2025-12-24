@@ -34,16 +34,29 @@ export class MergeRateLimitGuard implements CanActivate {
     const ipAddress = this.extractIpAddress(request);
 
     if (!email && !ipAddress) {
-      // If we can't identify the requester, allow but log
-      this.logger.warn("Merge rate limit check: No email or IP address found");
-      return true;
+      // Security: Reject requests that cannot be identified
+      // This prevents attackers from bypassing rate limits by manipulating headers
+      this.logger.error(
+        "Merge rate limit check: No email or IP address found - rejecting request",
+      );
+      throw new HttpException(
+        {
+          code: "IDENTIFICATION_REQUIRED",
+          message:
+            "Unable to identify request source. Rate limiting cannot be enforced.",
+        },
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
-    // Check rate limits (throws if exceeded)
-    await this.checkRateLimit(email, ipAddress);
+    // Atomically check and increment rate limits (prevents race conditions)
+    if (email) {
+      await this.checkAndIncrementEmailLimit(email);
+    }
 
-    // Increment counters (merge attempt is happening)
-    await this.incrementRateLimit(email, ipAddress);
+    if (ipAddress) {
+      await this.checkAndIncrementIpLimit(ipAddress);
+    }
 
     return true;
   }
@@ -69,106 +82,107 @@ export class MergeRateLimitGuard implements CanActivate {
 
   /**
    * Extract IP address from request
+   * Attempts multiple methods to ensure robust identification
    */
   private extractIpAddress(request: Request): string | null {
     // Check for forwarded IP (from proxy/load balancer)
     const forwarded = request.headers["x-forwarded-for"];
     if (forwarded) {
       const ips = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-      return ips.split(",")[0].trim();
+      const firstIp = ips.split(",")[0].trim();
+      if (firstIp && firstIp !== "unknown") {
+        return firstIp;
+      }
     }
 
     // Check for real IP header
     const realIp = request.headers["x-real-ip"];
-    if (realIp && typeof realIp === "string") {
+    if (realIp && typeof realIp === "string" && realIp !== "unknown") {
       return realIp;
     }
 
+    // Check request.ip (set by Express trust proxy)
+    // Allow localhost addresses (::1 is IPv6 localhost, 127.0.0.1 is IPv4 localhost)
+    if (request.ip && request.ip !== "unknown") {
+      return request.ip;
+    }
+
     // Fallback to socket remote address
-    return request.ip || request.socket.remoteAddress || null;
+    // Allow localhost addresses
+    const socketIp = request.socket.remoteAddress;
+    if (socketIp && socketIp !== "unknown") {
+      return socketIp;
+    }
+
+    // If all methods fail, return null (request will be rejected)
+    return null;
   }
 
   /**
-   * Check rate limits for email and IP without incrementing
-   * Throws HttpException if rate limit exceeded
+   * Atomically check and increment email-based rate limit.
+   * Uses Redis Lua script to prevent race conditions.
+   * Throws HttpException if rate limit exceeded.
    */
-  async checkRateLimit(
-    email: string | null,
-    ipAddress: string | null,
-  ): Promise<void> {
-    // Check email-based rate limit
-    if (email) {
-      const emailKey = `merge:email:${email}`;
-      const emailAttempts = await this.redisService.get(emailKey);
-      const emailCount = emailAttempts ? parseInt(emailAttempts, 10) : 0;
+  private async checkAndIncrementEmailLimit(email: string): Promise<void> {
+    const emailKey = `merge:email:${email}`;
+    const result = await this.redisService.checkAndIncrementRateLimit(
+      emailKey,
+      this.EMAIL_LIMIT,
+      this.EMAIL_TTL,
+    );
 
-      if (emailCount >= this.EMAIL_LIMIT) {
-        const ttl = await this.redisService.ttl(emailKey);
-        this.logger.warn(
-          `Merge rate limit exceeded for email ${email}: ${emailCount}/${this.EMAIL_LIMIT} attempts`,
-        );
-        throw new HttpException(
-          {
-            code: "RATE_LIMIT_EXCEEDED",
-            message: `Too many merge attempts. Please try again in ${Math.ceil(ttl / 60)} minutes.`,
-            retryAfter: ttl,
-            limit: this.EMAIL_LIMIT,
-            window: "1 hour",
-          },
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
-    }
+    if (!result.allowed) {
+      // Handle negative TTL values: -1 (key doesn't exist) or -2 (no expiration)
+      const ttl = result.ttl > 0 ? result.ttl : this.EMAIL_TTL;
+      const retryMinutes = Math.ceil(ttl / 60);
 
-    // Check IP-based rate limit
-    if (ipAddress) {
-      const ipKey = `merge:ip:${ipAddress}`;
-      const ipAttempts = await this.redisService.get(ipKey);
-      const ipCount = ipAttempts ? parseInt(ipAttempts, 10) : 0;
-
-      if (ipCount >= this.IP_LIMIT) {
-        const ttl = await this.redisService.ttl(ipKey);
-        this.logger.warn(
-          `Merge rate limit exceeded for IP ${ipAddress}: ${ipCount}/${this.IP_LIMIT} attempts`,
-        );
-        throw new HttpException(
-          {
-            code: "RATE_LIMIT_EXCEEDED",
-            message: `Too many merge attempts. Please try again in ${Math.ceil(ttl / 3600)} hours.`,
-            retryAfter: ttl,
-            limit: this.IP_LIMIT,
-            window: "24 hours",
-          },
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
+      this.logger.warn(
+        `Merge rate limit exceeded for email: ${result.count}/${this.EMAIL_LIMIT} attempts`,
+      );
+      throw new HttpException(
+        {
+          code: "RATE_LIMIT_EXCEEDED",
+          message: `Too many merge attempts. Please try again in ${retryMinutes} minutes.`,
+          retryAfter: ttl,
+          limit: this.EMAIL_LIMIT,
+          window: "1 hour",
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
   }
 
   /**
-   * Increment rate limit counters for email and IP
-   * Should be called after a merge attempt is logged
+   * Atomically check and increment IP-based rate limit.
+   * Uses Redis Lua script to prevent race conditions.
+   * Throws HttpException if rate limit exceeded.
    */
-  async incrementRateLimit(
-    email: string | null,
-    ipAddress: string | null,
-  ): Promise<void> {
-    if (email) {
-      const emailKey = `merge:email:${email}`;
-      const currentCount = await this.redisService.incr(emailKey);
-      if (currentCount === 1) {
-        // First attempt, set TTL
-        await this.redisService.expire(emailKey, this.EMAIL_TTL);
-      }
-    }
+  private async checkAndIncrementIpLimit(ipAddress: string): Promise<void> {
+    const ipKey = `merge:ip:${ipAddress}`;
+    const result = await this.redisService.checkAndIncrementRateLimit(
+      ipKey,
+      this.IP_LIMIT,
+      this.IP_TTL,
+    );
 
-    if (ipAddress) {
-      const ipKey = `merge:ip:${ipAddress}`;
-      const currentCount = await this.redisService.incr(ipKey);
-      if (currentCount === 1) {
-        // First attempt, set TTL
-        await this.redisService.expire(ipKey, this.IP_TTL);
-      }
+    if (!result.allowed) {
+      // Handle negative TTL values: -1 (key doesn't exist) or -2 (no expiration)
+      const ttl = result.ttl > 0 ? result.ttl : this.IP_TTL;
+      const retryHours = Math.ceil(ttl / 3600);
+
+      this.logger.warn(
+        `Merge rate limit exceeded for IP: ${result.count}/${this.IP_LIMIT} attempts`,
+      );
+      throw new HttpException(
+        {
+          code: "RATE_LIMIT_EXCEEDED",
+          message: `Too many merge attempts. Please try again in ${retryHours} hours.`,
+          retryAfter: ttl,
+          limit: this.IP_LIMIT,
+          window: "24 hours",
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
   }
 

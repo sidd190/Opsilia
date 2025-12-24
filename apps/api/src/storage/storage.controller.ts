@@ -246,6 +246,42 @@ export class StorageController {
     };
   }
 
+  /**
+   * Private helper method to generate presigned URLs
+   * Eliminates code duplication between getDocumentUrl and getImageUrl
+   */
+  private async generatePresignedUrl(
+    fileUrl: string,
+    errorContext: string,
+  ): Promise<{ url: string; expiresIn: number }> {
+    if (!fileUrl) {
+      throw new BadRequestException("File URL is required");
+    }
+
+    try {
+      const fileName = this.storageService.extractFileNameFromUrl(fileUrl);
+      if (!fileName) {
+        throw new BadRequestException("Invalid file URL");
+      }
+
+      const presignedUrl = await this.storageService.getFileUrl(
+        fileName,
+        7 * 24 * 60 * 60,
+      );
+
+      return {
+        url: presignedUrl,
+        expiresIn: 7 * 24 * 60 * 60, // 7 days in seconds
+      };
+    } catch (error) {
+      throw new BadRequestException(
+        error instanceof Error
+          ? error.message
+          : `Failed to generate ${errorContext}`,
+      );
+    }
+  }
+
   @Get("document-url")
   @ApiOperation({ summary: "Get presigned URL for viewing a document" })
   @ApiResponse({
@@ -270,34 +306,7 @@ export class StorageController {
   @ApiResponse({ status: 400, description: "Invalid file URL or path" })
   @ApiResponse({ status: 401, description: "Unauthorized" })
   async getDocumentUrl(@Query("url") fileUrl: string) {
-    if (!fileUrl) {
-      throw new BadRequestException("File URL is required");
-    }
-
-    try {
-      // Extract file name from URL
-      const fileName = this.storageService.extractFileNameFromUrl(fileUrl);
-      if (!fileName) {
-        throw new BadRequestException("Invalid file URL");
-      }
-
-      // Generate presigned URL valid for 7 days
-      const presignedUrl = await this.storageService.getFileUrl(
-        fileName,
-        7 * 24 * 60 * 60,
-      );
-
-      return {
-        url: presignedUrl,
-        expiresIn: 7 * 24 * 60 * 60, // 7 days in seconds
-      };
-    } catch (error) {
-      throw new BadRequestException(
-        error instanceof Error
-          ? error.message
-          : "Failed to generate document URL",
-      );
-    }
+    return this.generatePresignedUrl(fileUrl, "document URL");
   }
 
   @Get("image-url")
@@ -324,32 +333,7 @@ export class StorageController {
   @ApiResponse({ status: 400, description: "Invalid file URL or path" })
   @ApiResponse({ status: 401, description: "Unauthorized" })
   async getImageUrl(@Query("url") fileUrl: string) {
-    if (!fileUrl) {
-      throw new BadRequestException("File URL is required");
-    }
-
-    try {
-      // Extract file name from URL
-      const fileName = this.storageService.extractFileNameFromUrl(fileUrl);
-      if (!fileName) {
-        throw new BadRequestException("Invalid file URL");
-      }
-
-      // Generate presigned URL valid for 7 days
-      const presignedUrl = await this.storageService.getFileUrl(
-        fileName,
-        7 * 24 * 60 * 60,
-      );
-
-      return {
-        url: presignedUrl,
-        expiresIn: 7 * 24 * 60 * 60, // 7 days in seconds
-      };
-    } catch (error) {
-      throw new BadRequestException(
-        error instanceof Error ? error.message : "Failed to generate image URL",
-      );
-    }
+    return this.generatePresignedUrl(fileUrl, "image URL");
   }
 
   @Delete("document")

@@ -12,7 +12,7 @@ import { EmailVerificationService } from "./email-verification.service";
 import { AuditService } from "../../common/services/audit.service";
 import { EmailService } from "../../common/services/email.service";
 import { MergeAction } from "@prisma/client";
-import { DEFAULT_USER_SELECT } from "../constants/auth.constants";
+import { USER_SELECT_PUBLIC } from "../constants/auth.constants";
 
 /**
  * Service for merging OAuth accounts with existing accounts.
@@ -105,7 +105,7 @@ export class AccountMergeService {
     // Check 1: Existing account email must be verified
     if (!existingUser.emailVerified) {
       this.logger.warn(
-        `Merge blocked: Existing account email not verified. User: ${existingUser.id}, Email: ${existingUser.email}`,
+        `Merge blocked: Existing account email not verified. User: ${existingUser.id}`,
       );
       await this.auditService.logAccountMerge(MergeAction.MERGE_FAILED, {
         existingAccountId: existingUser.id,
@@ -129,7 +129,7 @@ export class AccountMergeService {
       tokenData.providerData.email.toLowerCase()
     ) {
       this.logger.warn(
-        `Merge blocked: Email mismatch. Existing: ${existingUser.email}, OAuth: ${tokenData.providerData.email}`,
+        `Merge blocked: Email mismatch. User: ${existingUser.id}, Provider: ${tokenData.newProvider}`,
       );
       await this.auditService.logAccountMerge(MergeAction.MERGE_FAILED, {
         existingAccountId: existingUser.id,
@@ -143,8 +143,7 @@ export class AccountMergeService {
       });
       throw new UnauthorizedException(
         "Email addresses do not match. Cannot proceed with merge. " +
-          `Existing account email: ${existingUser.email}, ` +
-          `${tokenData.newProvider === "google" ? "Google" : "GitHub"} email: ${tokenData.providerData.email}`,
+          "Please ensure you are using the same email address for both accounts.",
       );
     }
 
@@ -159,7 +158,7 @@ export class AccountMergeService {
 
     if (!providerVerified) {
       this.logger.warn(
-        `Merge blocked: OAuth provider email not verified. Provider: ${tokenData.newProvider}, Email: ${tokenData.providerData.email}`,
+        `Merge blocked: OAuth provider email not verified. User: ${existingUser.id}, Provider: ${tokenData.newProvider}`,
       );
       await this.auditService.logAccountMerge(MergeAction.MERGE_FAILED, {
         existingAccountId: existingUser.id,
@@ -179,8 +178,7 @@ export class AccountMergeService {
 
     this.logger.log(
       `All verification checks passed for merge: User ${existingUser.id}, ` +
-        `Email: ${existingUser.email}, Provider: ${tokenData.newProvider}, ` +
-        `Provider Verified: ${providerVerified}`,
+        `Provider: ${tokenData.newProvider}, Provider Verified: ${providerVerified}`,
     );
 
     // 5. Log merge attempt BEFORE transaction (critical for security audit)
@@ -212,11 +210,11 @@ export class AccountMergeService {
     try {
       mergeResult = await this.prisma.$transaction(
         async (tx) => {
-          // Get full user data for merge
+          // Get user data for merge - use public select (sensitive fields not needed for merge operation)
           const fullExistingUser = await tx.user.findUnique({
             where: { id: tokenData.existingUserId },
             select: {
-              ...DEFAULT_USER_SELECT,
+              ...USER_SELECT_PUBLIC,
               googleId: true,
               githubId: true,
               password: true,
@@ -261,11 +259,11 @@ export class AccountMergeService {
           // These can be synced later through the normal OAuth login flow
           // after the merge is complete.
 
-          // Update user with merged data
+          // Update user with merged data - use public select
           const mergedUser = await tx.user.update({
             where: { id: fullExistingUser.id },
             data: mergeData,
-            select: DEFAULT_USER_SELECT,
+            select: USER_SELECT_PUBLIC,
           });
 
           // Get existing providers for return value
@@ -339,19 +337,15 @@ export class AccountMergeService {
       });
 
     // 9. Invalidate token (single-use) - moved outside transaction since it's Redis
-    await this.mergeTokenService.invalidateToken(mergeToken).catch((error) => {
-      this.logger.error(
-        `Failed to invalidate merge token: ${error.message}. Token may still be valid.`,
-      );
-      // Don't throw - token invalidation failure shouldn't block merge
-    });
+    // SECURITY: Token invalidation is critical - retry on failure to prevent token reuse
+    await this.invalidateTokenWithRetry(mergeToken, 3);
 
     this.logger.log(
       `Account merge successful: User ${mergeResult.fullExistingUser.id}, ` +
         `Provider: ${tokenData.newProvider}, ` +
         `Existing providers: ${mergeResult.existingProviders.join(", ")}, ` +
         `New providers: ${[...mergeResult.existingProviders, tokenData.newProvider].join(", ")}, ` +
-        `Email: ${mergeResult.mergedUser.email}, Email Verified: ${mergeResult.mergedUser.emailVerified}`,
+        `Email Verified: ${mergeResult.mergedUser.emailVerified}`,
     );
 
     // 10. Send notification email ONLY if merge succeeded
@@ -375,6 +369,62 @@ export class AccountMergeService {
     }
 
     return mergeResult.mergedUser;
+  }
+
+  /**
+   * Invalidate merge token with retry mechanism
+   * SECURITY: Token invalidation is critical to prevent token reuse
+   * Retries up to maxRetries times with exponential backoff
+   */
+  private async invalidateTokenWithRetry(
+    mergeToken: string,
+    maxRetries: number = 3,
+  ): Promise<void> {
+    let lastError: Error | null = null;
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        await this.mergeTokenService.invalidateToken(mergeToken);
+        // Success - token invalidated
+        if (attempt > 1) {
+          this.logger.warn(
+            `Merge token invalidated after ${attempt} attempts (retry successful)`,
+          );
+        }
+        return;
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error(String(error));
+        const isLastAttempt = attempt === maxRetries;
+
+        if (isLastAttempt) {
+          // CRITICAL: All retries failed - log as security alert
+          this.logger.error(
+            `CRITICAL SECURITY: Failed to invalidate merge token after ${maxRetries} attempts. ` +
+              `Token may still be valid and reusable. Error: ${lastError.message}. ` +
+              `This requires immediate attention. Token: ${mergeToken.substring(0, 8)}...`,
+          );
+          // Log to application logs as backup audit trail
+          this.logger.log(
+            `[SECURITY ALERT] TOKEN_INVALIDATION_FAILED: ` +
+              `Token: ${mergeToken.substring(0, 8)}..., ` +
+              `Attempts: ${maxRetries}, ` +
+              `Timestamp: ${new Date().toISOString()}`,
+          );
+        } else {
+          // Retry with exponential backoff
+          const delayMs = Math.min(1000 * Math.pow(2, attempt - 1), 5000); // Max 5 seconds
+          this.logger.warn(
+            `Failed to invalidate merge token (attempt ${attempt}/${maxRetries}): ${lastError.message}. ` +
+              `Retrying in ${delayMs}ms...`,
+          );
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+        }
+      }
+    }
+
+    // If we get here, all retries failed
+    // Don't throw - merge already succeeded, but this is logged as critical security issue
+    // The token will expire naturally based on its TTL, but this is not ideal
   }
 
   /**

@@ -86,7 +86,7 @@ export default function AppearanceSettingsPage() {
               />
             </svg>
             <h3 className="text-lg font-medium text-foreground">Light theme</h3>
-            {themeMode === "light" && (
+            {(themeMode === "light" || (themeMode === "system" && !isDark)) && (
               <span className="bg-blue-600 text-white text-xs font-medium px-2 py-0.5 rounded">
                 Active
               </span>

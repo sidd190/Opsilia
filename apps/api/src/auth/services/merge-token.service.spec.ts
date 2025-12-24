@@ -31,6 +31,7 @@ describe("MergeTokenService", () => {
     const mockRedisService = {
       setex: jest.fn(),
       get: jest.fn(),
+      getdel: jest.fn(),
       del: jest.fn(),
       ttl: jest.fn(),
     };
@@ -168,7 +169,7 @@ describe("MergeTokenService", () => {
 
   describe("verifyMergeToken", () => {
     it("should verify valid token and return data", async () => {
-      redisService.get.mockResolvedValue(JSON.stringify(mockTokenData));
+      redisService.getdel.mockResolvedValue(JSON.stringify(mockTokenData));
 
       const result = await service.verifyMergeToken(mockToken, mockIpAddress);
 
@@ -177,11 +178,11 @@ describe("MergeTokenService", () => {
         newProvider: mockNewProvider,
         providerData: mockProviderData,
       });
-      expect(redisService.get).toHaveBeenCalledWith(mockRedisKey);
+      expect(redisService.getdel).toHaveBeenCalledWith(mockRedisKey);
     });
 
     it("should throw UnauthorizedException if token not found", async () => {
-      redisService.get.mockResolvedValue(null);
+      redisService.getdel.mockResolvedValue(null);
 
       await expect(
         service.verifyMergeToken(mockToken, mockIpAddress),
@@ -192,7 +193,7 @@ describe("MergeTokenService", () => {
     });
 
     it("should throw UnauthorizedException if IP address mismatch", async () => {
-      redisService.get.mockResolvedValue(JSON.stringify(mockTokenData));
+      redisService.getdel.mockResolvedValue(JSON.stringify(mockTokenData));
       const differentIp = "10.0.0.1";
 
       await expect(
@@ -206,7 +207,7 @@ describe("MergeTokenService", () => {
     });
 
     it("should throw UnauthorizedException if token data is invalid JSON", async () => {
-      redisService.get.mockResolvedValue("invalid json");
+      redisService.getdel.mockResolvedValue("invalid json");
 
       await expect(
         service.verifyMergeToken(mockToken, mockIpAddress),
@@ -233,7 +234,7 @@ describe("MergeTokenService", () => {
     });
 
     it("should handle Redis errors", async () => {
-      redisService.get.mockRejectedValue(new Error("Redis error"));
+      redisService.getdel.mockRejectedValue(new Error("Redis error"));
 
       await expect(
         service.verifyMergeToken(mockToken, mockIpAddress),
@@ -296,7 +297,7 @@ describe("MergeTokenService", () => {
       expect(result).toBe(0);
     });
 
-    it("should return 0 if token doesn't exist", async () => {
+    it("should return 0 if token has no expiry", async () => {
       redisService.ttl.mockResolvedValue(-1); // -1 means key exists but has no expiry
 
       const result = await service.getTokenTTL(mockToken);
@@ -315,7 +316,7 @@ describe("MergeTokenService", () => {
 
   describe("isTokenValid", () => {
     it("should return true for valid token", async () => {
-      redisService.get.mockResolvedValue(JSON.stringify(mockTokenData));
+      redisService.getdel.mockResolvedValue(JSON.stringify(mockTokenData));
 
       const result = await service.isTokenValid(mockToken, mockIpAddress);
 
@@ -323,7 +324,7 @@ describe("MergeTokenService", () => {
     });
 
     it("should return false for invalid token", async () => {
-      redisService.get.mockResolvedValue(null);
+      redisService.getdel.mockResolvedValue(null);
 
       const result = await service.isTokenValid(mockToken, mockIpAddress);
 
@@ -331,7 +332,7 @@ describe("MergeTokenService", () => {
     });
 
     it("should return false for IP mismatch", async () => {
-      redisService.get.mockResolvedValue(JSON.stringify(mockTokenData));
+      redisService.getdel.mockResolvedValue(JSON.stringify(mockTokenData));
       const differentIp = "10.0.0.1";
 
       const result = await service.isTokenValid(mockToken, differentIp);
@@ -340,7 +341,7 @@ describe("MergeTokenService", () => {
     });
 
     it("should return false for expired token", async () => {
-      redisService.get.mockResolvedValue(null);
+      redisService.getdel.mockResolvedValue(null);
 
       const result = await service.isTokenValid(mockToken, mockIpAddress);
 

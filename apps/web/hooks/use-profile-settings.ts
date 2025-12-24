@@ -298,13 +298,6 @@ export function useProfileSettings(user: User | null) {
             pronouns: isCustom ? "custom" : (userPronouns ?? "") || "",
             customPronouns: isCustom ? (userPronouns ?? "") || "" : "",
           }));
-        } else if (section === "developer") {
-          setFormData((prev) => ({
-            ...prev,
-            // Developer profile fields
-            title: (updatedProfile.title ?? "") || "",
-            jobSeekingStatus: (updatedProfile.jobSeekingStatus ?? "") || "",
-          }));
         }
 
         // Update user state with complete profile data
@@ -319,7 +312,9 @@ export function useProfileSettings(user: User | null) {
           pronouns: extendedUser.pronouns,
           developerProfile: {
             ...(developerProfile || {}),
-            ...updatedProfile,
+            title: updatedProfile.title,
+            jobSeekingStatus: updatedProfile.jobSeekingStatus,
+            resume: updatedProfile.resumeUrl,
           },
         } as any;
 

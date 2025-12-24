@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsEmail, IsNotEmpty } from "class-validator";
+import { IsEmail, IsNotEmpty, IsString } from "class-validator";
 
 export class ChangeEmailDto {
   @ApiProperty({
@@ -9,4 +9,24 @@ export class ChangeEmailDto {
   @IsEmail()
   @IsNotEmpty()
   newEmail: string;
+}
+
+export class VerifyEmailDto {
+  @ApiProperty({
+    description: "Email verification token from email link",
+    example: "abc123def456...",
+  })
+  @IsString()
+  @IsNotEmpty()
+  token: string;
+}
+
+export class ConfirmEmailChangeDto {
+  @ApiProperty({
+    description: "Email change verification token from email link",
+    example: "abc123def456...",
+  })
+  @IsString()
+  @IsNotEmpty()
+  token: string;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { Button, Input, Label } from "@repo/ui";
 import { useProfileSettings } from "@/hooks/use-profile-settings";
@@ -35,6 +35,14 @@ export default function PublicProfileSettingsPage() {
   } = useProfileSettings(user);
 
   const [isUploadingResume, setIsUploadingResume] = useState(false);
+  const isMountedRef = useRef(true);
+
+  // Track component mount status
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Update unsaved changes context
   useEffect(() => {
@@ -99,8 +107,13 @@ export default function PublicProfileSettingsPage() {
       window.removeEventListener("save-unsaved-changes", handleSaveEvent);
       window.removeEventListener("discard-unsaved-changes", handleDiscardEvent);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasPublicProfileChanges, hasDeveloperProfileChanges]);
+  }, [
+    hasPublicProfileChanges,
+    hasDeveloperProfileChanges,
+    handleSave,
+    handleCancel,
+    toast,
+  ]);
 
   const handlePronounsChange = (value: string) => {
     if (value === "custom") {
@@ -552,7 +565,11 @@ export default function PublicProfileSettingsPage() {
                       size="sm"
                       onClick={() => {
                         // Open the permanent public URL directly
-                        window.open(formData.resumeUrl, "_blank");
+                        window.open(
+                          formData.resumeUrl,
+                          "_blank",
+                          "noopener,noreferrer",
+                        );
                       }}
                       className="h-8 px-3 text-xs border-border bg-muted/50 hover:bg-muted"
                     >
@@ -597,26 +614,32 @@ export default function PublicProfileSettingsPage() {
                           file,
                           "resumes",
                         );
-                        setFormData({
-                          ...formData,
-                          resumeUrl: response.url,
-                        });
-                        toast({
-                          title: "Resume uploaded",
-                          description:
-                            "Your resume has been uploaded successfully.",
-                        });
+                        if (isMountedRef.current) {
+                          setFormData({
+                            ...formData,
+                            resumeUrl: response.url,
+                          });
+                          toast({
+                            title: "Resume uploaded",
+                            description:
+                              "Your resume has been uploaded successfully.",
+                          });
+                        }
                       } catch (error: any) {
                         console.error("Resume upload error:", error);
-                        toast({
-                          title: "Upload failed",
-                          description:
-                            error?.response?.data?.message ||
-                            "Failed to upload resume. Please try again.",
-                          variant: "error",
-                        });
+                        if (isMountedRef.current) {
+                          toast({
+                            title: "Upload failed",
+                            description:
+                              error?.response?.data?.message ||
+                              "Failed to upload resume. Please try again.",
+                            variant: "error",
+                          });
+                        }
                       } finally {
-                        setIsUploadingResume(false);
+                        if (isMountedRef.current) {
+                          setIsUploadingResume(false);
+                        }
                         // Reset file input
                         e.target.value = "";
                       }

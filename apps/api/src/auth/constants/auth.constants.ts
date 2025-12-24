@@ -6,7 +6,11 @@ import { CACHE_TTL } from "@repo/redis";
 export const REFRESH_TOKEN_TTL_SECONDS = CACHE_TTL.REFRESH_TOKEN;
 export const SESSION_TTL_SECONDS = CACHE_TTL.SESSION;
 
-export const DEFAULT_USER_SELECT = {
+/**
+ * Minimal user select for authentication and JWT validation
+ * Excludes sensitive developerProfile fields
+ */
+export const USER_SELECT_MINIMAL = {
   id: true,
   email: true,
   name: true,
@@ -28,6 +32,14 @@ export const DEFAULT_USER_SELECT = {
   isActive: true,
   createdAt: true,
   updatedAt: true,
+} as const;
+
+/**
+ * Public profile select - safe fields only, no sensitive data
+ * Use for public profile views and non-sensitive operations
+ */
+export const USER_SELECT_PUBLIC = {
+  ...USER_SELECT_MINIMAL,
   developerProfile: {
     select: {
       id: true,
@@ -37,20 +49,54 @@ export const DEFAULT_USER_SELECT = {
       skills: true,
       targetRoles: true,
       availability: true,
-      expectedSalary: true,
       portfolioUrl: true,
-      jobSeekingStatus: true,
-      resume: true,
-      hireabilityScore: true,
-      githubScore: true,
-      leetcodeScore: true,
-      combinedScore: true,
       githubDataSource: true,
-      leetcodeUsername: true,
+      isPremium: true,
+      // Excluded sensitive fields:
+      // - expectedSalary (financial PII)
+      // - resume (PII document)
+      // - jobSeekingStatus (could be sensitive)
+      // - hireabilityScore, githubScore, leetcodeScore, combinedScore (internal metrics)
+    },
+  },
+} as const;
+
+/**
+ * Full user select - includes all fields including sensitive data
+ * Use ONLY for authenticated user's own profile or admin operations
+ * Requires proper authorization checks
+ */
+export const USER_SELECT_FULL = {
+  ...USER_SELECT_MINIMAL,
+  developerProfile: {
+    select: {
+      id: true,
+      userId: true,
+      title: true,
+      experience: true,
+      skills: true,
+      targetRoles: true,
+      availability: true,
+      expectedSalary: true, // Sensitive: financial PII
+      portfolioUrl: true,
+      jobSeekingStatus: true, // Sensitive: career status
+      resume: true, // Sensitive: PII document
+      hireabilityScore: true, // Internal metric
+      githubScore: true, // Internal metric
+      leetcodeScore: true, // Internal metric
+      combinedScore: true, // Internal metric
+      githubDataSource: true,
       isPremium: true,
     },
   },
 } as const;
+
+/**
+ * Default user select - uses public profile for backward compatibility
+ * Consider migrating to USER_SELECT_MINIMAL or USER_SELECT_PUBLIC based on use case
+ * @deprecated Use USER_SELECT_MINIMAL, USER_SELECT_PUBLIC, or USER_SELECT_FULL based on specific needs
+ */
+export const DEFAULT_USER_SELECT = USER_SELECT_PUBLIC;
 
 export const DEFAULT_DEVELOPER_PROFILE_DATA = {
   skills: [] as string[],

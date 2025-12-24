@@ -25,7 +25,6 @@ interface ProjectListProps {
   userId?: string;
   onCreateProject?: () => void;
   onEditProject?: (project: Project) => void;
-  onViewProject?: (project: Project) => void;
   onBulkImportFromGitHub?: () => void;
 }
 
@@ -33,7 +32,6 @@ export function ProjectList({
   userId,
   onCreateProject,
   onEditProject,
-  onViewProject,
   onBulkImportFromGitHub,
 }: ProjectListProps) {
   const { user } = useAuth();

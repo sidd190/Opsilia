@@ -80,13 +80,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const handleAuthResponse = (response: AuthResponse) => {
     const { accessToken, refreshToken, user } = response;
 
-    // Use secure auth storage
+    // Use secure auth storage (single source of truth for tokens)
     authStorage.setTokens({ accessToken, refreshToken });
     localStorage.setItem("user", JSON.stringify(user));
-
-    // Also set in cookies for middleware access
-    document.cookie = `accessToken=${accessToken}; path=/; max-age=${15 * 60}`; // 15 minutes
-    document.cookie = `refreshToken=${refreshToken}; path=/; max-age=${7 * 24 * 60 * 60}`; // 7 days
 
     // Transform the API response to match the User interface
     const apiUser = user as Record<string, unknown>;
@@ -199,13 +195,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.error("Logout error:", error);
     } finally {
-      // Use secure auth storage
+      // Use secure auth storage (single source of truth for token clearing)
       authStorage.clearAuth();
       localStorage.removeItem("user");
-
-      // Clear cookies
-      document.cookie = "accessToken=; path=/; max-age=0";
-      document.cookie = "refreshToken=; path=/; max-age=0";
 
       setUser(null);
     }

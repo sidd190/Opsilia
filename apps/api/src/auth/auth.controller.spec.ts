@@ -452,17 +452,17 @@ describe("AuthController", () => {
 
   describe("confirmEmailChange", () => {
     it("should confirm email change successfully", async () => {
-      const token = "change-token";
+      const dto = { token: "change-token" };
 
       (
         mockEmailVerificationService.confirmEmailChange as jest.Mock
       ).mockResolvedValue(undefined);
 
-      const result = await controller.confirmEmailChange(token);
+      const result = await controller.confirmEmailChange(dto);
 
       expect(
         mockEmailVerificationService.confirmEmailChange,
-      ).toHaveBeenCalledWith(token);
+      ).toHaveBeenCalledWith(dto.token);
       expect(result).toEqual({ message: "Email changed successfully" });
     });
   });

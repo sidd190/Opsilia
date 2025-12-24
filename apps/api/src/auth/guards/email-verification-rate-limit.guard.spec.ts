@@ -80,8 +80,8 @@ describe("EmailVerificationRateLimitGuard", () => {
 
   it("should allow verify-email when under IP limit", async () => {
     const req: any = {
-      method: "GET",
-      path: "/auth/verify-email/some-token",
+      method: "POST",
+      path: "/auth/verify-email",
       headers: {},
       ip: "127.0.0.1",
       socket: { remoteAddress: "127.0.0.1" },
@@ -101,8 +101,8 @@ describe("EmailVerificationRateLimitGuard", () => {
 
   it("should throw when verify-email IP limit exceeded", async () => {
     const req: any = {
-      method: "GET",
-      path: "/auth/verify-email/some-token",
+      method: "POST",
+      path: "/auth/verify-email",
       headers: {},
       ip: "127.0.0.1",
       socket: { remoteAddress: "127.0.0.1" },

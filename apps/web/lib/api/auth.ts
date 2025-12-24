@@ -136,15 +136,22 @@ export const authApi = {
    */
   async getMergeStatus(token: string): Promise<MergeStatusResponse> {
     try {
-      const response = await apiClient.get<MergeStatusResponse>(
-        `/auth/merge-status/${encodeURIComponent(token)}`,
+      const response = await apiClient.post<MergeStatusResponse>(
+        "/auth/merge-status",
+        { token },
       );
       return response.data;
-    } catch (error: any) {
+    } catch (error: unknown) {
       // If request fails, token is likely invalid
       // Return invalid status instead of throwing
-      if (error.response?.status === 401 || error.response?.status === 404) {
-        return { valid: false };
+      if (error && typeof error === "object" && "response" in error) {
+        const axiosError = error as { response?: { status?: number } };
+        if (
+          axiosError.response?.status === 401 ||
+          axiosError.response?.status === 404
+        ) {
+          return { valid: false };
+        }
       }
       // Re-throw other errors (network issues, etc.)
       throw error;
@@ -185,8 +192,9 @@ export const authApi = {
    * ```
    */
   async verifyEmail(token: string): Promise<{ message: string }> {
-    const response = await apiClient.get<{ message: string }>(
-      `/auth/verify-email/${encodeURIComponent(token)}`,
+    const response = await apiClient.post<{ message: string }>(
+      "/auth/verify-email",
+      { token },
     );
     return response.data;
   },
@@ -272,7 +280,8 @@ export const authApi = {
    */
   async confirmEmailChange(token: string): Promise<{ message: string }> {
     const response = await apiClient.post<{ message: string }>(
-      `/auth/confirm-email-change/${encodeURIComponent(token)}`,
+      "/auth/confirm-email-change",
+      { token },
     );
     return response.data;
   },

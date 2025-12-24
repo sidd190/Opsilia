@@ -42,7 +42,7 @@ export class EmailVerificationRateLimitGuard implements CanActivate {
     const isResendEndpoint =
       method === "POST" && path.endsWith("/auth/resend-verification");
     const isVerifyEndpoint =
-      method === "GET" && path.includes("/auth/verify-email/");
+      method === "POST" && path.endsWith("/auth/verify-email");
 
     // If this guard is attached but the request is not for a known
     // verification endpoint, allow it.
@@ -55,15 +55,21 @@ export class EmailVerificationRateLimitGuard implements CanActivate {
       const userId = (request as any).user?.id as string | undefined;
 
       if (!userId) {
-        // If we can't identify the user, allow but log (JwtGuard should normally ensure this)
-        this.logger.warn(
-          "Email verification resend rate limit check: No user ID found",
+        // Security: Reject requests without user identification
+        // JwtGuard should ensure userId exists, but we enforce it here for safety
+        this.logger.error(
+          "Email verification resend rate limit check: No user ID found - rejecting request",
         );
-        return true;
+        throw new HttpException(
+          {
+            code: "UNAUTHORIZED",
+            message: "User identification required for this operation.",
+          },
+          HttpStatus.UNAUTHORIZED,
+        );
       }
 
-      await this.checkResendUserLimit(userId);
-      await this.incrementResendUserLimit(userId);
+      await this.checkAndIncrementResendUserLimit(userId);
       return true;
     }
 
@@ -72,14 +78,22 @@ export class EmailVerificationRateLimitGuard implements CanActivate {
       const ipAddress = this.extractIpAddress(request);
 
       if (!ipAddress) {
-        this.logger.warn(
-          "Email verification rate limit check: No IP address found",
+        // Security: Reject requests without IP identification
+        // This prevents attackers from bypassing rate limits by manipulating headers
+        this.logger.error(
+          "Email verification rate limit check: No IP address found - rejecting request",
         );
-        return true;
+        throw new HttpException(
+          {
+            code: "IDENTIFICATION_REQUIRED",
+            message:
+              "Unable to identify request source. Rate limiting cannot be enforced.",
+          },
+          HttpStatus.BAD_REQUEST,
+        );
       }
 
-      await this.checkVerifyIpLimit(ipAddress);
-      await this.incrementVerifyIpLimit(ipAddress);
+      await this.checkAndIncrementVerifyIpLimit(ipAddress);
       return true;
     }
 
@@ -88,40 +102,69 @@ export class EmailVerificationRateLimitGuard implements CanActivate {
 
   /**
    * Extract IP address from request
+   * Attempts multiple methods to ensure robust identification
    */
   private extractIpAddress(request: Request): string | null {
+    // Check for forwarded IP (from proxy/load balancer)
     const forwarded = request.headers["x-forwarded-for"];
     if (forwarded) {
       const ips = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-      return ips.split(",")[0].trim();
+      const firstIp = ips.split(",")[0].trim();
+      if (firstIp && firstIp !== "unknown") {
+        return firstIp;
+      }
     }
 
+    // Check for real IP header
     const realIp = request.headers["x-real-ip"];
-    if (realIp && typeof realIp === "string") {
+    if (realIp && typeof realIp === "string" && realIp !== "unknown") {
       return realIp;
     }
 
-    return request.ip || request.socket.remoteAddress || null;
+    // Check request.ip (set by Express trust proxy)
+    // Allow localhost addresses (::1 is IPv6 localhost, 127.0.0.1 is IPv4 localhost)
+    if (request.ip && request.ip !== "unknown") {
+      return request.ip;
+    }
+
+    // Fallback to socket remote address
+    // Allow localhost addresses
+    const socketIp = request.socket.remoteAddress;
+    if (socketIp && socketIp !== "unknown") {
+      return socketIp;
+    }
+
+    // If all methods fail, return null (request will be rejected)
+    return null;
   }
 
-  private async checkResendUserLimit(userId: string): Promise<void> {
+  /**
+   * Atomically check and increment resend user limit.
+   * Uses Redis Lua script for true atomicity and to prevent race conditions.
+   */
+  private async checkAndIncrementResendUserLimit(
+    userId: string,
+  ): Promise<void> {
     const key = `email_verify:resend:user:${userId}`;
-    const attempts = await this.redisService.get(key);
-    const count = attempts ? parseInt(attempts, 10) : 0;
+    const result = await this.redisService.checkAndIncrementRateLimit(
+      key,
+      this.RESEND_USER_LIMIT,
+      this.RESEND_USER_TTL,
+    );
 
-    if (count >= this.RESEND_USER_LIMIT) {
-      const ttl = await this.redisService.ttl(key);
+    if (!result.allowed) {
+      // Handle negative TTL values: -1 (key doesn't exist) or -2 (no expiration)
+      const ttl = result.ttl > 0 ? result.ttl : this.RESEND_USER_TTL;
+      const retryMinutes = Math.max(1, Math.ceil(ttl / 60));
+
       this.logger.warn(
-        `Email verification resend rate limit exceeded for user ${userId}: ${count}/${this.RESEND_USER_LIMIT} attempts`,
+        `Email verification resend rate limit exceeded for user: ${result.count}/${this.RESEND_USER_LIMIT} attempts`,
       );
 
       throw new HttpException(
         {
           code: "RATE_LIMIT_EXCEEDED",
-          message: `Too many verification email requests. Please wait ${Math.max(
-            1,
-            Math.ceil(ttl / 60),
-          )} minutes before trying again.`,
+          message: `Too many verification email requests. Please wait ${retryMinutes} minutes before trying again.`,
           retryAfter: ttl,
           limit: this.RESEND_USER_LIMIT,
           window: "5 minutes",
@@ -131,46 +174,39 @@ export class EmailVerificationRateLimitGuard implements CanActivate {
     }
   }
 
-  private async incrementResendUserLimit(userId: string): Promise<void> {
-    const key = `email_verify:resend:user:${userId}`;
-    const currentCount = await this.redisService.incr(key);
-    if (currentCount === 1) {
-      await this.redisService.expire(key, this.RESEND_USER_TTL);
-    }
-  }
-
-  private async checkVerifyIpLimit(ipAddress: string): Promise<void> {
+  /**
+   * Atomically check and increment verify IP limit.
+   * Uses Redis Lua script for true atomicity and to prevent race conditions.
+   */
+  private async checkAndIncrementVerifyIpLimit(
+    ipAddress: string,
+  ): Promise<void> {
     const key = `email_verify:verify:ip:${ipAddress}`;
-    const attempts = await this.redisService.get(key);
-    const count = attempts ? parseInt(attempts, 10) : 0;
+    const result = await this.redisService.checkAndIncrementRateLimit(
+      key,
+      this.VERIFY_IP_LIMIT,
+      this.VERIFY_IP_TTL,
+    );
 
-    if (count >= this.VERIFY_IP_LIMIT) {
-      const ttl = await this.redisService.ttl(key);
+    if (!result.allowed) {
+      // Handle negative TTL values: -1 (key doesn't exist) or -2 (no expiration)
+      const ttl = result.ttl > 0 ? result.ttl : this.VERIFY_IP_TTL;
+      const retryMinutes = Math.max(1, Math.ceil(ttl / 60));
+
       this.logger.warn(
-        `Email verification rate limit exceeded for IP ${ipAddress}: ${count}/${this.VERIFY_IP_LIMIT} attempts`,
+        `Email verification rate limit exceeded for IP: ${result.count}/${this.VERIFY_IP_LIMIT} attempts`,
       );
 
       throw new HttpException(
         {
           code: "RATE_LIMIT_EXCEEDED",
-          message: `Too many email verification attempts from this IP. Please wait ${Math.max(
-            1,
-            Math.ceil(ttl / 60),
-          )} minutes before trying again.`,
+          message: `Too many email verification attempts from this IP. Please wait ${retryMinutes} minutes before trying again.`,
           retryAfter: ttl,
           limit: this.VERIFY_IP_LIMIT,
           window: "1 hour",
         },
         HttpStatus.TOO_MANY_REQUESTS,
       );
-    }
-  }
-
-  private async incrementVerifyIpLimit(ipAddress: string): Promise<void> {
-    const key = `email_verify:verify:ip:${ipAddress}`;
-    const currentCount = await this.redisService.incr(key);
-    if (currentCount === 1) {
-      await this.redisService.expire(key, this.VERIFY_IP_TTL);
     }
   }
 }

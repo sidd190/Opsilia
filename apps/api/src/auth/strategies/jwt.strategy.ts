@@ -3,7 +3,7 @@ import { PassportStrategy } from "@nestjs/passport";
 import { ExtractJwt, Strategy } from "passport-jwt";
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../../database/prisma.service";
-import { DEFAULT_USER_SELECT } from "../constants/auth.constants";
+import { USER_SELECT_MINIMAL } from "../constants/auth.constants";
 
 export interface JwtPayload {
   sub: string;
@@ -30,13 +30,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException("Invalid token type");
     }
 
+    // Use minimal select for JWT validation - we only need basic user info
+    // developerProfile is not needed for authentication
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: {
-        ...DEFAULT_USER_SELECT,
-        createdAt: true,
-        updatedAt: true,
-      },
+      select: USER_SELECT_MINIMAL,
     });
 
     if (!user) {

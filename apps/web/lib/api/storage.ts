@@ -16,11 +16,10 @@ export interface MultipleUploadResponse {
 }
 
 // Create a separate axios instance for file uploads (multipart/form-data)
+// Note: Do not manually set Content-Type header. Axios automatically sets
+// the correct Content-Type with boundary parameter when it detects FormData.
 const uploadClient = axios.create({
   baseURL: API_URL,
-  headers: {
-    "Content-Type": "multipart/form-data",
-  },
   withCredentials: true,
 });
 

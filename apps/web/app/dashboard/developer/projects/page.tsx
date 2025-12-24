@@ -53,10 +53,6 @@ export default function DeveloperProjectsPage() {
     setShowEditForm(true);
   };
 
-  const handleViewProject = () => {
-    // Navigation is handled in ProjectCard component
-  };
-
   const handleBulkImportFromGitHub = () => {
     setShowBulkImport(true);
   };
@@ -113,7 +109,6 @@ export default function DeveloperProjectsPage() {
               userId={user.id}
               onCreateProject={handleCreateProject}
               onEditProject={handleEditProject}
-              onViewProject={handleViewProject}
               onBulkImportFromGitHub={handleBulkImportFromGitHub}
             />
           </ErrorBoundary>

@@ -43,16 +43,12 @@ export function AccountMergeDialog({
         confirmed: true,
       });
 
-      // Store tokens
+      // Store tokens (single source of truth)
       authStorage.setTokens({
         accessToken: response.accessToken,
         refreshToken: response.refreshToken,
       });
       localStorage.setItem("user", JSON.stringify(response.user));
-
-      // Set cookies
-      document.cookie = `accessToken=${response.accessToken}; path=/; max-age=${15 * 60}`;
-      document.cookie = `refreshToken=${response.refreshToken}; path=/; max-age=${7 * 24 * 60 * 60}`;
 
       // Refresh user data
       await refreshUser();
@@ -63,8 +59,22 @@ export function AccountMergeDialog({
           "Your accounts have been linked. You can now sign in with either method.",
       });
 
-      // Call parent callback
-      await onConfirm();
+      // Call parent callback (wrapped in try-catch to prevent inconsistent state)
+      // Note: onConfirm should not throw errors as state has already been mutated
+      try {
+        await onConfirm();
+      } catch (callbackError) {
+        // Log error but don't fail the merge operation
+        // The merge has already succeeded, so we just log the callback error
+        console.error("Error in onConfirm callback after successful merge:", callbackError);
+        // Optionally show a warning toast
+        toast({
+          title: "Merge completed",
+          description:
+            "Your accounts have been merged, but there was an issue with the redirect.",
+          variant: "warning",
+        });
+      }
     } catch (error: any) {
       const errorMessage =
         error?.response?.data?.message ||
@@ -86,8 +96,8 @@ export function AccountMergeDialog({
 
   const handleCancel = () => {
     if (!isMerging) {
-      router.push("/login");
       onCancel();
+      router.push("/login");
     }
   };
 

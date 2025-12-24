@@ -44,6 +44,12 @@ enum ProjectStatus {
   ARCHIVED
 }
 
+enum JobSeekingStatus {
+  OPEN_TO_WORK
+  ACTIVELY_LOOKING
+  WORKING_SOMEWHERE
+}
+
 model User {
   id       String   @id @default(cuid())
   email    String   @unique
@@ -128,7 +134,7 @@ model DeveloperProfile {
   skills           String[] // Array of skill names
   availability     String? // "full-time", "part-time", "contract"
   expectedSalary   Int?
-  jobSeekingStatus String? // "open-to-work", "actively-looking", "working-somewhere"
+  jobSeekingStatus JobSeekingStatus?
 
   // Target Roles (for analysis)
   targetRoles String[] @default([])
@@ -475,9 +481,16 @@ model AccountMergeAuditLog {
   newProvider       String      // "google" | "github"
   existingProviders String[]    // Array of existing provider names
   
+  // Privacy & Security Notes:
+  // - ipAddress: PII under GDPR/CCPA. Stored for security auditing, fraud detection, and attack pattern analysis.
+  //   Retention: 90 days (see AuditService.cleanupOldLogs). Legitimate purpose: security and fraud prevention.
+  //   Consider hashing if exact matching is not required for fraud detection.
   ipAddress         String?
   userAgent         String?
-  mergeToken        String?     // Token used for merge (if applicable)
+  // - mergeToken: Sensitive authentication token. Stored in plaintext for security investigation and audit trail.
+  //   Tokens are single-use, expire after 15 minutes, and are also stored transiently in Redis.
+  //   Only stored in audit log for security forensics. Consider storing only token prefix (first 8 chars) if full token not needed.
+  mergeToken        String?     // Token used for merge (if applicable) - SENSITIVE: Single-use auth token
   
   errorMessage      String?     @db.Text // Error message if merge failed
   errorCode         String?     // Error code if merge failed

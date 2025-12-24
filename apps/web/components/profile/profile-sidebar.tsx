@@ -43,12 +43,12 @@ export function ProfileSidebar({
 
   const displayName = name ?? user?.name ?? "User";
   const displayUsername = username ?? user?.githubUsername ?? user?.email ?? "";
-  const displayPronouns = pronouns ?? (user as any)?.pronouns ?? "";
+  const displayPronouns = pronouns ?? user?.pronouns ?? "";
   const displayBio = bio ?? user?.bio ?? "";
   const displayAvatar = avatarUrl ?? user?.avatar ?? "";
   const displayEmail = email ?? user?.email ?? "";
-  const displayTwitter = twitter ?? (user as any)?.twitter ?? "";
-  const displayLinkedin = linkedin ?? (user as any)?.linkedin ?? "";
+  const displayTwitter = twitter ?? user?.twitter ?? "";
+  const displayLinkedin = linkedin ?? user?.linkedin ?? "";
   const displayWebsite = website ?? user?.website ?? "";
 
   const handleEditClick = () => {
@@ -138,8 +138,6 @@ export function ProfileSidebar({
             <a
               href={`mailto:${displayEmail}`}
               className="break-all text-foreground dark:text-white hover:text-[#58a6ff] hover:underline transition-colors"
-              target="_blank"
-              rel="noopener noreferrer"
             >
               {displayEmail}
             </a>
@@ -193,13 +191,21 @@ export function ProfileSidebar({
               href={
                 displayLinkedin.startsWith("http")
                   ? displayLinkedin
-                  : `https://linkedin.com/in/${displayLinkedin}`
+                  : // Note: Only /in/ (personal profile) pattern is supported.
+                    // For company/school profiles, users should provide the full URL.
+                    `https://linkedin.com/in/${displayLinkedin}`
               }
               className="break-all text-foreground dark:text-white hover:text-[#58a6ff] hover:underline transition-colors"
               target="_blank"
               rel="noopener noreferrer"
             >
-              {displayLinkedin.replace(/^https?:\/\//, "")}
+              {(() => {
+                const raw = displayLinkedin.trim();
+                if (raw.startsWith("http")) {
+                  return raw.replace(/^https?:\/\/(www\.)?/, "");
+                }
+                return raw;
+              })()}
             </Link>
           </div>
         )}

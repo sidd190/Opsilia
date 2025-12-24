@@ -14,7 +14,7 @@ interface UnsavedChangesContextType {
   setHasUnsavedChanges: (hasChanges: boolean) => void;
   onNavigateAttempt: (callback: () => void) => void;
   pendingNavigation: (() => void) | null;
-  setPendingNavigation: (callback: (() => void) | null) => void;
+  executePendingNavigation: () => void;
   showWarningDialog: boolean;
   setShowWarningDialog: (show: boolean) => void;
   targetHref: string | null;
@@ -45,6 +45,13 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     [hasUnsavedChanges],
   );
 
+  const executePendingNavigation = useCallback(() => {
+    if (pendingNavigation) {
+      pendingNavigation();
+      setPendingNavigation(null);
+    }
+  }, [pendingNavigation]);
+
   // Handle browser navigation (back button, closing tab, etc.)
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -68,7 +75,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
         setHasUnsavedChanges,
         onNavigateAttempt,
         pendingNavigation,
-        setPendingNavigation,
+        executePendingNavigation,
         showWarningDialog,
         setShowWarningDialog,
         targetHref,

@@ -112,7 +112,7 @@ export class EmailService {
     const verificationUrl = `${this.frontendUrl}/change-email/confirm?token=${token}`;
 
     const subject = "Confirm your new email address";
-    const html = this.getVerificationEmailTemplate(
+    const html = this.getEmailChangeVerificationTemplate(
       name || "User",
       verificationUrl,
     );
@@ -189,6 +189,51 @@ export class EmailService {
     `.trim();
   }
 
+  private getEmailChangeVerificationTemplate(
+    name: string,
+    url: string,
+  ): string {
+    const escapedName = this.escapeHtml(name);
+    return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Confirm Your New Email Address</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #ffffff;">
+  <div style="border-bottom: 1px solid #e5e7eb; padding-bottom: 20px; margin-bottom: 30px;">
+    <h1 style="color: #111827; margin: 0; font-size: 24px; font-weight: 600;">Confirm Your New Email Address</h1>
+  </div>
+  
+  <div style="padding: 0;">
+    <p style="color: #111827; margin: 0 0 16px 0;">Hi ${escapedName},</p>
+    
+    <p style="color: #374151; margin: 0 0 24px 0;">You recently requested to change your email address. Please confirm your new email address by clicking the button below:</p>
+    
+    <div style="text-align: center; margin: 32px 0;">
+      <a href="${url}" style="display: inline-block; background: #00AA00; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px; font-weight: 500; font-size: 14px;">Confirm New Email Address</a>
+    </div>
+    
+    <div style="border-top: 1px solid #e5e7eb; border-bottom: 1px solid #e5e7eb; padding: 16px 0; margin: 24px 0;">
+      <p style="font-size: 13px; color: #6b7280; margin: 0 0 8px 0;">Or copy and paste this link into your browser:</p>
+      <p style="font-size: 12px; color: #9ca3af; word-break: break-all; margin: 0;">${url}</p>
+    </div>
+    
+    <p style="font-size: 14px; color: #6b7280; margin: 24px 0 0 0;">This link will expire in 24 hours.</p>
+    
+    <p style="font-size: 14px; color: #6b7280; margin: 16px 0 0 0;">If you didn't request this email change, please ignore this email and contact our support team if you have concerns.</p>
+  </div>
+  
+  <div style="border-top: 1px solid #e5e7eb; margin-top: 32px; padding-top: 20px; text-align: center; color: #9ca3af; font-size: 12px;">
+    <p style="margin: 0;">© ${new Date().getFullYear()} Opsilia. All rights reserved.</p>
+  </div>
+</body>
+</html>
+    `.trim();
+  }
+
   private getMergeNotificationTemplate(
     name: string,
     providerName: string,
@@ -254,7 +299,8 @@ export class EmailService {
     provider: "google" | "github",
   ): Promise<void> {
     const providerName = provider === "google" ? "Google" : "GitHub";
-    const dashboardUrl = `${process.env.FRONTEND_URL || "http://localhost:3000"}/dashboard/developer/settings/password-authentication`;
+    const dashboardUrl = `${this.frontendUrl}/dashboard/developer/settings/password-authentication`;
+    const escapedName = this.escapeHtml(name);
 
     const html = `
 <!DOCTYPE html>
@@ -270,7 +316,7 @@ export class EmailService {
   </div>
   
   <div style="padding: 0;">
-    <p style="color: #111827; margin: 0 0 16px 0; font-size: 16px;">Hello ${name},</p>
+    <p style="color: #111827; margin: 0 0 16px 0; font-size: 16px;">Hello ${escapedName},</p>
     
     <p style="color: #374151; margin: 0 0 24px 0; font-size: 16px;">
       This email confirms that your <strong>${providerName}</strong> account has been successfully unlinked from your Opsilia account.

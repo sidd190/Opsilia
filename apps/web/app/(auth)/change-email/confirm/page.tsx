@@ -45,17 +45,28 @@ function ChangeEmailConfirmContent() {
           "Your email address has been updated successfully. You can now sign in with your new email.",
         );
       } catch (error: any) {
-        console.error("Email change confirmation failed:", error);
+        // Log only safe, non-sensitive details (status code only)
+        console.error(
+          "Email change confirmation failed:",
+          error?.response?.status || "Unknown error",
+        );
 
         const errorMessage =
           error?.response?.data?.message ||
           error?.message ||
           "Failed to confirm email change";
 
+        // Use error codes if available, otherwise fall back to status code
+        // Error codes are more reliable than string matching
+        const errorCode = error?.response?.data?.code;
+        const statusCode = error?.response?.status;
+
         if (
-          errorMessage.toLowerCase().includes("expired") ||
-          errorMessage.toLowerCase().includes("invalid") ||
-          error?.response?.status === 400
+          errorCode === "TOKEN_EXPIRED" ||
+          errorCode === "TOKEN_INVALID" ||
+          (statusCode === 400 &&
+            (errorMessage.toLowerCase().includes("expired") ||
+              errorMessage.toLowerCase().includes("invalid")))
         ) {
           setStatus("expired");
           setMessage("This email change link has expired or is invalid.");
@@ -121,15 +132,27 @@ function ChangeEmailConfirmContent() {
             <CardContent>
               <div className="flex justify-center mb-6">
                 {status === "loading" && (
-                  <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                  <div
+                    className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"
+                    role="status"
+                    aria-label="Confirming email change"
+                  />
                 )}
                 {status === "success" && (
-                  <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+                  <div
+                    className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center"
+                    role="status"
+                    aria-label="Success"
+                  >
                     <CheckCircledIcon className="w-10 h-10 text-green-600" />
                   </div>
                 )}
                 {(status === "expired" || status === "error") && (
-                  <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
+                  <div
+                    className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center"
+                    role="status"
+                    aria-label="Error"
+                  >
                     <CrossCircledIcon className="w-10 h-10 text-red-600" />
                   </div>
                 )}
@@ -160,23 +183,12 @@ function ChangeEmailConfirmContent() {
                 )}
 
                 {(status === "expired" || status === "error") && (
-                  <>
-                    <Button
-                      onClick={() =>
-                        router.push("/dashboard/developer/settings/emails")
-                      }
-                      className="w-full h-12 bg-blue-500 hover:bg-blue-600 text-white text-base transition-all duration-200"
-                    >
-                      Go to Email Settings
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => router.push("/login")}
-                      className="w-full h-12 border-gray-300 text-gray-700 hover:bg-gray-50 text-base transition-all duration-200"
-                    >
-                      Back to Login
-                    </Button>
-                  </>
+                  <Button
+                    onClick={() => router.push("/login")}
+                    className="w-full h-12 bg-blue-500 hover:bg-blue-600 text-white text-base transition-all duration-200"
+                  >
+                    Back to Login
+                  </Button>
                 )}
               </div>
             </CardContent>
@@ -193,7 +205,11 @@ export default function ChangeEmailConfirmPage() {
       fallback={
         <div className="h-screen w-screen flex items-center justify-center bg-white">
           <div className="text-center">
-            <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+            <div
+              className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"
+              role="status"
+              aria-label="Loading"
+            />
             <p className="text-gray-600">Confirming email change...</p>
           </div>
         </div>

@@ -179,19 +179,13 @@ function PasswordAuthenticationSettingsPageContent() {
 
     setIsUpdating(true);
     try {
-      // TODO: Implement password update API call
-      // await authApi.updatePassword(currentPassword, newPassword);
-
+      // TODO: Implement password update API call - remove this block when ready
       toast({
-        title: "Password updated",
-        description: "Your password has been updated successfully.",
+        title: "Feature coming soon",
+        description: "Password update functionality is not yet available.",
+        variant: "info",
       });
-
-      // Clear form and close dialog
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-      setIsPasswordDialogOpen(false);
+      return;
     } catch (error: any) {
       console.error("Password update error:", error);
       toast({
@@ -361,12 +355,14 @@ function PasswordAuthenticationSettingsPageContent() {
               size="sm"
               className="text-xs px-2"
               onClick={() => handleUnlinkProvider("google")}
+              aria-label="Unlink Google account"
             >
               <svg
                 className="w-4 h-4"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
+                aria-hidden="true"
               >
                 <path
                   strokeLinecap="round"
@@ -424,12 +420,14 @@ function PasswordAuthenticationSettingsPageContent() {
               size="sm"
               className="text-xs px-2"
               onClick={() => handleUnlinkProvider("github")}
+              aria-label="Unlink GitHub account"
             >
               <svg
                 className="w-4 h-4"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
+                aria-hidden="true"
               >
                 <path
                   strokeLinecap="round"
@@ -493,6 +491,11 @@ function PasswordAuthenticationSettingsPageContent() {
                   "LeetCode authentication management will be available soon.",
               });
             }}
+            aria-label={
+              hasLeetCode
+                ? "LeetCode account options"
+                : "Connect LeetCode account"
+            }
           >
             {hasLeetCode ? (
               <svg
@@ -500,6 +503,7 @@ function PasswordAuthenticationSettingsPageContent() {
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
+                aria-hidden="true"
               >
                 <path
                   strokeLinecap="round"

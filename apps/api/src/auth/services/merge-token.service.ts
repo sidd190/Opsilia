@@ -78,6 +78,7 @@ export class MergeTokenService {
 
   /**
    * Verify a merge token and return its data.
+   * Tokens are single-use: they are atomically deleted during verification.
    *
    * @param token - Merge token to verify
    * @param ipAddress - IP address of the request (must match stored IP)
@@ -101,8 +102,8 @@ export class MergeTokenService {
     const redisKey = REDIS_KEYS.mergeToken(token);
 
     try {
-      // Get token data from Redis
-      const tokenDataStr = await this.redisService.get(redisKey);
+      // Atomically get and delete token data (single-use guarantee)
+      const tokenDataStr = await this.redisService.getdel(redisKey);
 
       if (!tokenDataStr) {
         this.logger.warn(
@@ -120,7 +121,7 @@ export class MergeTokenService {
       // Verify IP address matches (security: prevent token theft)
       if (tokenData.ipAddress !== ipAddress) {
         this.logger.warn(
-          `IP mismatch for merge token: expected ${tokenData.ipAddress}, got ${ipAddress}`,
+          `IP mismatch for merge token: ${token.substring(0, 8)}...`,
         );
         throw new UnauthorizedException({
           code: "MERGE_TOKEN_IP_MISMATCH",
@@ -178,7 +179,8 @@ export class MergeTokenService {
 
   /**
    * Invalidate a merge token (delete from Redis).
-   * Tokens are single-use, so they should be invalidated after successful merge.
+   * Note: Tokens are automatically deleted during verification (single-use).
+   * This method is provided for explicit cleanup if needed (e.g., error recovery).
    *
    * @param token - Merge token to invalidate
    */
@@ -223,8 +225,10 @@ export class MergeTokenService {
   }
 
   /**
-   * Check if a token exists and is valid (without consuming it).
-   * Useful for frontend to check token status.
+   * Check if a token exists and is valid.
+   * Note: This method consumes the token (calls verifyMergeToken internally).
+   * Tokens are single-use, so calling this will make the token unusable for subsequent calls.
+   * Use this only if you need to check validity without using the token data.
    *
    * @param token - Merge token to check
    * @param ipAddress - IP address to verify

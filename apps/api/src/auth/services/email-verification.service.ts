@@ -355,26 +355,28 @@ export class EmailVerificationService {
     provider: "google" | "github",
     emailVerified?: boolean,
   ): Promise<boolean> {
-    // If emailVerified is explicitly provided, use it
-    if (emailVerified !== undefined) {
-      if (!emailVerified) {
-        this.logger.warn(
-          `Provider email verification failed: ${provider} email ${email} is not verified by provider`,
-        );
-        return false;
-      }
-      this.logger.log(
-        `Provider email verified: ${provider} email ${email} is verified by provider`,
+    // Security: Require explicit verification status
+    // If emailVerified is undefined, we cannot assume verification
+    if (emailVerified === undefined) {
+      this.logger.warn(
+        `Provider email verification status missing: ${provider} email verification status not provided. ` +
+          `Treating as unverified for security. Email: ${email.substring(0, 3)}***`,
       );
-      return true;
+      return false;
     }
 
-    // Default behavior: OAuth providers typically require email verification
-    // Google: Requires email verification for OAuth
-    // GitHub: Requires email verification for OAuth
-    // If we receive an email from OAuth, it's generally considered verified
+    // If explicitly provided, use the value
+    if (!emailVerified) {
+      this.logger.warn(
+        `Provider email verification failed: ${provider} email is not verified by provider. ` +
+          `Email: ${email.substring(0, 3)}***`,
+      );
+      return false;
+    }
+
     this.logger.log(
-      `Provider email verification: ${provider} email ${email} is considered verified (OAuth providers require verification)`,
+      `Provider email verified: ${provider} email is verified by provider. ` +
+        `Email: ${email.substring(0, 3)}***`,
     );
     return true;
   }
@@ -581,13 +583,29 @@ export class EmailVerificationService {
     }
 
     // Update user email and mark as verified
-    await this.prisma.user.update({
-      where: { id: changeData.userId },
-      data: {
-        email: changeData.newEmail,
-        emailVerified: true, // New email is verified via this process
-      },
-    });
+    // Handle potential race condition: another user could register with same email
+    try {
+      await this.prisma.user.update({
+        where: { id: changeData.userId },
+        data: {
+          email: changeData.newEmail,
+          emailVerified: true, // New email is verified via this process
+        },
+      });
+    } catch (error: any) {
+      // Handle Prisma unique constraint violation (P2002)
+      if (error?.code === "P2002") {
+        this.logger.warn(
+          `Email change failed: Unique constraint violation. ` +
+            `User: ${changeData.userId}, New email already exists`,
+        );
+        throw new BadRequestException(
+          "An account with this email address already exists",
+        );
+      }
+      // Re-throw other errors
+      throw error;
+    }
 
     // Invalidate all old verification tokens for the old email
     await this.invalidateUserTokens(changeData.userId, changeData.oldEmail);

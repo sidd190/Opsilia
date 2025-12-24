@@ -16,20 +16,15 @@ export class EmailVerificationCheckService {
   constructor(private prisma: PrismaService) {}
 
   /**
-   * Verify email ownership for account merge
+   * Common validation for email ownership checks
+   * Validates user exists, emails match, and existing account email is verified
    *
-   * @param existingUserId - ID of the existing account
-   * @param oauthEmail - Email from OAuth provider
-   * @param provider - OAuth provider name ('google' | 'github')
-   * @returns true if verification passes, throws exception if not
-   * @throws UnauthorizedException if verification fails
+   * @private
    */
-  async verifyEmailOwnership(
+  private async validateBaseEmailOwnership(
     existingUserId: string,
     oauthEmail: string,
-    provider: "google" | "github",
-  ): Promise<boolean> {
-    // Get existing user account
+  ): Promise<{ id: string; email: string; emailVerified: boolean }> {
     const existingUser = await this.prisma.user.findUnique({
       where: { id: existingUserId },
       select: {
@@ -51,8 +46,7 @@ export class EmailVerificationCheckService {
     // Check 1: Emails must match
     if (existingUser.email.toLowerCase() !== oauthEmail.toLowerCase()) {
       this.logger.warn(
-        `Email verification check failed: Email mismatch. ` +
-          `Existing: ${existingUser.email}, OAuth: ${oauthEmail}`,
+        `Email verification check failed: Email mismatch. User: ${existingUserId}`,
       );
       throw new UnauthorizedException(
         "Email addresses do not match. Cannot proceed with merge.",
@@ -62,7 +56,7 @@ export class EmailVerificationCheckService {
     // Check 2: Existing account email must be verified
     if (!existingUser.emailVerified) {
       this.logger.warn(
-        `Email verification check failed: Existing account email not verified: ${existingUser.email}`,
+        `Email verification check failed: Existing account email not verified. User: ${existingUserId}`,
       );
       throw new UnauthorizedException(
         "Your existing account email must be verified before merging accounts. " +
@@ -70,14 +64,35 @@ export class EmailVerificationCheckService {
       );
     }
 
+    return existingUser;
+  }
+
+  /**
+   * Verify email ownership for account merge
+   *
+   * @param existingUserId - ID of the existing account
+   * @param oauthEmail - Email from OAuth provider
+   * @param provider - OAuth provider name ('google' | 'github')
+   * @returns true if verification passes, throws exception if not
+   * @throws UnauthorizedException if verification fails
+   */
+  async verifyEmailOwnership(
+    existingUserId: string,
+    oauthEmail: string,
+    provider: "google" | "github",
+  ): Promise<boolean> {
+    const existingUser = await this.validateBaseEmailOwnership(
+      existingUserId,
+      oauthEmail,
+    );
+
     // Check 3: OAuth provider email verification
     // This is now handled explicitly in the merge flow by passing emailVerified status
     // For now, we trust OAuth providers require email verification
     // This check can be enhanced if we receive explicit verification status from providers
 
     this.logger.log(
-      `Email verification check passed for user ${existingUserId} ` +
-        `(email: ${existingUser.email}, provider: ${provider})`,
+      `Email verification check passed for user ${existingUserId} (provider: ${provider})`,
     );
 
     return true;
@@ -100,52 +115,16 @@ export class EmailVerificationCheckService {
     provider: "google" | "github",
     providerEmailVerified?: boolean,
   ): Promise<boolean> {
-    // Get existing user account
-    const existingUser = await this.prisma.user.findUnique({
-      where: { id: existingUserId },
-      select: {
-        id: true,
-        email: true,
-        emailVerified: true,
-      },
-    });
-
-    if (!existingUser) {
-      this.logger.warn(
-        `Email verification check failed: Existing user not found: ${existingUserId}`,
-      );
-      throw new UnauthorizedException(
-        "Existing account not found. Cannot proceed with merge.",
-      );
-    }
-
-    // Check 1: Emails must match
-    if (existingUser.email.toLowerCase() !== oauthEmail.toLowerCase()) {
-      this.logger.warn(
-        `Email verification check failed: Email mismatch. ` +
-          `Existing: ${existingUser.email}, OAuth: ${oauthEmail}`,
-      );
-      throw new UnauthorizedException(
-        "Email addresses do not match. Cannot proceed with merge.",
-      );
-    }
-
-    // Check 2: Existing account email must be verified
-    if (!existingUser.emailVerified) {
-      this.logger.warn(
-        `Email verification check failed: Existing account email not verified: ${existingUser.email}`,
-      );
-      throw new UnauthorizedException(
-        "Your existing account email must be verified before merging accounts. " +
-          "Please verify your email address first.",
-      );
-    }
+    const existingUser = await this.validateBaseEmailOwnership(
+      existingUserId,
+      oauthEmail,
+    );
 
     // Check 3: OAuth provider email must be verified
     if (providerEmailVerified === false) {
       this.logger.warn(
         `Email verification check failed: OAuth provider email not verified. ` +
-          `Provider: ${provider}, Email: ${oauthEmail}`,
+          `User: ${existingUserId}, Provider: ${provider}`,
       );
       throw new UnauthorizedException(
         `Your ${provider === "google" ? "Google" : "GitHub"} account email must be verified. ` +
@@ -163,7 +142,7 @@ export class EmailVerificationCheckService {
 
     this.logger.log(
       `Email verification check passed for user ${existingUserId} ` +
-        `(email: ${existingUser.email}, provider: ${provider}, provider verified: ${providerEmailVerified ?? "assumed true"})`,
+        `(provider: ${provider}, provider verified: ${providerEmailVerified ?? "assumed true"})`,
     );
 
     return true;

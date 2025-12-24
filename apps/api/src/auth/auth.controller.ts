@@ -29,8 +29,11 @@ import {
   RefreshTokenDto,
   AuthResponseDto,
   MergeAccountDto,
+  MergeStatusRequestDto,
   MergeStatusResponseDto,
   ChangeEmailDto,
+  VerifyEmailDto,
+  ConfirmEmailChangeDto,
 } from "./dto";
 import {
   ConnectPlatformsDto,
@@ -109,6 +112,81 @@ export class AuthController {
 
     // Fallback to socket remote address
     return req.ip || req.socket.remoteAddress || "unknown";
+  }
+
+  /**
+   * Handle email verification error during OAuth flow
+   */
+  private handleEmailVerificationError(
+    error: HttpException,
+    res: any,
+  ): void {
+    const errorResponse = error.getResponse() as any;
+    res.redirect(
+      this.buildErrorUrl(
+        "email_verification_required",
+        errorResponse.message ||
+          "Email verification required before merging accounts.",
+      ),
+    );
+  }
+
+  /**
+   * Handle merge requirement during OAuth flow
+   * Includes rate limiting, auditing, and redirect with merge token
+   */
+  private async handleMergeRequired(
+    error: MergeRequiredException,
+    req: any,
+    res: any,
+  ): Promise<void> {
+    const ipAddress = this.extractIpAddress(req);
+    const userAgent = req.headers["user-agent"] || "unknown";
+    const email = req.user?.email || null;
+
+    // Check rate limits before logging merge attempt
+    try {
+      await this.mergeRateLimitGuard.checkRateLimit(email, ipAddress);
+    } catch (rateLimitError) {
+      // Rate limit exceeded - redirect with rate limit error
+      if (rateLimitError instanceof HttpException) {
+        const errorResponse = rateLimitError.getResponse() as any;
+        return res.redirect(
+          this.buildErrorUrl(
+            "rate_limit_exceeded",
+            errorResponse.message ||
+              "Too many merge attempts. Please try again later.",
+          ),
+        );
+      }
+      throw rateLimitError;
+    }
+
+    this.logger.warn(
+      `Merge required: existing account ${error.existingAccountId}, ` +
+        `existing providers: ${error.existingProviders.join(", ")}, IP: ${ipAddress}`,
+    );
+
+    // Log merge attempt with full details for security auditing
+    await this.auditService.logAccountMerge(MergeAction.MERGE_ATTEMPT, {
+      existingAccountId: error.existingAccountId,
+      newProvider: error.newProvider,
+      existingProviders: error.existingProviders,
+      ipAddress,
+      userAgent,
+      mergeToken: error.mergeToken,
+    });
+
+    // Increment rate limit counters after logging
+    await this.mergeRateLimitGuard.incrementRateLimit(email, ipAddress);
+
+    return res.redirect(
+      this.buildErrorUrl(
+        "merge_required",
+        `An account with this email already exists. It's connected to: ${error.existingProviders.join(", ")}. Account merging is required.`,
+        error.mergeToken,
+      ),
+    );
   }
 
   @Public()
@@ -215,65 +293,12 @@ export class AuthController {
         error instanceof HttpException &&
         error.getStatus() === HttpStatus.UNAUTHORIZED
       ) {
-        const errorResponse = error.getResponse() as any;
-        return res.redirect(
-          this.buildErrorUrl(
-            "email_verification_required",
-            errorResponse.message ||
-              "Email verification required before merging accounts.",
-          ),
-        );
+        return this.handleEmailVerificationError(error, res);
       }
 
       // Handle merge requirement specifically
       if (error instanceof MergeRequiredException) {
-        const ipAddress = this.extractIpAddress(req);
-        const userAgent = req.headers["user-agent"] || "unknown";
-        const email = req.user?.email || null;
-
-        // Check rate limits before logging merge attempt
-        try {
-          await this.mergeRateLimitGuard.checkRateLimit(email, ipAddress);
-        } catch (rateLimitError) {
-          // Rate limit exceeded - redirect with rate limit error
-          if (rateLimitError instanceof HttpException) {
-            const errorResponse = rateLimitError.getResponse() as any;
-            return res.redirect(
-              this.buildErrorUrl(
-                "rate_limit_exceeded",
-                errorResponse.message ||
-                  "Too many merge attempts. Please try again later.",
-              ),
-            );
-          }
-          throw rateLimitError;
-        }
-
-        this.logger.warn(
-          `Merge required for Google OAuth: existing account ${error.existingAccountId}, ` +
-            `existing providers: ${error.existingProviders.join(", ")}, IP: ${ipAddress}`,
-        );
-
-        // Log merge attempt with full details for security auditing
-        await this.auditService.logAccountMerge(MergeAction.MERGE_ATTEMPT, {
-          existingAccountId: error.existingAccountId,
-          newProvider: error.newProvider,
-          existingProviders: error.existingProviders,
-          ipAddress,
-          userAgent,
-          mergeToken: error.mergeToken,
-        });
-
-        // Increment rate limit counters after logging
-        await this.mergeRateLimitGuard.incrementRateLimit(email, ipAddress);
-
-        return res.redirect(
-          this.buildErrorUrl(
-            "merge_required",
-            `An account with this email already exists. It's connected to: ${error.existingProviders.join(", ")}. Account merging is required.`,
-            error.mergeToken,
-          ),
-        );
+        return await this.handleMergeRequired(error, req, res);
       }
 
       const errorMessage =
@@ -356,65 +381,12 @@ export class AuthController {
         error instanceof HttpException &&
         error.getStatus() === HttpStatus.UNAUTHORIZED
       ) {
-        const errorResponse = error.getResponse() as any;
-        return res.redirect(
-          this.buildErrorUrl(
-            "email_verification_required",
-            errorResponse.message ||
-              "Email verification required before merging accounts.",
-          ),
-        );
+        return this.handleEmailVerificationError(error, res);
       }
 
       // Handle merge requirement specifically
       if (error instanceof MergeRequiredException) {
-        const ipAddress = this.extractIpAddress(req);
-        const userAgent = req.headers["user-agent"] || "unknown";
-        const email = req.user?.email || null;
-
-        // Check rate limits before logging merge attempt
-        try {
-          await this.mergeRateLimitGuard.checkRateLimit(email, ipAddress);
-        } catch (rateLimitError) {
-          // Rate limit exceeded - redirect with rate limit error
-          if (rateLimitError instanceof HttpException) {
-            const errorResponse = rateLimitError.getResponse() as any;
-            return res.redirect(
-              this.buildErrorUrl(
-                "rate_limit_exceeded",
-                errorResponse.message ||
-                  "Too many merge attempts. Please try again later.",
-              ),
-            );
-          }
-          throw rateLimitError;
-        }
-
-        this.logger.warn(
-          `Merge required for GitHub OAuth: existing account ${error.existingAccountId}, ` +
-            `existing providers: ${error.existingProviders.join(", ")}, IP: ${ipAddress}`,
-        );
-
-        // Log merge attempt with full details for security auditing
-        await this.auditService.logAccountMerge(MergeAction.MERGE_ATTEMPT, {
-          existingAccountId: error.existingAccountId,
-          newProvider: error.newProvider,
-          existingProviders: error.existingProviders,
-          ipAddress,
-          userAgent,
-          mergeToken: error.mergeToken,
-        });
-
-        // Increment rate limit counters after logging
-        await this.mergeRateLimitGuard.incrementRateLimit(email, ipAddress);
-
-        return res.redirect(
-          this.buildErrorUrl(
-            "merge_required",
-            `An account with this email already exists. It's connected to: ${error.existingProviders.join(", ")}. Account merging is required.`,
-            error.mergeToken,
-          ),
-        );
+        return await this.handleMergeRequired(error, req, res);
       }
 
       const errorMessage =
@@ -426,7 +398,7 @@ export class AuthController {
   @Public()
   @UseGuards(EmailVerificationRateLimitGuard)
   @Throttle({ default: { limit: 10, ttl: 60000 } }) // 10 requests per minute (global safety net)
-  @Get("verify-email/:token")
+  @Post("verify-email")
   @ApiOperation({ summary: "Verify email address with token" })
   @ApiResponse({
     status: 200,
@@ -438,11 +410,11 @@ export class AuthController {
     description: "IP mismatch (if IP binding enabled)",
   })
   async verifyEmail(
-    @Param("token") token: string,
+    @Body() dto: VerifyEmailDto,
     @Request() request: Request,
   ) {
     const ipAddress = this.extractIpAddress(request);
-    await this.emailVerificationService.verifyEmail(token, ipAddress);
+    await this.emailVerificationService.verifyEmail(dto.token, ipAddress);
     return { message: "Email verified successfully" };
   }
 
@@ -533,7 +505,7 @@ export class AuthController {
 
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60000 } }) // 5 requests per minute
-  @Post("confirm-email-change/:token")
+  @Post("confirm-email-change")
   @ApiOperation({ summary: "Confirm email change with token" })
   @ApiResponse({
     status: 200,
@@ -548,9 +520,9 @@ export class AuthController {
   @ApiResponse({ status: 400, description: "Invalid or expired token" })
   @ApiResponse({ status: 404, description: "User not found" })
   async confirmEmailChange(
-    @Param("token") token: string,
+    @Body() dto: ConfirmEmailChangeDto,
   ): Promise<{ message: string }> {
-    await this.emailVerificationService.confirmEmailChange(token);
+    await this.emailVerificationService.confirmEmailChange(dto.token);
     return { message: "Email changed successfully" };
   }
 
@@ -689,7 +661,7 @@ export class AuthController {
   }
 
   @Public()
-  @Get("merge-status/:token")
+  @Post("merge-status")
   @Throttle({ default: { limit: 10, ttl: 60000 } }) // 10 per minute
   @ApiOperation({ summary: "Get merge status for a merge token" })
   @ApiResponse({
@@ -702,14 +674,14 @@ export class AuthController {
     description: "Invalid token format",
   })
   async getMergeStatus(
-    @Param("token") token: string,
+    @Body() dto: MergeStatusRequestDto,
     @Request() request: Request,
   ): Promise<MergeStatusResponseDto> {
     const ipAddress = this.extractIpAddress(request);
 
     try {
       const tokenData = await this.mergeTokenService.verifyMergeToken(
-        token,
+        dto.token,
         ipAddress,
       );
 

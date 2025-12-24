@@ -24,6 +24,7 @@ function VerifyEmailContent() {
   >("loading");
   const [message, setMessage] = useState("");
   const verifiedTokenRef = useRef<string | null>(null); // Track which token we've verified
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null); // Track timeout for cleanup
 
   useEffect(() => {
     const token = searchParams.get("token");
@@ -56,7 +57,7 @@ function VerifyEmailContent() {
         await refreshUser();
 
         // Redirect to dashboard after 2 seconds
-        setTimeout(() => {
+        timeoutRef.current = setTimeout(() => {
           router.push("/dashboard");
         }, 2000);
       } catch (error: any) {
@@ -83,6 +84,14 @@ function VerifyEmailContent() {
     };
 
     handleVerification();
+
+    // Cleanup function to clear timeout if component unmounts
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+    };
   }, [searchParams, router, refreshUser]); // Dependencies are fine now - ref prevents duplicates
 
   return (
@@ -178,7 +187,11 @@ function VerifyEmailContent() {
               {/* Status Icon */}
               <div className="flex justify-center mb-6">
                 {status === "loading" && (
-                  <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                  <div
+                    className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"
+                    role="status"
+                    aria-label="Verifying email address"
+                  />
                 )}
                 {status === "success" && (
                   <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">

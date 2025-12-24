@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -12,13 +12,25 @@ import {
   DialogHeader,
   DialogTitle,
   Button,
+  useToast,
 } from "@repo/ui";
 import {
   useUnsavedChanges,
   UnsavedChangesProvider,
 } from "@/contexts/unsaved-changes-context";
 
-const settingsNavItems = [
+type SettingsNavItem =
+  | {
+      section: string;
+    }
+  | {
+      label: string;
+      href: string;
+      icon: ReactNode;
+    };
+
+const settingsNavItems: SettingsNavItem[] = [
+  { section: "General" },
   {
     label: "Public profile",
     href: "/dashboard/developer/settings/public-profile",
@@ -90,6 +102,7 @@ const settingsNavItems = [
       </svg>
     ),
   },
+  { section: "Access" },
   {
     label: "Emails",
     href: "/dashboard/developer/settings/emails",
@@ -161,17 +174,35 @@ const settingsNavItems = [
 function SettingsLayoutContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { toast } = useToast();
   const {
     hasUnsavedChanges,
     setHasUnsavedChanges,
     pendingNavigation,
-    setPendingNavigation,
+    executePendingNavigation,
     showWarningDialog,
     setShowWarningDialog,
     targetHref,
     setTargetHref,
   } = useUnsavedChanges();
   const [isSaving, setIsSaving] = useState(false);
+  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const saveListenerRef = useRef<(() => void) | null>(null);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
+      }
+      if (saveListenerRef.current) {
+        window.removeEventListener(
+          "save-unsaved-changes-complete",
+          saveListenerRef.current,
+        );
+      }
+    };
+  }, []);
 
   // Intercept all link clicks globally
   useEffect(() => {
@@ -188,13 +219,6 @@ function SettingsLayoutContent({ children }: { children: ReactNode }) {
 
       // Allow navigation within settings pages
       if (href.startsWith("/dashboard/developer/settings")) {
-        // Still check if it's a different settings page
-        if (pathname !== href) {
-          e.preventDefault();
-          e.stopPropagation();
-          setTargetHref(href);
-          setShowWarningDialog(true);
-        }
         return;
       }
 
@@ -213,93 +237,47 @@ function SettingsLayoutContent({ children }: { children: ReactNode }) {
     };
   }, [hasUnsavedChanges, pathname, setTargetHref, setShowWarningDialog]);
 
-  // Intercept programmatic navigation
-  useEffect(() => {
-    if (!hasUnsavedChanges) return;
-
-    const originalPush = router.push.bind(router);
-    const originalReplace = router.replace.bind(router);
-
-    router.push = ((
-      url: string | { pathname: string; query?: any },
-      options?: any,
-    ) => {
-      const path = typeof url === "string" ? url : url.pathname;
-
-      // Allow navigation within settings pages
-      if (path.startsWith("/dashboard/developer/settings")) {
-        return (originalPush as any)(url, options);
-      }
-
-      // Intercept navigation to other pages
-      setTargetHref(path);
-      setShowWarningDialog(true);
-      return Promise.resolve(false);
-    }) as typeof router.push;
-
-    router.replace = ((
-      url: string | { pathname: string; query?: any },
-      options?: any,
-    ) => {
-      const path = typeof url === "string" ? url : url.pathname;
-
-      // Allow navigation within settings pages
-      if (path.startsWith("/dashboard/developer/settings")) {
-        return (originalReplace as any)(url, options);
-      }
-
-      // Intercept navigation to other pages
-      setTargetHref(path);
-      setShowWarningDialog(true);
-      return Promise.resolve(false);
-    }) as typeof router.replace;
-
-    return () => {
-      // Restore original methods - we need to get fresh references
-      const currentRouter = router;
-      if (currentRouter.push !== router.push) {
-        // Only restore if we actually modified it
-        // This is a workaround since we can't easily restore
-      }
-    };
-  }, [hasUnsavedChanges, router, setTargetHref, setShowWarningDialog]);
-
-  const handleLinkClick = useCallback(
-    (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
-      // This is handled by the global click handler, but we keep it for settings tabs
-      if (hasUnsavedChanges && pathname !== href) {
-        e.preventDefault();
-        setTargetHref(href);
-        setShowWarningDialog(true);
-      }
-    },
-    [hasUnsavedChanges, pathname, setTargetHref, setShowWarningDialog],
-  );
+  // Note: Programmatic navigation (router.push/replace) is not intercepted
+  // to avoid mutating the router object, which causes memory leaks and
+  // unpredictable behavior. The global click handler above handles link clicks.
+  // For programmatic navigation, components should check hasUnsavedChanges
+  // before calling router.push/replace, or use the pendingNavigation pattern.
 
   const handleDiscard = useCallback(() => {
-    // Trigger reset event to discard unsaved changes
-    window.dispatchEvent(new CustomEvent("discard-unsaved-changes"));
+    // Trigger reset event to discard unsaved changes and wait for completion
+    const discardPromise = new Promise<void>((resolve) => {
+      const handleDiscardComplete = () => {
+        window.removeEventListener(
+          "discard-unsaved-changes-complete",
+          handleDiscardComplete,
+        );
+        resolve();
+      };
+      window.addEventListener(
+        "discard-unsaved-changes-complete",
+        handleDiscardComplete,
+      );
 
-    setHasUnsavedChanges(false);
-    setShowWarningDialog(false);
+      window.dispatchEvent(new CustomEvent("discard-unsaved-changes"));
+    });
 
-    // Small delay to ensure reset completes before navigation
-    setTimeout(() => {
+    discardPromise.then(() => {
+      setHasUnsavedChanges(false);
+      setShowWarningDialog(false);
+
       if (targetHref) {
         router.push(targetHref);
         setTargetHref(null);
-      } else if (pendingNavigation) {
-        pendingNavigation();
-        setPendingNavigation(null);
+      } else {
+        executePendingNavigation();
       }
-    }, 50);
+    });
   }, [
     targetHref,
-    pendingNavigation,
     router,
     setHasUnsavedChanges,
-    setPendingNavigation,
     setTargetHref,
+    executePendingNavigation,
   ]);
 
   const handleCancel = useCallback(() => {
@@ -316,22 +294,24 @@ function SettingsLayoutContent({ children }: { children: ReactNode }) {
               Settings
             </h1>
             <nav className="space-y-1" aria-label="Settings navigation">
-              {settingsNavItems.map((item) => {
+              {settingsNavItems.map((item, index) => {
+                const isSection = "section" in item;
+                if (isSection) {
+                  return (
+                    <div key={`section-${item.section}-${index}`} className="pt-2">
+                      <div className="border-t border-border" />
+                      <div className="px-3 mt-2 mb-2 text-[10px] font-medium text-muted-foreground">
+                        {item.section}
+                      </div>
+                    </div>
+                  );
+                }
+
                 const active = pathname === item.href;
-                const isAccessSectionStart = item.label === "Emails";
                 return (
                   <div key={item.href} className="space-y-1">
-                    {isAccessSectionStart && (
-                      <div className="pt-2">
-                        <div className="border-t border-border" />
-                        <div className="px-3 mt-2 mb-2 text-[10px] font-medium text-muted-foreground">
-                          Access
-                        </div>
-                      </div>
-                    )}
                     <Link
                       href={item.href}
-                      onClick={(e) => handleLinkClick(e, item.href)}
                       aria-current={active ? "page" : undefined}
                       className={[
                         "relative flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors w-full",
@@ -396,18 +376,35 @@ function SettingsLayoutContent({ children }: { children: ReactNode }) {
                 setIsSaving(true);
                 try {
                   // Trigger save from the page component and wait for it to complete
-                  const savePromise = new Promise<void>((resolve) => {
+                  const savePromise = new Promise<void>((resolve, reject) => {
+                    // Set up timeout (10 seconds)
+                    const timeoutId = setTimeout(() => {
+                      window.removeEventListener(
+                        "save-unsaved-changes-complete",
+                        handleSaveComplete,
+                      );
+                      reject(new Error("Save operation timed out"));
+                    }, 10000);
+
                     const handleSaveComplete = () => {
+                      clearTimeout(timeoutId);
                       window.removeEventListener(
                         "save-unsaved-changes-complete",
                         handleSaveComplete,
                       );
                       resolve();
                     };
+
+                    // Store listener reference for cleanup
+                    saveListenerRef.current = handleSaveComplete;
+
                     window.addEventListener(
                       "save-unsaved-changes-complete",
                       handleSaveComplete,
                     );
+
+                    // Store timeout reference for cleanup
+                    saveTimeoutRef.current = timeoutId;
 
                     // Trigger the save
                     const saveEvent = new CustomEvent("save-unsaved-changes");
@@ -425,14 +422,33 @@ function SettingsLayoutContent({ children }: { children: ReactNode }) {
                   if (targetHref) {
                     router.push(targetHref);
                     setTargetHref(null);
-                  } else if (pendingNavigation) {
-                    pendingNavigation();
-                    setPendingNavigation(null);
+                  } else {
+                    executePendingNavigation();
                   }
                 } catch (error) {
                   console.error("Error during save:", error);
+                  toast({
+                    title: "Save failed",
+                    description:
+                      error instanceof Error
+                        ? error.message
+                        : "Failed to save changes. Please try again.",
+                    variant: "error",
+                  });
                 } finally {
                   setIsSaving(false);
+                  // Cleanup
+                  if (saveTimeoutRef.current) {
+                    clearTimeout(saveTimeoutRef.current);
+                    saveTimeoutRef.current = null;
+                  }
+                  if (saveListenerRef.current) {
+                    window.removeEventListener(
+                      "save-unsaved-changes-complete",
+                      saveListenerRef.current,
+                    );
+                    saveListenerRef.current = null;
+                  }
                 }
               }}
               disabled={isSaving}

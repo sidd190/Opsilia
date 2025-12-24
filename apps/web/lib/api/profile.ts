@@ -11,7 +11,7 @@ export interface Profile {
   expectedSalary?: number;
   portfolioUrl?: string;
   jobSeekingStatus?: string;
-  resume?: string;
+  resumeUrl?: string;
   hireabilityScore: number;
   githubScore: number;
   leetcodeScore: number;
@@ -43,6 +43,7 @@ export interface UpdateProfileRequest {
   avatar?: string;
   bio?: string;
   location?: string;
+  website?: string;
   twitter?: string;
   linkedin?: string;
   social3?: string;

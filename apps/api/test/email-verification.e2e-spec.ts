@@ -10,6 +10,56 @@ describe("Email Verification (e2e)", () => {
   let prisma: PrismaService;
   let redisService: RedisService;
 
+  /**
+   * Helper function to retrieve verification token by userId
+   * Prevents race conditions by filtering tokens for the specific user
+   */
+  const getVerificationTokenByUserId = async (
+    userId: string,
+  ): Promise<string | null> => {
+    const redisClient = redisService.getClient();
+    const keys = await redisClient.keys("email_verification:*");
+    for (const key of keys) {
+      const data = await redisClient.get(key);
+      if (data) {
+        try {
+          const tokenData = JSON.parse(data);
+          if (tokenData.userId === userId) {
+            return key.replace("email_verification:", "");
+          }
+        } catch {
+          // Skip invalid JSON
+        }
+      }
+    }
+    return null;
+  };
+
+  /**
+   * Helper function to retrieve email change token by userId
+   * Prevents race conditions by filtering tokens for the specific user
+   */
+  const getEmailChangeTokenByUserId = async (
+    userId: string,
+  ): Promise<string | null> => {
+    const redisClient = redisService.getClient();
+    const keys = await redisClient.keys("email_change:*");
+    for (const key of keys) {
+      const data = await redisClient.get(key);
+      if (data) {
+        try {
+          const tokenData = JSON.parse(data);
+          if (tokenData.userId === userId) {
+            return key.replace("email_change:", "");
+          }
+        } catch {
+          // Skip invalid JSON
+        }
+      }
+    }
+    return null;
+  };
+
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -31,6 +81,17 @@ describe("Email Verification (e2e)", () => {
   });
 
   afterAll(async () => {
+    // Cleanup Redis keys to prevent test pollution
+    const redisClient = redisService.getClient();
+    const verificationKeys = await redisClient.keys("email_verification:*");
+    const changeKeys = await redisClient.keys("email_change:*");
+    if (verificationKeys.length > 0) {
+      await redisClient.del(...verificationKeys);
+    }
+    if (changeKeys.length > 0) {
+      await redisClient.del(...changeKeys);
+    }
+
     // Cleanup test users
     await prisma.developerProfile.deleteMany({
       where: {
@@ -70,14 +131,10 @@ describe("Email Verification (e2e)", () => {
 
       testUserId = signupResponse.body.user.id;
 
-      // Get verification token from Redis (simulating email link)
-      // In real scenario, token would be extracted from email
-      const redisClient = redisService.getClient();
-      const keys = await redisClient.keys("email_verification:*");
-      if (keys.length > 0) {
-        const tokenKey = keys[0];
-        verificationToken = tokenKey.replace("email_verification:", "");
-      }
+      // Get verification token from Redis for this specific user
+      // Prevents race conditions by filtering by userId
+      verificationToken =
+        (await getVerificationTokenByUserId(testUserId)) || "";
     });
 
     it("should verify email with valid token", async () => {
@@ -216,10 +273,9 @@ describe("Email Verification (e2e)", () => {
       expect(response.body).toHaveProperty("message");
       expect(response.body.message).toContain("sent");
 
-      // Verify token was created in Redis
-      const redisClient = redisService.getClient();
-      const keys = await redisClient.keys("email_verification:*");
-      expect(keys.length).toBeGreaterThan(0);
+      // Verify token was created in Redis for this specific user
+      const token = await getVerificationTokenByUserId(testUserId);
+      expect(token).not.toBeNull();
     });
 
     it("should reject resend for already verified email", async () => {
@@ -352,10 +408,9 @@ describe("Email Verification (e2e)", () => {
       expect(response.body).toHaveProperty("token");
       expect(response.body).toHaveProperty("message");
 
-      // Verify email change token was created
-      const redisClient = redisService.getClient();
-      const keys = await redisClient.keys("email_change:*");
-      expect(keys.length).toBeGreaterThan(0);
+      // Verify email change token was created for this specific user
+      const token = await getEmailChangeTokenByUserId(testUserId);
+      expect(token).not.toBeNull();
     });
 
     it("should reject invalid email format", async () => {
@@ -508,14 +563,18 @@ describe("Email Verification (e2e)", () => {
     });
 
     it("should rate limit verification attempts by IP", async () => {
-      // Create multiple tokens
+      const testUserId = (await prisma.user.findFirst({
+        where: { email: { contains: "e2e-rate-limit" } },
+      }))!.id;
+
+      // Create valid tokens for the test user
       const tokens: string[] = [];
       for (let i = 0; i < 11; i++) {
         const token = require("crypto").randomBytes(32).toString("hex");
         const redisClient = redisService.getClient();
         const tokenData = {
-          userId: "test-user-id",
-          email: `test${i}@test.com`,
+          userId: testUserId,
+          email: `e2e-rate-limit-${Date.now()}@test.com`,
           createdAt: new Date().toISOString(),
         };
         await redisClient.setex(
@@ -526,8 +585,8 @@ describe("Email Verification (e2e)", () => {
         tokens.push(token);
       }
 
-      // Make 10 requests (should succeed or fail based on token validity)
-      // 11th request should be rate limited
+      // Make requests until rate limit is hit
+      // Rate limit is 10 attempts per hour per IP
       let rateLimited = false;
       for (let i = 0; i < 11; i++) {
         const response = await request(app.getHttpServer()).get(
@@ -541,8 +600,8 @@ describe("Email Verification (e2e)", () => {
         }
       }
 
-      // Note: Rate limiting might not trigger if tokens are invalid
-      // This test verifies the rate limit guard is active
+      // Verify rate limiting actually occurred
+      expect(rateLimited).toBe(true);
     }, 20000);
   });
 
@@ -582,13 +641,9 @@ describe("Email Verification (e2e)", () => {
         .set("Authorization", `Bearer ${accessToken}`)
         .expect(200);
 
-      // 4. Get token from Redis and verify
-      const redisClient = redisService.getClient();
-      const keys = await redisClient.keys("email_verification:*");
-      expect(keys.length).toBeGreaterThan(0);
-
-      const tokenKey = keys[0];
-      const token = tokenKey.replace("email_verification:", "");
+      // 4. Get token from Redis for this specific user and verify
+      const token = await getVerificationTokenByUserId(userId);
+      expect(token).not.toBeNull();
 
       // 5. Verify email
       await request(app.getHttpServer())
