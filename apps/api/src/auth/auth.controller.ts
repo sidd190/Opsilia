@@ -144,9 +144,15 @@ export class AuthController {
     const userAgent = req.headers["user-agent"] || "unknown";
     const email = req.user?.email || null;
 
-    // Check rate limits before logging merge attempt
+    // Atomically check and increment rate limits before logging merge attempt
+    // This prevents rate limit bypass and ensures atomicity
     try {
-      await this.mergeRateLimitGuard.checkRateLimit(email, ipAddress);
+      if (email) {
+        await this.mergeRateLimitGuard.checkAndIncrementEmailLimit(email);
+      }
+      if (ipAddress) {
+        await this.mergeRateLimitGuard.checkAndIncrementIpLimit(ipAddress);
+      }
     } catch (rateLimitError) {
       // Rate limit exceeded - redirect with rate limit error
       if (rateLimitError instanceof HttpException) {
@@ -168,17 +174,24 @@ export class AuthController {
     );
 
     // Log merge attempt with full details for security auditing
-    await this.auditService.logAccountMerge(MergeAction.MERGE_ATTEMPT, {
-      existingAccountId: error.existingAccountId,
-      newProvider: error.newProvider,
-      existingProviders: error.existingProviders,
-      ipAddress,
-      userAgent,
-      mergeToken: error.mergeToken,
-    });
-
-    // Increment rate limit counters after logging
-    await this.mergeRateLimitGuard.incrementRateLimit(email, ipAddress);
+    // Note: Rate limit increment already happened above (atomic with check)
+    try {
+      await this.auditService.logAccountMerge(MergeAction.MERGE_ATTEMPT, {
+        existingAccountId: error.existingAccountId,
+        newProvider: error.newProvider,
+        existingProviders: error.existingProviders,
+        ipAddress,
+        userAgent,
+        mergeToken: error.mergeToken,
+      });
+    } catch (logError) {
+      // Log the audit failure but don't block the flow
+      // Rate limit was already incremented above, so no need for finally block
+      this.logger.error(
+        "Failed to log merge attempt audit",
+        logError instanceof Error ? logError.message : String(logError),
+      );
+    }
 
     return res.redirect(
       this.buildErrorUrl(
@@ -418,6 +431,54 @@ export class AuthController {
     return { message: "Email verified successfully" };
   }
 
+  /**
+   * @deprecated Use POST /auth/verify-email with token in request body instead.
+   * This endpoint will be removed in v2.0.0 (scheduled for Q2 2025).
+   * Security: GET requests expose tokens in URLs, server logs, and browser history.
+   * Migration: Change from GET /auth/verify-email/:token to POST /auth/verify-email with { token } in body.
+   */
+  @Public()
+  @UseGuards(EmailVerificationRateLimitGuard)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Get("verify-email/:token")
+  @ApiOperation({
+    summary: "[DEPRECATED] Verify email address with token (use POST instead)",
+    deprecated: true,
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Email successfully verified",
+  })
+  @ApiResponse({ status: 400, description: "Invalid or expired token" })
+  async verifyEmailDeprecated(
+    @Param("token") token: string,
+    @Request() request: Request,
+    @Res() res: any,
+  ) {
+    // Log deprecation warning
+    this.logger.warn(
+      `Deprecated endpoint used: GET /auth/verify-email/:token. ` +
+        `Client IP: ${this.extractIpAddress(request)}. ` +
+        `Migrate to POST /auth/verify-email with token in request body.`,
+    );
+
+    // Set deprecation headers
+    res.setHeader("Deprecation", "true");
+    res.setHeader(
+      "Sunset",
+      new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toUTCString(), // 90 days from now
+    );
+    res.setHeader(
+      "Link",
+      '</api/auth/verify-email>; rel="successor-version"',
+    );
+
+    // Call the POST endpoint logic
+    const ipAddress = this.extractIpAddress(request);
+    await this.emailVerificationService.verifyEmail(token, ipAddress);
+    return res.json({ message: "Email verified successfully" });
+  }
+
   @UseGuards(JwtAuthGuard)
   @UseGuards(EmailVerificationRateLimitGuard)
   @Throttle({ default: { limit: 3, ttl: 300000 } }) // 3 requests per 5 minutes (global safety net)
@@ -524,6 +585,53 @@ export class AuthController {
   ): Promise<{ message: string }> {
     await this.emailVerificationService.confirmEmailChange(dto.token);
     return { message: "Email changed successfully" };
+  }
+
+  /**
+   * @deprecated Use POST /auth/confirm-email-change with token in request body instead.
+   * This endpoint will be removed in v2.0.0 (scheduled for Q2 2025).
+   * Security: GET requests expose tokens in URLs, server logs, and browser history.
+   * Migration: Change from GET /auth/confirm-email-change/:token to POST /auth/confirm-email-change with { token } in body.
+   */
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Get("confirm-email-change/:token")
+  @ApiOperation({
+    summary: "[DEPRECATED] Confirm email change with token (use POST instead)",
+    deprecated: true,
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Email changed successfully",
+  })
+  @ApiResponse({ status: 400, description: "Invalid or expired token" })
+  @ApiResponse({ status: 404, description: "User not found" })
+  async confirmEmailChangeDeprecated(
+    @Param("token") token: string,
+    @Request() request: Request,
+    @Res() res: any,
+  ): Promise<any> {
+    // Log deprecation warning
+    this.logger.warn(
+      `Deprecated endpoint used: GET /auth/confirm-email-change/:token. ` +
+        `Client IP: ${this.extractIpAddress(request)}. ` +
+        `Migrate to POST /auth/confirm-email-change with token in request body.`,
+    );
+
+    // Set deprecation headers
+    res.setHeader("Deprecation", "true");
+    res.setHeader(
+      "Sunset",
+      new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toUTCString(), // 90 days from now
+    );
+    res.setHeader(
+      "Link",
+      '</api/auth/confirm-email-change>; rel="successor-version"',
+    );
+
+    // Call the POST endpoint logic
+    await this.emailVerificationService.confirmEmailChange(token);
+    return res.json({ message: "Email changed successfully" });
   }
 
   @UseGuards(JwtAuthGuard)
@@ -721,6 +829,98 @@ export class AuthController {
         `Merge status check failed: ${error instanceof Error ? error.message : String(error)}`,
       );
       return { valid: false };
+    }
+  }
+
+  /**
+   * @deprecated Use POST /auth/merge-status with token in request body instead.
+   * This endpoint will be removed in v2.0.0 (scheduled for Q2 2025).
+   * Security: GET requests expose tokens in URLs, server logs, and browser history.
+   * Migration: Change from GET /auth/merge-status/:token to POST /auth/merge-status with { token } in body.
+   */
+  @Public()
+  @Get("merge-status/:token")
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @ApiOperation({
+    summary: "[DEPRECATED] Get merge status for a merge token (use POST instead)",
+    deprecated: true,
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Merge status retrieved",
+    type: MergeStatusResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: "Invalid token format",
+  })
+  async getMergeStatusDeprecated(
+    @Param("token") token: string,
+    @Request() request: Request,
+    @Res() res: any,
+  ): Promise<any> {
+    // Log deprecation warning
+    this.logger.warn(
+      `Deprecated endpoint used: GET /auth/merge-status/:token. ` +
+        `Client IP: ${this.extractIpAddress(request)}. ` +
+        `Migrate to POST /auth/merge-status with token in request body.`,
+    );
+
+    // Set deprecation headers
+    res.setHeader("Deprecation", "true");
+    res.setHeader(
+      "Sunset",
+      new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toUTCString(), // 90 days from now
+    );
+    res.setHeader(
+      "Link",
+      '</api/auth/merge-status>; rel="successor-version"',
+    );
+
+    // Call the POST endpoint logic
+    const ipAddress = this.extractIpAddress(request);
+
+    try {
+      const tokenData = await this.mergeTokenService.verifyMergeToken(
+        token,
+        ipAddress,
+      );
+
+      if (!tokenData) {
+        return res.json({ valid: false });
+      }
+
+      const existingUser = await this.prisma.user.findUnique({
+        where: { id: tokenData.existingUserId },
+        select: {
+          id: true,
+          email: true,
+          createdAt: true,
+          googleId: true,
+          githubId: true,
+          password: true,
+        },
+      });
+
+      if (!existingUser) {
+        return res.json({ valid: false });
+      }
+
+      return res.json({
+        valid: true,
+        existingAccount: {
+          email: existingUser.email,
+          providers: this.getLinkedProviders(existingUser),
+          createdAt: existingUser.createdAt,
+        },
+        newProvider: tokenData.newProvider,
+      });
+    } catch (error) {
+      // Token verification failed (invalid, expired, or IP mismatch)
+      this.logger.debug(
+        `Merge status check failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return res.json({ valid: false });
     }
   }
 

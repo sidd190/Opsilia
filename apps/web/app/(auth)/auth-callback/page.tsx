@@ -123,7 +123,7 @@ function AuthCallbackContent() {
           setStatus("Storing authentication tokens...");
 
           // Use secure auth storage (single source of truth for tokens)
-          authStorage.setTokens({ accessToken, refreshToken });
+          await authStorage.setTokens({ accessToken, refreshToken });
           localStorage.setItem("user", user);
 
           setStatus("Updating user profile...");

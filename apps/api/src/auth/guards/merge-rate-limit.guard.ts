@@ -122,64 +122,109 @@ export class MergeRateLimitGuard implements CanActivate {
    * Atomically check and increment email-based rate limit.
    * Uses Redis Lua script to prevent race conditions.
    * Throws HttpException if rate limit exceeded.
+   * @public - Exposed for manual rate limit checking in controllers
    */
-  private async checkAndIncrementEmailLimit(email: string): Promise<void> {
+  async checkAndIncrementEmailLimit(email: string): Promise<void> {
     const emailKey = `merge:email:${email}`;
-    const result = await this.redisService.checkAndIncrementRateLimit(
+    await this.checkAndIncrementLimit(
       emailKey,
       this.EMAIL_LIMIT,
       this.EMAIL_TTL,
+      "email",
+      "minutes",
+      (ttl) => Math.ceil(ttl / 60),
+      "1 hour",
     );
-
-    if (!result.allowed) {
-      // Handle negative TTL values: -1 (key doesn't exist) or -2 (no expiration)
-      const ttl = result.ttl > 0 ? result.ttl : this.EMAIL_TTL;
-      const retryMinutes = Math.ceil(ttl / 60);
-
-      this.logger.warn(
-        `Merge rate limit exceeded for email: ${result.count}/${this.EMAIL_LIMIT} attempts`,
-      );
-      throw new HttpException(
-        {
-          code: "RATE_LIMIT_EXCEEDED",
-          message: `Too many merge attempts. Please try again in ${retryMinutes} minutes.`,
-          retryAfter: ttl,
-          limit: this.EMAIL_LIMIT,
-          window: "1 hour",
-        },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
   }
 
   /**
    * Atomically check and increment IP-based rate limit.
    * Uses Redis Lua script to prevent race conditions.
    * Throws HttpException if rate limit exceeded.
+   * @public - Exposed for manual rate limit checking in controllers
    */
-  private async checkAndIncrementIpLimit(ipAddress: string): Promise<void> {
+  async checkAndIncrementIpLimit(ipAddress: string): Promise<void> {
     const ipKey = `merge:ip:${ipAddress}`;
-    const result = await this.redisService.checkAndIncrementRateLimit(
+    await this.checkAndIncrementLimit(
       ipKey,
       this.IP_LIMIT,
       this.IP_TTL,
+      "IP",
+      "hours",
+      (ttl) => Math.ceil(ttl / 3600),
+      "24 hours",
+    );
+  }
+
+  /**
+   * Shared helper method for rate limit checking and error handling.
+   * Validates TTL values and throws appropriate HttpException if limit exceeded.
+   *
+   * @param key - Redis key for the rate limit counter
+   * @param limit - Maximum allowed count
+   * @param ttl - Time-to-live in seconds (fallback if Redis returns invalid TTL)
+   * @param limitType - Type of limit ("email" or "IP") for logging
+   * @param timeUnit - Time unit for error message ("minutes" or "hours")
+   * @param retryCalculator - Function to calculate retry value from TTL
+   * @param window - Time window description for error response
+   */
+  private async checkAndIncrementLimit(
+    key: string,
+    limit: number,
+    ttl: number,
+    limitType: string,
+    timeUnit: string,
+    retryCalculator: (ttl: number) => number,
+    window: string,
+  ): Promise<void> {
+    const result = await this.redisService.checkAndIncrementRateLimit(
+      key,
+      limit,
+      ttl,
     );
 
     if (!result.allowed) {
-      // Handle negative TTL values: -1 (key doesn't exist) or -2 (no expiration)
-      const ttl = result.ttl > 0 ? result.ttl : this.IP_TTL;
-      const retryHours = Math.ceil(ttl / 3600);
+      // Validate TTL: negative values indicate Redis issues
+      if (result.ttl <= 0) {
+        // -1: Key doesn't exist (unexpected after atomic increment)
+        // -2: No expiration set (should be fixed by Lua script, but log if it happens)
+        this.logger.error(
+          `Unexpected TTL value for rate limit key: ${result.ttl}. ` +
+            `Key should exist with valid TTL after limit exceeded. ` +
+            `Count: ${result.count}/${limit}. ` +
+            `Limit type: ${limitType}. ` +
+            `This may indicate a Redis service issue.`,
+        );
+        // Use configured TTL as fallback, but log the issue
+        const effectiveTtl = ttl;
+        const retryValue = retryCalculator(effectiveTtl);
+        this.logger.warn(
+          `Merge rate limit exceeded for ${limitType}: ${result.count}/${limit} attempts (using fallback TTL)`,
+        );
+        throw new HttpException(
+          {
+            code: "RATE_LIMIT_EXCEEDED",
+            message: `Too many merge attempts. Please try again in ${retryValue} ${timeUnit}.`,
+            retryAfter: effectiveTtl,
+            limit: limit,
+            window: window,
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
 
+      // Valid TTL: use it for accurate retry time
+      const retryValue = retryCalculator(result.ttl);
       this.logger.warn(
-        `Merge rate limit exceeded for IP: ${result.count}/${this.IP_LIMIT} attempts`,
+        `Merge rate limit exceeded for ${limitType}: ${result.count}/${limit} attempts`,
       );
       throw new HttpException(
         {
           code: "RATE_LIMIT_EXCEEDED",
-          message: `Too many merge attempts. Please try again in ${retryHours} hours.`,
-          retryAfter: ttl,
-          limit: this.IP_LIMIT,
-          window: "24 hours",
+          message: `Too many merge attempts. Please try again in ${retryValue} ${timeUnit}.`,
+          retryAfter: result.ttl,
+          limit: limit,
+          window: window,
         },
         HttpStatus.TOO_MANY_REQUESTS,
       );

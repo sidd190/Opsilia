@@ -44,7 +44,7 @@ export function AccountMergeDialog({
       });
 
       // Store tokens (single source of truth)
-      authStorage.setTokens({
+      await authStorage.setTokens({
         accessToken: response.accessToken,
         refreshToken: response.refreshToken,
       });

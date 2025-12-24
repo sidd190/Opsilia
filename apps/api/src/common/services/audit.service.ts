@@ -10,9 +10,9 @@ import { MergeAction, AccountMergeAuditLog } from "@prisma/client";
  *   Retention: 90 days (see cleanupOldLogs). Legitimate purpose: security and fraud prevention.
  *   Consider hashing if exact IP matching is not required for fraud detection.
  * 
- * - mergeToken: Sensitive authentication token. Stored for security investigation and audit trail.
+ * - mergeTokenPrefix: First 8 characters of merge token for audit correlation.
  *   Tokens are single-use, expire after 15 minutes, and are stored transiently in Redis.
- *   Only stored in audit log for security forensics. Consider storing only token prefix if full token not needed.
+ *   Storing only prefix prevents token exposure while maintaining audit trail.
  */
 export interface AccountMergeAuditData {
   existingAccountId: string;
@@ -20,7 +20,7 @@ export interface AccountMergeAuditData {
   existingProviders: string[];
   ipAddress?: string; // PII: Stored for security auditing (90-day retention)
   userAgent?: string;
-  mergeToken?: string; // SENSITIVE: Single-use auth token (stored for security forensics)
+  mergeToken?: string; // Full token (will be converted to prefix before storage)
   errorMessage?: string;
   errorCode?: string;
   metadata?: Record<string, any>;
@@ -37,8 +37,8 @@ export class AuditService {
    * 
    * Privacy & Security Notes:
    * - IP addresses (PII) are stored for security auditing and fraud detection (90-day retention)
-   * - Merge tokens are stored in plaintext for security forensics (tokens expire after 15 minutes)
-   *   Consider storing only token prefix (first 8 chars) if full token not needed for investigation
+   * - Merge tokens: Only the first 8 characters are stored for audit correlation
+   *   This prevents token exposure if the database is compromised while maintaining audit trail
    * 
    * @param action - The merge action (attempt, success, failed, cancelled)
    * @param data - Audit data including account IDs, providers, IP, etc.
@@ -48,8 +48,12 @@ export class AuditService {
     data: AccountMergeAuditData,
   ): Promise<void> {
     try {
-      // TODO: Consider storing only token prefix (data.mergeToken?.substring(0, 8)) 
-      // instead of full token if exact token verification is not needed for forensics
+      // Store only token prefix (first 8 chars) for security
+      // This provides sufficient audit correlation without exposing full token
+      const mergeTokenPrefix = data.mergeToken
+        ? data.mergeToken.substring(0, 8)
+        : null;
+
       await this.prisma.accountMergeAuditLog.create({
         data: {
           existingAccountId: data.existingAccountId,
@@ -58,7 +62,7 @@ export class AuditService {
           existingProviders: data.existingProviders,
           ipAddress: data.ipAddress,
           userAgent: data.userAgent,
-          mergeToken: data.mergeToken,
+          mergeTokenPrefix,
           errorMessage: data.errorMessage,
           errorCode: data.errorCode,
           metadata: data.metadata || {},

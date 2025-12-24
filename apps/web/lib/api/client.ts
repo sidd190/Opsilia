@@ -60,7 +60,17 @@ apiClient.interceptors.response.use(
         });
 
         const { accessToken, refreshToken: newRefreshToken } = response.data;
-        authStorage.setTokens({ accessToken, refreshToken: newRefreshToken });
+        try {
+          await authStorage.setTokens({
+            accessToken,
+            refreshToken: newRefreshToken,
+          });
+        } catch (tokenError) {
+          logError("Token Storage Failed", tokenError);
+          // If token storage fails, clear auth and redirect to login
+          authStorage.clearAuth();
+          throw new Error("Failed to store refreshed tokens");
+        }
 
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return apiClient(originalRequest);

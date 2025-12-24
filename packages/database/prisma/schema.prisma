@@ -487,10 +487,10 @@ model AccountMergeAuditLog {
   //   Consider hashing if exact matching is not required for fraud detection.
   ipAddress         String?
   userAgent         String?
-  // - mergeToken: Sensitive authentication token. Stored in plaintext for security investigation and audit trail.
+  // - mergeTokenPrefix: First 8 characters of merge token for audit correlation.
   //   Tokens are single-use, expire after 15 minutes, and are also stored transiently in Redis.
-  //   Only stored in audit log for security forensics. Consider storing only token prefix (first 8 chars) if full token not needed.
-  mergeToken        String?     // Token used for merge (if applicable) - SENSITIVE: Single-use auth token
+  //   Storing only prefix prevents token exposure while maintaining audit trail.
+  mergeTokenPrefix  String?     // First 8 chars of merge token for audit correlation
   
   errorMessage      String?     @db.Text // Error message if merge failed
   errorCode         String?     // Error code if merge failed

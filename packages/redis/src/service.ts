@@ -195,10 +195,17 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
    * Atomically check and increment a rate limit counter.
    * Uses a Lua script to ensure atomicity and prevent race conditions.
    *
+   * **TTL Guarantee**: The script guarantees that TTL is always set:
+   * - When limit is exceeded: If key exists but has no expiration (TTL == -1), it sets the TTL
+   * - When incrementing: Sets TTL on first increment or if key has no expiration
+   *
+   * This ensures that negative TTL values (-1 or -2) should never be returned
+   * under normal operation. If they occur, it indicates a Redis service issue.
+   *
    * @param key - Redis key for the rate limit counter
    * @param limit - Maximum allowed count
    * @param ttlSeconds - Time-to-live in seconds for the counter
-   * @returns Object with allowed status, current count, and TTL
+   * @returns Object with allowed status, current count, and TTL (should always be positive)
    */
   async checkAndIncrementRateLimit(
     key: string,
@@ -210,7 +217,13 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       local count = tonumber(current) or 0
       
       if count >= tonumber(ARGV[1]) then
+        -- Limit exceeded: ensure TTL is set (fixes potential Redis bugs)
         local ttl = redis.call('TTL', KEYS[1])
+        if ttl == -1 then
+          -- Key exists but has no expiration - this should not happen, fix it
+          redis.call('EXPIRE', KEYS[1], ARGV[2])
+          ttl = tonumber(ARGV[2])
+        end
         return {0, count, ttl}
       end
       

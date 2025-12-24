@@ -77,11 +77,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(false);
   }, []);
 
-  const handleAuthResponse = (response: AuthResponse) => {
+  const handleAuthResponse = async (response: AuthResponse) => {
     const { accessToken, refreshToken, user } = response;
 
-    // Use secure auth storage (single source of truth for tokens)
-    authStorage.setTokens({ accessToken, refreshToken });
+    try {
+      // Use secure auth storage (single source of truth for tokens)
+      await authStorage.setTokens({ accessToken, refreshToken });
+    } catch (error) {
+      console.error("Failed to store authentication tokens:", error);
+      // Re-throw to allow caller to handle (e.g., show error to user)
+      throw new Error(
+        "Failed to complete authentication. Please try again.",
+      );
+    }
     localStorage.setItem("user", JSON.stringify(user));
 
     // Transform the API response to match the User interface
@@ -122,7 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string) => {
     const response = await authApi.login({ email, password });
-    handleAuthResponse(response);
+    await handleAuthResponse(response);
   };
 
   const signup = async (
@@ -132,7 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     role: "DEVELOPER" | "EMPLOYER" = "DEVELOPER",
   ) => {
     const response = await authApi.signup({ email, password, name, role });
-    handleAuthResponse(response);
+    await handleAuthResponse(response);
   };
 
   const refreshUser = async () => {

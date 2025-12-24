@@ -153,19 +153,44 @@ export class EmailVerificationRateLimitGuard implements CanActivate {
     );
 
     if (!result.allowed) {
-      // Handle negative TTL values: -1 (key doesn't exist) or -2 (no expiration)
-      const ttl = result.ttl > 0 ? result.ttl : this.RESEND_USER_TTL;
-      const retryMinutes = Math.max(1, Math.ceil(ttl / 60));
+      // Validate TTL: negative values indicate Redis issues
+      if (result.ttl <= 0) {
+        // -1: Key doesn't exist (unexpected after atomic increment)
+        // -2: No expiration set (should be fixed by Lua script, but log if it happens)
+        this.logger.error(
+          `Unexpected TTL value for rate limit key: ${result.ttl}. ` +
+            `Key should exist with valid TTL after limit exceeded. ` +
+            `Count: ${result.count}/${this.RESEND_USER_LIMIT}. ` +
+            `This may indicate a Redis service issue.`,
+        );
+        // Use configured TTL as fallback, but log the issue
+        const ttl = this.RESEND_USER_TTL;
+        const retryMinutes = Math.max(1, Math.ceil(ttl / 60));
+        this.logger.warn(
+          `Email verification resend rate limit exceeded for user: ${result.count}/${this.RESEND_USER_LIMIT} attempts (using fallback TTL)`,
+        );
+        throw new HttpException(
+          {
+            code: "RATE_LIMIT_EXCEEDED",
+            message: `Too many verification email requests. Please wait ${retryMinutes} minutes before trying again.`,
+            retryAfter: ttl,
+            limit: this.RESEND_USER_LIMIT,
+            window: "5 minutes",
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
 
+      // Valid TTL: use it for accurate retry time
+      const retryMinutes = Math.max(1, Math.ceil(result.ttl / 60));
       this.logger.warn(
         `Email verification resend rate limit exceeded for user: ${result.count}/${this.RESEND_USER_LIMIT} attempts`,
       );
-
       throw new HttpException(
         {
           code: "RATE_LIMIT_EXCEEDED",
           message: `Too many verification email requests. Please wait ${retryMinutes} minutes before trying again.`,
-          retryAfter: ttl,
+          retryAfter: result.ttl,
           limit: this.RESEND_USER_LIMIT,
           window: "5 minutes",
         },
@@ -189,19 +214,44 @@ export class EmailVerificationRateLimitGuard implements CanActivate {
     );
 
     if (!result.allowed) {
-      // Handle negative TTL values: -1 (key doesn't exist) or -2 (no expiration)
-      const ttl = result.ttl > 0 ? result.ttl : this.VERIFY_IP_TTL;
-      const retryMinutes = Math.max(1, Math.ceil(ttl / 60));
+      // Validate TTL: negative values indicate Redis issues
+      if (result.ttl <= 0) {
+        // -1: Key doesn't exist (unexpected after atomic increment)
+        // -2: No expiration set (should be fixed by Lua script, but log if it happens)
+        this.logger.error(
+          `Unexpected TTL value for rate limit key: ${result.ttl}. ` +
+            `Key should exist with valid TTL after limit exceeded. ` +
+            `Count: ${result.count}/${this.VERIFY_IP_LIMIT}. ` +
+            `This may indicate a Redis service issue.`,
+        );
+        // Use configured TTL as fallback, but log the issue
+        const ttl = this.VERIFY_IP_TTL;
+        const retryMinutes = Math.max(1, Math.ceil(ttl / 60));
+        this.logger.warn(
+          `Email verification rate limit exceeded for IP: ${result.count}/${this.VERIFY_IP_LIMIT} attempts (using fallback TTL)`,
+        );
+        throw new HttpException(
+          {
+            code: "RATE_LIMIT_EXCEEDED",
+            message: `Too many email verification attempts from this IP. Please wait ${retryMinutes} minutes before trying again.`,
+            retryAfter: ttl,
+            limit: this.VERIFY_IP_LIMIT,
+            window: "1 hour",
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
 
+      // Valid TTL: use it for accurate retry time
+      const retryMinutes = Math.max(1, Math.ceil(result.ttl / 60));
       this.logger.warn(
         `Email verification rate limit exceeded for IP: ${result.count}/${this.VERIFY_IP_LIMIT} attempts`,
       );
-
       throw new HttpException(
         {
           code: "RATE_LIMIT_EXCEEDED",
           message: `Too many email verification attempts from this IP. Please wait ${retryMinutes} minutes before trying again.`,
-          retryAfter: ttl,
+          retryAfter: result.ttl,
           limit: this.VERIFY_IP_LIMIT,
           window: "1 hour",
         },
