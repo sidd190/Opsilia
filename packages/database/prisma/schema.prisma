@@ -56,6 +56,11 @@ model User {
   bio      String?
   location String?
   website  String?
+  twitter  String?
+  linkedin String?
+  social3  String?
+  social4  String?
+  pronouns String?
 
   // OAuth Integration
   googleId String? @unique
@@ -95,6 +100,9 @@ model User {
   sentMessages     Message[] @relation("SentMessages")
   receivedMessages Message[] @relation("ReceivedMessages")
 
+  // Audit Logging
+  accountMergeLogs AccountMergeAuditLog[] @relation("AccountMergeLogs")
+
   // Metadata
   emailVerified Boolean   @default(false)
   isActive      Boolean   @default(true)
@@ -115,12 +123,12 @@ model DeveloperProfile {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // Professional Info
-  title          String?
-  experience     Int? // Years
-  skills         String[] // Array of skill names
-  languages      String[] // Programming languages
-  availability   String? // "full-time", "part-time", "contract"
-  expectedSalary Int?
+  title            String?
+  experience       Int? // Years
+  skills           String[] // Array of skill names
+  availability     String? // "full-time", "part-time", "contract"
+  expectedSalary   Int?
+  jobSeekingStatus String? // "open-to-work", "actively-looking", "working-somewhere"
 
   // Target Roles (for analysis)
   targetRoles String[] @default([])
@@ -448,4 +456,39 @@ model Message {
   @@index([receiverId])
   @@index([isRead])
   @@index([createdAt])
+}
+
+// Audit Logging for Account Merging
+enum MergeAction {
+  MERGE_ATTEMPT
+  MERGE_SUCCESS
+  MERGE_FAILED
+  MERGE_CANCELLED
+}
+
+model AccountMergeAuditLog {
+  id                String      @id @default(cuid())
+  existingAccountId String
+  existingAccount   User        @relation("AccountMergeLogs", fields: [existingAccountId], references: [id], onDelete: Cascade)
+  
+  action            MergeAction
+  newProvider       String      // "google" | "github"
+  existingProviders String[]    // Array of existing provider names
+  
+  ipAddress         String?
+  userAgent         String?
+  mergeToken        String?     // Token used for merge (if applicable)
+  
+  errorMessage      String?     @db.Text // Error message if merge failed
+  errorCode         String?     // Error code if merge failed
+  
+  metadata          Json?       // Additional metadata (flexible for future use)
+  
+  createdAt         DateTime    @default(now())
+  
+  @@index([existingAccountId])
+  @@index([action])
+  @@index([newProvider])
+  @@index([createdAt])
+  @@index([ipAddress])
 }

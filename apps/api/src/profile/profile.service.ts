@@ -32,6 +32,11 @@ export class ProfileService {
             website: true,
             githubUsername: true,
             leetcodeUsername: true,
+            twitter: true,
+            linkedin: true,
+            social3: true,
+            social4: true,
+            pronouns: true,
           },
         },
       },
@@ -86,38 +91,51 @@ export class ProfileService {
 
     let profile;
 
-    // Update user fields (bio, location, githubUsername, leetcodeUsername)
-    if (
-      dto.bio !== undefined ||
-      dto.location !== undefined ||
-      dto.githubUsername !== undefined ||
-      dto.leetcodeUsername !== undefined
-    ) {
+    // Update user fields
+    const userUpdateData: any = {};
+    if (dto.name !== undefined) userUpdateData.name = dto.name;
+    if (dto.avatar !== undefined) userUpdateData.avatar = dto.avatar;
+    if (dto.bio !== undefined) userUpdateData.bio = dto.bio;
+    if (dto.location !== undefined) userUpdateData.location = dto.location;
+    if (dto.githubUsername !== undefined)
+      userUpdateData.githubUsername = dto.githubUsername;
+    if (dto.leetcodeUsername !== undefined)
+      userUpdateData.leetcodeUsername = dto.leetcodeUsername;
+    if (dto.twitter !== undefined) userUpdateData.twitter = dto.twitter;
+    if (dto.linkedin !== undefined) userUpdateData.linkedin = dto.linkedin;
+    if (dto.social3 !== undefined) userUpdateData.social3 = dto.social3;
+    if (dto.social4 !== undefined) userUpdateData.social4 = dto.social4;
+    if (dto.pronouns !== undefined) userUpdateData.pronouns = dto.pronouns;
+
+    if (Object.keys(userUpdateData).length > 0) {
       await this.prisma.user.update({
         where: { id: userId },
-        data: {
-          bio: dto.bio,
-          location: dto.location,
-          githubUsername: dto.githubUsername,
-          leetcodeUsername: dto.leetcodeUsername,
-        },
+        data: userUpdateData,
       });
     }
 
     if (user.developerProfile) {
       // Update existing profile
+      const profileUpdateData: any = {};
+      if (dto.title !== undefined) profileUpdateData.title = dto.title;
+      if (dto.experience !== undefined)
+        profileUpdateData.experience = dto.experience;
+      if (dto.skills !== undefined) profileUpdateData.skills = dto.skills;
+      if (dto.availability !== undefined)
+        profileUpdateData.availability = dto.availability;
+      if (dto.expectedSalary !== undefined)
+        profileUpdateData.expectedSalary = dto.expectedSalary;
+      if (dto.targetRoles !== undefined)
+        profileUpdateData.targetRoles = dto.targetRoles;
+      if (dto.portfolioUrl !== undefined)
+        profileUpdateData.portfolioUrl = dto.portfolioUrl;
+      if (dto.jobSeekingStatus !== undefined)
+        profileUpdateData.jobSeekingStatus = dto.jobSeekingStatus;
+      if (dto.resumeUrl !== undefined) profileUpdateData.resume = dto.resumeUrl;
+
       profile = await this.prisma.developerProfile.update({
         where: { userId },
-        data: {
-          title: dto.title,
-          experience: dto.experience,
-          skills: dto.skills,
-          languages: dto.languages,
-          availability: dto.availability,
-          expectedSalary: dto.expectedSalary,
-          targetRoles: dto.targetRoles,
-          portfolioUrl: dto.portfolioUrl,
-        },
+        data: profileUpdateData,
         include: {
           user: {
             select: {
@@ -130,6 +148,11 @@ export class ProfileService {
               website: true,
               githubUsername: true,
               leetcodeUsername: true,
+              twitter: true,
+              linkedin: true,
+              social3: true,
+              social4: true,
+              pronouns: true,
             },
           },
         },
@@ -143,11 +166,12 @@ export class ProfileService {
           title: dto.title,
           experience: dto.experience,
           skills: dto.skills || [],
-          languages: dto.languages || [],
           availability: dto.availability,
           expectedSalary: dto.expectedSalary,
           targetRoles: dto.targetRoles || [],
           portfolioUrl: dto.portfolioUrl,
+          jobSeekingStatus: dto.jobSeekingStatus,
+          resume: dto.resumeUrl,
         },
         include: {
           user: {
@@ -161,6 +185,11 @@ export class ProfileService {
               website: true,
               githubUsername: true,
               leetcodeUsername: true,
+              twitter: true,
+              linkedin: true,
+              social3: true,
+              social4: true,
+              pronouns: true,
             },
           },
         },
@@ -212,7 +241,6 @@ export class ProfileService {
         bio: user.bio,
         location: user.location,
         skills: profile.skills || [],
-        languages: profile.languages || [],
         title: profile.title,
         experience: profile.experience,
         availability: profile.availability,

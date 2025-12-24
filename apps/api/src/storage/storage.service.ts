@@ -17,13 +17,19 @@ export class StorageService implements OnModuleInit {
   private readonly port: string;
   private readonly protocol: string;
 
-  private static readonly MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
+  private static readonly MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB for images
+  private static readonly MAX_DOCUMENT_SIZE = 5 * 1024 * 1024; // 5MB for documents
   private static readonly MAX_FILES_PER_UPLOAD = 5;
   private static readonly ALLOWED_MIME_TYPES = [
     "image/jpeg",
     "image/png",
     "image/webp",
     "image/gif",
+  ];
+  private static readonly ALLOWED_DOCUMENT_TYPES = [
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   ];
   private static readonly DEFAULT_FOLDER = "projects";
 
@@ -48,6 +54,7 @@ export class StorageService implements OnModuleInit {
 
   async onModuleInit() {
     await this.ensureBucketExists();
+    await this.setAvatarsPublicPolicy();
   }
 
   private async ensureBucketExists() {
@@ -70,6 +77,39 @@ export class StorageService implements OnModuleInit {
     }
   }
 
+  private async setAvatarsPublicPolicy() {
+    try {
+      // Set bucket policy to allow public read access for avatars and documents folders
+      const policy = {
+        Version: "2012-10-17",
+        Statement: [
+          {
+            Effect: "Allow",
+            Principal: { AWS: ["*"] },
+            Action: ["s3:GetObject"],
+            Resource: [
+              `arn:aws:s3:::${this.bucketName}/avatars/*`,
+              `arn:aws:s3:::${this.bucketName}/documents/*`,
+              `arn:aws:s3:::${this.bucketName}/resumes/*`,
+            ],
+          },
+        ],
+      };
+      await this.minioClient.setBucketPolicy(
+        this.bucketName,
+        JSON.stringify(policy),
+      );
+      this.logger.log(
+        `Bucket policy set for avatars, documents, and resumes folders - files are now publicly accessible`,
+      );
+    } catch (policyError) {
+      // Log but don't fail - policy might already be set or bucket might be public
+      this.logger.warn(
+        `Failed to set bucket policy (this is OK if bucket is already public or policy is set manually): ${policyError instanceof Error ? policyError.message : String(policyError)}`,
+      );
+    }
+  }
+
   private validateFile(file: Express.Multer.File): void {
     if (!StorageService.ALLOWED_MIME_TYPES.includes(file.mimetype)) {
       throw new BadRequestException(
@@ -80,6 +120,20 @@ export class StorageService implements OnModuleInit {
     if (file.size > StorageService.MAX_FILE_SIZE) {
       throw new BadRequestException(
         `File size exceeds maximum allowed size of 2MB`,
+      );
+    }
+  }
+
+  private validateDocument(file: Express.Multer.File): void {
+    if (!StorageService.ALLOWED_DOCUMENT_TYPES.includes(file.mimetype)) {
+      throw new BadRequestException(
+        `Invalid document type. Allowed types: PDF, DOC, DOCX`,
+      );
+    }
+
+    if (file.size > StorageService.MAX_DOCUMENT_SIZE) {
+      throw new BadRequestException(
+        `File size exceeds maximum allowed size of 5MB`,
       );
     }
   }
@@ -97,6 +151,7 @@ export class StorageService implements OnModuleInit {
   async uploadFile(
     file: Express.Multer.File,
     folder: string = StorageService.DEFAULT_FOLDER,
+    usePresignedUrl: boolean = false,
   ): Promise<string> {
     this.validateFile(file);
 
@@ -113,12 +168,42 @@ export class StorageService implements OnModuleInit {
         },
       );
 
+      // Return public URL (permanent)
       const publicUrl = this.getPublicUrl(fileName);
       this.logger.log(`File uploaded: ${fileName}`);
       return publicUrl;
     } catch (error) {
       this.logger.error(`Failed to upload file: ${error}`);
       throw new BadRequestException("Failed to upload file");
+    }
+  }
+
+  async uploadDocument(
+    file: Express.Multer.File,
+    folder: string = "documents",
+  ): Promise<string> {
+    this.validateDocument(file);
+
+    const fileName = this.generateFileName(file.originalname, folder);
+
+    try {
+      await this.minioClient.putObject(
+        this.bucketName,
+        fileName,
+        file.buffer,
+        file.size,
+        {
+          "Content-Type": file.mimetype,
+        },
+      );
+
+      // Return public URL (permanent)
+      const publicUrl = this.getPublicUrl(fileName);
+      this.logger.log(`Document uploaded: ${fileName}`);
+      return publicUrl;
+    } catch (error) {
+      this.logger.error(`Failed to upload document: ${error}`);
+      throw new BadRequestException("Failed to upload document");
     }
   }
 
@@ -160,7 +245,7 @@ export class StorageService implements OnModuleInit {
     }
   }
 
-  private extractFileNameFromUrl(url: string): string | null {
+  extractFileNameFromUrl(url: string): string | null {
     try {
       const urlObj = new URL(url);
       const pathParts = urlObj.pathname.split("/");
@@ -168,9 +253,14 @@ export class StorageService implements OnModuleInit {
       if (bucketIndex === -1) {
         return null;
       }
+      // Extract file path (everything after bucket name)
+      // This works for both public URLs and presigned URLs
       return pathParts.slice(bucketIndex + 1).join("/");
     } catch {
-      return null;
+      // If URL parsing fails, try to extract from the URL string directly
+      // Handle presigned URLs that might have query parameters
+      const match = url.match(new RegExp(`/${this.bucketName}/([^?]+)`));
+      return match ? match[1] : null;
     }
   }
 

@@ -36,6 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const parsedUser = JSON.parse(storedUser);
         // Transform the stored user to match the User interface
+        // Preserve all fields including social links and pronouns
         const fullUser: User = {
           id: parsedUser.id,
           email: parsedUser.email,
@@ -47,6 +48,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           website: parsedUser.website,
           githubId: parsedUser.githubId,
           githubUsername: parsedUser.githubUsername,
+          googleId: parsedUser.googleId,
+          hasPassword: parsedUser.hasPassword,
+          leetcodeUsername: parsedUser.leetcodeUsername,
           emailVerified: parsedUser.emailVerified || false,
           isActive: parsedUser.isActive || true,
           createdAt: parsedUser.createdAt
@@ -55,7 +59,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           updatedAt: parsedUser.updatedAt
             ? new Date(parsedUser.updatedAt)
             : new Date(),
-        };
+          // Preserve extended fields (they'll be merged into the user object)
+          twitter: parsedUser.twitter,
+          linkedin: parsedUser.linkedin,
+          social3: parsedUser.social3,
+          social4: parsedUser.social4,
+          pronouns: parsedUser.pronouns,
+          developerProfile: parsedUser.developerProfile,
+        } as any;
         setUser(fullUser);
       } catch (error) {
         console.error("Error parsing stored user:", error);
@@ -90,6 +101,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       website: apiUser.website as string | undefined,
       githubId: apiUser.githubId as string | undefined,
       githubUsername: apiUser.githubUsername as string | undefined,
+      googleId: apiUser.googleId as string | undefined,
+      hasPassword: (apiUser.hasPassword as boolean) || false,
+      leetcodeUsername: apiUser.leetcodeUsername as string | undefined,
       emailVerified: (apiUser.emailVerified as boolean) || false,
       isActive: (apiUser.isActive as boolean) || true,
       createdAt: apiUser.createdAt
@@ -98,7 +112,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updatedAt: apiUser.updatedAt
         ? new Date(apiUser.updatedAt as string)
         : new Date(),
-    };
+      // Preserve extended fields
+      twitter: apiUser.twitter as string | undefined,
+      linkedin: apiUser.linkedin as string | undefined,
+      social3: apiUser.social3 as string | undefined,
+      social4: apiUser.social4 as string | undefined,
+      pronouns: apiUser.pronouns as string | undefined,
+      developerProfile: apiUser.developerProfile as any,
+    } as any;
 
     setUser(fullUser);
   };
@@ -135,6 +156,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         website: apiUser.website as string | undefined,
         githubId: apiUser.githubId as string | undefined,
         githubUsername: apiUser.githubUsername as string | undefined,
+        googleId: apiUser.googleId as string | undefined,
+        hasPassword: (apiUser.hasPassword as boolean) || false,
+        leetcodeUsername: apiUser.leetcodeUsername as string | undefined,
         emailVerified: (apiUser.emailVerified as boolean) || false,
         isActive: (apiUser.isActive as boolean) || true,
         createdAt: apiUser.createdAt
@@ -143,7 +167,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         updatedAt: apiUser.updatedAt
           ? new Date(apiUser.updatedAt as string)
           : new Date(),
-      };
+        // Preserve extended fields
+        twitter: apiUser.twitter as string | undefined,
+        linkedin: apiUser.linkedin as string | undefined,
+        social3: apiUser.social3 as string | undefined,
+        social4: apiUser.social4 as string | undefined,
+        pronouns: apiUser.pronouns as string | undefined,
+        developerProfile: apiUser.developerProfile as any,
+      } as any;
 
       setUser(fullUser);
       // Update localStorage with fresh user data

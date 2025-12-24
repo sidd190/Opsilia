@@ -32,7 +32,7 @@ export class JwtService {
       this.configService.getOrThrow<string>("JWT_REFRESH_SECRET");
     this.accessTokenExpiresIn = this.configService.get<string>(
       "JWT_EXPIRES_IN",
-      "15m",
+      "2d", // Default access token lifetime: 2 days
     );
     this.refreshTokenExpiresIn = this.configService.get<string>(
       "JWT_REFRESH_EXPIRES_IN",

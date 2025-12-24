@@ -3,6 +3,7 @@ export interface GoogleUser {
   name: string;
   googleId: string;
   picture?: string;
+  emailVerified?: boolean; // Email verification status from Google
 }
 
 export interface GithubUser {
@@ -12,4 +13,5 @@ export interface GithubUser {
   githubUsername: string;
   avatar?: string;
   githubToken: string;
+  emailVerified?: boolean; // Email verification status from GitHub
 }

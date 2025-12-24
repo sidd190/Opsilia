@@ -1,5 +1,14 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsString, IsNumber, IsArray, IsOptional, Min } from "class-validator";
+import {
+  IsString,
+  IsNumber,
+  IsArray,
+  IsOptional,
+  Min,
+  IsObject,
+  ValidateNested,
+} from "class-validator";
+import { Type } from "class-transformer";
 
 export class CreateProfileDto {
   @ApiProperty({ required: false })
@@ -18,12 +27,6 @@ export class CreateProfileDto {
   @IsArray()
   @IsString({ each: true })
   skills?: string[];
-
-  @ApiProperty({ required: false, type: [String] })
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  languages?: string[];
 
   @ApiProperty({ required: false })
   @IsOptional()
@@ -66,4 +69,51 @@ export class CreateProfileDto {
   @IsOptional()
   @IsString()
   leetcodeUsername?: string;
+
+  // User profile fields
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  avatar?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  twitter?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  linkedin?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  social3?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  social4?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  pronouns?: string;
+
+  // Developer profile fields
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  jobSeekingStatus?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  resumeUrl?: string;
 }

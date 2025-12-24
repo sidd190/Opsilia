@@ -20,6 +20,7 @@ export const CACHE_TTL = {
   SESSION: 7 * 24 * 60 * 60, // 7 days
   LOGIN_ATTEMPTS: 60 * 15, // 15 minutes
   EMAIL_VERIFICATION: 60 * 60 * 24, // 24 hours
+  MERGE_TOKEN: 60 * 15, // 15 minutes
 
   // System operations
   USER_ACTIVE: 60 * 5, // 5 minutes
@@ -58,6 +59,7 @@ export const REDIS_KEYS = {
   sessionPattern: (userId: string) => `session:${userId}:*`,
   loginAttempts: (email: string) => `login:attempts:${createEmailHash(email)}`,
   emailVerification: (token: string) => `email_verification:${token}`,
+  mergeToken: (token: string) => `merge_token:${token}`,
 
   // User-related keys
   userActive: (userId: string) => `user:active:${userId}`,

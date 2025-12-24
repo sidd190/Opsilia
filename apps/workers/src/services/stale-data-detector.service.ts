@@ -2,7 +2,7 @@ import { logger } from "../config/logger";
 
 export interface StaleUser {
   userId: string;
-  platform: 'github' | 'leetcode';
+  platform: "github" | "leetcode";
   username: string;
   priority: number;
   lastSynced: Date | null;
@@ -42,7 +42,7 @@ export class StaleDataDetectorService {
    */
   async findStaleUsers(
     maxUsers: number = 100,
-    platforms: ('github' | 'leetcode')[] = ['github', 'leetcode']
+    platforms: ("github" | "leetcode")[] = ["github", "leetcode"],
   ): Promise<StaleUser[]> {
     try {
       const staleUsers: StaleUser[] = [];
@@ -50,7 +50,7 @@ export class StaleDataDetectorService {
       for (const platform of platforms) {
         const platformStaleUsers = await this.findStaleUsersForPlatform(
           platform,
-          Math.floor(maxUsers / platforms.length)
+          Math.floor(maxUsers / platforms.length),
         );
         staleUsers.push(...platformStaleUsers);
       }
@@ -71,8 +71,8 @@ export class StaleDataDetectorService {
   }
 
   private async findStaleUsersForPlatform(
-    platform: 'github' | 'leetcode',
-    maxUsers: number
+    platform: "github" | "leetcode",
+    maxUsers: number,
   ): Promise<StaleUser[]> {
     try {
       // Import prisma dynamically to avoid circular dependencies
@@ -84,21 +84,22 @@ export class StaleDataDetectorService {
       // Define sync frequency thresholds
       const syncFrequencies = {
         github: {
-          oauth_active: 2 * 60 * 1000,        // 2 minutes
-          oauth_inactive: 30 * 60 * 1000,     // 30 minutes
-          essential: 6 * 60 * 60 * 1000,      // 6 hours
+          oauth_active: 2 * 60 * 1000, // 2 minutes
+          oauth_inactive: 30 * 60 * 1000, // 30 minutes
+          essential: 6 * 60 * 60 * 1000, // 6 hours
         },
         leetcode: {
-          premium_active: 60 * 60 * 1000,     // 1 hour
+          premium_active: 60 * 60 * 1000, // 1 hour
           premium_inactive: 6 * 60 * 60 * 1000, // 6 hours
-          essential: 6 * 60 * 60 * 1000,      // 6 hours
+          essential: 6 * 60 * 60 * 1000, // 6 hours
         },
       };
 
       // Query users with platform connection
-      const whereClause = platform === 'github' 
-        ? { githubUsername: { not: null } }
-        : { leetcodeUsername: { not: null } };
+      const whereClause =
+        platform === "github"
+          ? { githubUsername: { not: null } }
+          : { leetcodeUsername: { not: null } };
 
       const users = await prisma.user.findMany({
         where: whereClause,
@@ -120,18 +121,23 @@ export class StaleDataDetectorService {
       });
 
       for (const user of users) {
-        const username = platform === 'github' ? user.githubUsername : user.leetcodeUsername;
+        const username =
+          platform === "github" ? user.githubUsername : user.leetcodeUsername;
         if (!username) continue;
 
-        const lastSynced = platform === 'github' 
-          ? user.developerProfile?.githubAnalyzedAt 
-          : user.developerProfile?.leetcodeAnalyzedAt;
+        const lastSynced =
+          platform === "github"
+            ? user.developerProfile?.githubAnalyzedAt
+            : user.developerProfile?.leetcodeAnalyzedAt;
 
         // Determine user tier and sync frequency
-        const { tier, syncFrequency, priority } = this.getUserTierInfo(user, platform);
+        const { tier, syncFrequency, priority } = this.getUserTierInfo(
+          user,
+          platform,
+        );
 
         // Check if data is stale
-        const staleDuration = lastSynced 
+        const staleDuration = lastSynced
           ? now.getTime() - lastSynced.getTime()
           : Infinity;
 
@@ -163,44 +169,47 @@ export class StaleDataDetectorService {
     }
   }
 
-  private getUserTierInfo(user: any, platform: 'github' | 'leetcode'): {
+  private getUserTierInfo(
+    user: any,
+    platform: "github" | "leetcode",
+  ): {
     tier: string;
     syncFrequency: number;
     priority: number;
   } {
     const isActive = this.isUserActive(user.lastLoginAt);
-    
-    if (platform === 'github') {
+
+    if (platform === "github") {
       // For now, assume OAuth if user has GitHub username (we'll enhance this with token check later)
       const hasOAuth = !!user.githubUsername; // Simplified for now
-      
+
       if (hasOAuth) {
         return {
-          tier: 'oauth',
+          tier: "oauth",
           syncFrequency: isActive ? 2 * 60 * 1000 : 30 * 60 * 1000,
           priority: isActive ? 1 : 2,
         };
       }
-      
+
       return {
-        tier: 'essential',
+        tier: "essential",
         syncFrequency: 6 * 60 * 60 * 1000,
         priority: 3,
       };
     } else {
       // LeetCode
       const isPremium = this.isPremiumActive(user.developerProfile);
-      
+
       if (isPremium) {
         return {
-          tier: 'premium',
+          tier: "premium",
           syncFrequency: isActive ? 60 * 60 * 1000 : 6 * 60 * 60 * 1000,
           priority: isActive ? 1 : 2,
         };
       }
-      
+
       return {
-        tier: 'essential',
+        tier: "essential",
         syncFrequency: 6 * 60 * 60 * 1000,
         priority: 3,
       };
@@ -209,16 +218,18 @@ export class StaleDataDetectorService {
 
   private isUserActive(lastLoginAt: Date | null): boolean {
     if (!lastLoginAt) return false;
-    
+
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
     return lastLoginAt > twentyFourHoursAgo;
   }
 
-  private isPremiumActive(profile: { isPremium: boolean; premiumUntil: Date | null } | null): boolean {
+  private isPremiumActive(
+    profile: { isPremium: boolean; premiumUntil: Date | null } | null,
+  ): boolean {
     if (!profile || !profile.isPremium) return false;
-    
+
     if (!profile.premiumUntil) return true;
-    
+
     return profile.premiumUntil > new Date();
   }
 
@@ -227,7 +238,7 @@ export class StaleDataDetectorService {
    */
   async isUserDataStale(
     userId: string,
-    platform: 'github' | 'leetcode'
+    platform: "github" | "leetcode",
   ): Promise<{ isStale: boolean; staleDuration: number; nextSyncDue: Date }> {
     try {
       const { prisma } = await import("@repo/database");
@@ -251,19 +262,20 @@ export class StaleDataDetectorService {
         return { isStale: true, staleDuration: 0, nextSyncDue: new Date() };
       }
 
-      const lastSynced = platform === 'github' 
-        ? user.developerProfile?.githubAnalyzedAt 
-        : user.developerProfile?.leetcodeAnalyzedAt;
+      const lastSynced =
+        platform === "github"
+          ? user.developerProfile?.githubAnalyzedAt
+          : user.developerProfile?.leetcodeAnalyzedAt;
 
       const { syncFrequency } = this.getUserTierInfo(user, platform);
 
       const now = new Date();
-      const staleDuration = lastSynced 
+      const staleDuration = lastSynced
         ? now.getTime() - lastSynced.getTime()
         : Infinity;
 
       const isStale = staleDuration >= syncFrequency;
-      const nextSyncDue = lastSynced 
+      const nextSyncDue = lastSynced
         ? new Date(lastSynced.getTime() + syncFrequency)
         : now;
 
@@ -317,8 +329,22 @@ export class StaleDataDetectorService {
       const now = new Date();
 
       // Analyze GitHub users
-      const githubStats = this.analyzeUserStats(githubUsers, 'github', now);
-      const leetcodeStats = this.analyzeUserStats(leetcodeUsers, 'leetcode', now);
+      const githubStats = this.analyzeUserStats(githubUsers, "github", now) as {
+        total: number;
+        oauth: number;
+        essential: number;
+        avgStaleDuration: number;
+      };
+      const leetcodeStats = this.analyzeUserStats(
+        leetcodeUsers,
+        "leetcode",
+        now,
+      ) as {
+        total: number;
+        premium: number;
+        essential: number;
+        avgStaleDuration: number;
+      };
 
       return {
         github: githubStats,
@@ -333,20 +359,25 @@ export class StaleDataDetectorService {
     }
   }
 
-  private analyzeUserStats(users: any[], platform: 'github' | 'leetcode', now: Date) {
+  private analyzeUserStats(
+    users: any[],
+    platform: "github" | "leetcode",
+    now: Date,
+  ) {
     let total = 0;
     let tierA = 0; // oauth/premium
     let tierB = 0; // essential
     let totalStaleDuration = 0;
 
     for (const user of users) {
-      const lastSynced = platform === 'github' 
-        ? user.developerProfile?.githubAnalyzedAt 
-        : user.developerProfile?.leetcodeAnalyzedAt;
+      const lastSynced =
+        platform === "github"
+          ? user.developerProfile?.githubAnalyzedAt
+          : user.developerProfile?.leetcodeAnalyzedAt;
 
       const { tier, syncFrequency } = this.getUserTierInfo(user, platform);
-      
-      const staleDuration = lastSynced 
+
+      const staleDuration = lastSynced
         ? now.getTime() - lastSynced.getTime()
         : 0;
 
@@ -354,7 +385,7 @@ export class StaleDataDetectorService {
         total++;
         totalStaleDuration += staleDuration;
 
-        if (tier === 'oauth' || tier === 'premium') {
+        if (tier === "oauth" || tier === "premium") {
           tierA++;
         } else {
           tierB++;
@@ -362,11 +393,22 @@ export class StaleDataDetectorService {
       }
     }
 
-    return {
-      total,
-      [platform === 'github' ? 'oauth' : 'premium']: tierA,
-      essential: tierB,
-      avgStaleDuration: total > 0 ? Math.floor(totalStaleDuration / total) : 0,
-    };
+    if (platform === "github") {
+      return {
+        total,
+        oauth: tierA,
+        essential: tierB,
+        avgStaleDuration:
+          total > 0 ? Math.floor(totalStaleDuration / total) : 0,
+      };
+    } else {
+      return {
+        total,
+        premium: tierA,
+        essential: tierB,
+        avgStaleDuration:
+          total > 0 ? Math.floor(totalStaleDuration / total) : 0,
+      };
+    }
   }
 }

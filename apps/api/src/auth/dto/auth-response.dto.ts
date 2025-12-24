@@ -34,6 +34,8 @@ export class AuthResponseDto {
     website?: string;
     githubId?: string;
     githubUsername?: string;
+    googleId?: string;
+    hasPassword?: boolean;
     emailVerified?: boolean;
     isActive?: boolean;
     createdAt?: Date;

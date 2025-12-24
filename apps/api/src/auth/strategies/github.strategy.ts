@@ -28,7 +28,7 @@ export class GithubStrategy extends PassportStrategy(Strategy, "github") {
       id: string;
       username: string;
       displayName: string;
-      emails: Array<{ value: string }>;
+      emails: Array<{ value: string; verified?: boolean }>;
       photos?: Array<{ value: string }>;
     },
   ): Promise<{
@@ -38,6 +38,7 @@ export class GithubStrategy extends PassportStrategy(Strategy, "github") {
     name: string;
     avatar?: string;
     githubToken: string;
+    emailVerified?: boolean;
   }> {
     if (!accessToken || accessToken.trim().length === 0) {
       this.logger.warn("GitHub OAuth returned empty access token");
@@ -72,6 +73,11 @@ export class GithubStrategy extends PassportStrategy(Strategy, "github") {
     }
 
     const { id, username, displayName, emails, photos } = profile;
+
+    // GitHub requires email verification for OAuth, but we check explicitly
+    // GitHub provides email verification status in the emails array
+    const emailVerified = emails[0]?.verified ?? true; // Default to true as GitHub requires verification
+
     const user = {
       githubId: id,
       githubUsername: username,
@@ -79,10 +85,11 @@ export class GithubStrategy extends PassportStrategy(Strategy, "github") {
       name: displayName || username,
       avatar: photos?.[0]?.value,
       githubToken: accessToken,
+      emailVerified,
     };
 
     this.logger.debug(
-      `GitHub OAuth validation successful for GitHub user: ${username}`,
+      `GitHub OAuth validation successful for GitHub user: ${username}, email verified: ${emailVerified}`,
     );
     return user;
   }

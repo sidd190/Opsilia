@@ -3,6 +3,11 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { Button, Input, Label } from "@repo/ui";
+import { useProfileSettings } from "@/hooks/use-profile-settings";
+import { ProfilePictureEditor } from "@/components/settings/profile-picture-editor";
+import { storageApi } from "@/lib/api/storage";
+import { useToast } from "@repo/ui";
+import { useUnsavedChanges } from "@/contexts/unsaved-changes-context";
 import type { User } from "@repo/types";
 
 interface ExtendedUser extends User {
@@ -16,100 +21,86 @@ interface ExtendedUser extends User {
 
 export default function PublicProfileSettingsPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
+  const { setHasUnsavedChanges } = useUnsavedChanges();
+  const {
+    formData,
+    setFormData,
+    actualPronouns,
+    hasPublicProfileChanges,
+    hasDeveloperProfileChanges,
+    handleSave,
+    handleCancel,
+    isSaving,
+  } = useProfileSettings(user);
 
-  const [formData, setFormData] = useState({
-    name: user?.name || "",
-    bio: user?.bio || "",
-    location: user?.location || "",
-    socialAccounts: {
-      twitter: (user as ExtendedUser)?.twitter || "",
-      linkedin: (user as ExtendedUser)?.linkedin || "",
-      social3: (user as ExtendedUser)?.social3 || "",
-      social4: (user as ExtendedUser)?.social4 || "",
-    },
-    pronouns: (user as ExtendedUser)?.pronouns || "",
-    customPronouns: "",
-  });
+  const [isUploadingResume, setIsUploadingResume] = useState(false);
 
-  // Sync form data when user loads
+  // Update unsaved changes context
   useEffect(() => {
-    if (user) {
-      const extendedUser = user as ExtendedUser;
-      const userPronouns = extendedUser.pronouns || "";
-      const isCustom =
-        userPronouns &&
-        !["he/him", "she/her", "they/them"].includes(userPronouns);
+    setHasUnsavedChanges(hasPublicProfileChanges || hasDeveloperProfileChanges);
+  }, [
+    hasPublicProfileChanges,
+    hasDeveloperProfileChanges,
+    setHasUnsavedChanges,
+  ]);
 
-      setFormData({
-        name: user.name || "",
-        bio: user.bio || "",
-        location: user.location || "",
-        socialAccounts: {
-          twitter: extendedUser.twitter || "",
-          linkedin: extendedUser.linkedin || "",
-          social3: extendedUser.social3 || "",
-          social4: extendedUser.social4 || "",
-        },
-        pronouns: isCustom ? "custom" : userPronouns,
-        customPronouns: isCustom ? userPronouns : "",
-      });
-    }
-  }, [user]);
+  // Listen for save event from navigation warning
+  useEffect(() => {
+    const handleSaveEvent = async () => {
+      try {
+        // Save both profiles if they have changes, but suppress individual toasts
+        const saves: Promise<void>[] = [];
 
-  // Get the actual pronouns value (use customPronouns if custom is selected)
-  const actualPronouns =
-    formData.pronouns === "custom"
-      ? formData.customPronouns
-      : formData.pronouns;
+        if (hasPublicProfileChanges) {
+          saves.push(handleSave("public", true)); // Suppress toast
+        }
+        if (hasDeveloperProfileChanges) {
+          saves.push(handleSave("developer", true)); // Suppress toast
+        }
 
-  // Check if form has been modified
-  const extendedUser = user as ExtendedUser;
-  const originalPronouns = extendedUser?.pronouns || "";
-  const originalSocialAccounts = {
-    twitter: extendedUser?.twitter || "",
-    linkedin: extendedUser?.linkedin || "",
-    social3: extendedUser?.social3 || "",
-    social4: extendedUser?.social4 || "",
-  };
-  const hasChanges =
-    formData.name !== (user?.name || "") ||
-    formData.bio !== (user?.bio || "") ||
-    formData.location !== (user?.location || "") ||
-    JSON.stringify(formData.socialAccounts) !==
-      JSON.stringify(originalSocialAccounts) ||
-    actualPronouns !== originalPronouns;
+        // Wait for all saves to complete
+        if (saves.length > 0) {
+          await Promise.all(saves);
+          // Show a single success message
+          toast({
+            title: "Changes saved",
+            description: "Your changes have been saved successfully.",
+          });
+        }
 
-  const handleSaveProfile = () => {
-    // TODO: Implement profile update API call
-    const saveData = {
-      ...formData,
-      pronouns: actualPronouns,
+        // Dispatch completion event so navigation can proceed
+        window.dispatchEvent(new CustomEvent("save-unsaved-changes-complete"));
+      } catch (error) {
+        console.error("Error saving changes:", error);
+        toast({
+          title: "Error",
+          description: "Failed to save changes. Please try again.",
+          variant: "error",
+        });
+        // Still dispatch completion event even on error so UI doesn't hang
+        window.dispatchEvent(new CustomEvent("save-unsaved-changes-complete"));
+      }
     };
-    console.log("Saving profile:", saveData);
-    // After saving, the formData will match user data, so hasChanges will be false
-  };
 
-  const handleCancel = () => {
-    const extendedUser = user as ExtendedUser;
-    const userPronouns = extendedUser?.pronouns || "";
-    const isCustom =
-      userPronouns &&
-      !["he/him", "she/her", "they/them"].includes(userPronouns);
+    const handleDiscardEvent = () => {
+      // Reset both profiles to discard unsaved changes
+      if (hasPublicProfileChanges) {
+        handleCancel("public");
+      }
+      if (hasDeveloperProfileChanges) {
+        handleCancel("developer");
+      }
+    };
 
-    setFormData({
-      name: user?.name || "",
-      bio: user?.bio || "",
-      location: user?.location || "",
-      socialAccounts: {
-        twitter: extendedUser.twitter || "",
-        linkedin: extendedUser.linkedin || "",
-        social3: extendedUser.social3 || "",
-        social4: extendedUser.social4 || "",
-      },
-      pronouns: isCustom ? "custom" : userPronouns,
-      customPronouns: isCustom ? userPronouns : "",
-    });
-  };
+    window.addEventListener("save-unsaved-changes", handleSaveEvent);
+    window.addEventListener("discard-unsaved-changes", handleDiscardEvent);
+    return () => {
+      window.removeEventListener("save-unsaved-changes", handleSaveEvent);
+      window.removeEventListener("discard-unsaved-changes", handleDiscardEvent);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasPublicProfileChanges, hasDeveloperProfileChanges]);
 
   const handlePronounsChange = (value: string) => {
     if (value === "custom") {
@@ -131,12 +122,14 @@ export default function PublicProfileSettingsPage() {
     field: "twitter" | "linkedin" | "social3" | "social4",
     value: string,
   ) => {
+    // Limit to 50 characters for social links
+    const limitedValue = value.slice(0, 50);
     // On change, just store exactly what the user typed
     setFormData({
       ...formData,
       socialAccounts: {
         ...formData.socialAccounts,
-        [field]: value,
+        [field]: limitedValue,
       },
     });
   };
@@ -177,19 +170,14 @@ export default function PublicProfileSettingsPage() {
     return null;
   }
 
-  const avatarUrl = (user as ExtendedUser)?.avatar;
-  const hasAvatar = !!avatarUrl && avatarUrl.trim().length > 0;
-  const avatarInitial =
-    user.name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || "U";
-
   return (
     <div className="space-y-6 w-full">
-      <header className="pb-3 border-b border-gray-800">
+      <header className="pb-3 border-b border-border">
         <div>
-          <h2 className="text-xl sm:text-2xl font-semibold text-white mb-1 break-words">
+          <h2 className="text-xl sm:text-2xl font-semibold text-foreground mb-1 break-words">
             Public profile
           </h2>
-          <p className="text-gray-400 text-xs sm:text-sm break-words">
+          <p className="text-muted-foreground text-xs sm:text-sm break-words">
             Manage how your profile appears publicly across Opsilia.
           </p>
         </div>
@@ -201,40 +189,47 @@ export default function PublicProfileSettingsPage() {
           className="space-y-4 flex-1 min-w-0 order-2 lg:order-1"
           onSubmit={(e) => {
             e.preventDefault();
-            handleSaveProfile();
+            handleSave("public");
           }}
         >
           {/* Name */}
           <div className="space-y-2">
-            <Label htmlFor="name" className="text-sm text-white block mb-1">
+            <Label
+              htmlFor="name"
+              className="text-sm text-foreground block mb-1"
+            >
               Name
             </Label>
             <Input
               id="name"
               value={formData.name}
               onChange={(e) =>
-                setFormData({ ...formData, name: e.target.value })
+                setFormData({ ...formData, name: e.target.value.slice(0, 30) })
               }
-              className="w-full max-w-md bg-[#050816] border-gray-700 text-white"
+              maxLength={30}
+              className="w-full max-w-md bg-muted/50 dark:bg-gray-800/50 border-border text-foreground focus-visible:ring-[#00AA00]"
               placeholder="Your full name"
             />
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Your name may appear on your public profile and across Opsilia.
             </p>
           </div>
 
           {/* Public email - Medium width */}
           <div className="space-y-2">
-            <Label htmlFor="email" className="text-sm text-white block mb-1">
+            <Label
+              htmlFor="email"
+              className="text-sm text-foreground block mb-1"
+            >
               Public email
             </Label>
             <Input
               id="email"
-              value={user.email}
+              value={user?.email || ""}
               disabled
-              className="w-full max-w-md bg-[#050816] border-gray-700 text-gray-400"
+              className="w-full max-w-sm bg-muted/50 dark:bg-gray-800/50 border-border text-muted-foreground focus-visible:ring-[#00AA00]"
             />
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-muted-foreground">
               You can manage verified email addresses in your{" "}
               <a
                 href="/dashboard/developer/settings/account"
@@ -248,24 +243,38 @@ export default function PublicProfileSettingsPage() {
 
           {/* Bio - Medium width textarea */}
           <div className="space-y-2">
-            <Label htmlFor="bio" className="text-sm text-white block mb-1">
+            <Label htmlFor="bio" className="text-sm text-foreground block mb-1">
               Bio
             </Label>
-            <textarea
-              id="bio"
-              value={formData.bio}
-              onChange={(e) =>
-                setFormData({ ...formData, bio: e.target.value })
-              }
-              className="w-full max-w-md rounded-md border border-gray-700 bg-[#050816] px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent resize-y"
-              rows={3}
-              placeholder="Tell us about yourself..."
-            />
+            <div className="relative w-full max-w-md">
+              <textarea
+                id="bio"
+                value={formData.bio}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    bio: e.target.value.slice(0, 150),
+                  })
+                }
+                maxLength={150}
+                className="w-full rounded-md border border-border bg-muted/50 dark:bg-gray-800/50 px-3 py-2 pr-12 text-sm text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#00AA00] focus:border-transparent resize-y"
+                rows={3}
+                placeholder="Tell us about yourself..."
+              />
+              {formData.bio.length > 0 && (
+                <span className="absolute bottom-2 right-2 text-xs text-muted-foreground pointer-events-none">
+                  {formData.bio.length}/150
+                </span>
+              )}
+            </div>
           </div>
 
           {/* Pronouns - Narrower width dropdown */}
           <div className="space-y-2">
-            <Label htmlFor="pronouns" className="text-sm text-white block mb-1">
+            <Label
+              htmlFor="pronouns"
+              className="text-sm text-foreground block mb-1"
+            >
               Pronouns
             </Label>
             <div className="max-w-xs space-y-2">
@@ -274,7 +283,7 @@ export default function PublicProfileSettingsPage() {
                   id="pronouns"
                   value={formData.pronouns}
                   onChange={(e) => handlePronounsChange(e.target.value)}
-                  className="w-full rounded-md border border-gray-700 bg-[#050816] px-3 py-2 pr-8 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent appearance-none cursor-pointer"
+                  className="w-full rounded-md border border-border bg-muted/50 dark:bg-gray-800/50 px-3 py-2 pr-8 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-[#00AA00] focus:border-transparent appearance-none cursor-pointer [&>option]:bg-background [&>option]:text-foreground dark:[&>option]:bg-gray-800 dark:[&>option]:text-white"
                 >
                   <option value="">Don&apos;t specify</option>
                   <option value="he/him">he/him</option>
@@ -284,7 +293,7 @@ export default function PublicProfileSettingsPage() {
                 </select>
                 <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
                   <svg
-                    className="w-4 h-4 text-gray-400"
+                    className="w-4 h-4 text-muted-foreground"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -303,7 +312,7 @@ export default function PublicProfileSettingsPage() {
                   id="customPronouns"
                   value={formData.customPronouns}
                   onChange={(e) => handleCustomPronounsChange(e.target.value)}
-                  className="w-full bg-[#050816] border-gray-700 text-white"
+                  className="w-full bg-muted/50 dark:bg-gray-800/50 border-border text-foreground focus-visible:ring-[#00AA00]"
                   placeholder="e.g., xe/xem"
                   maxLength={12}
                 />
@@ -313,7 +322,7 @@ export default function PublicProfileSettingsPage() {
 
           {/* Social Links */}
           <div className="space-y-2">
-            <Label className="text-sm text-white block mb-1">
+            <Label className="text-sm text-foreground block mb-1">
               Social Links
             </Label>
             <div className="space-y-2 w-full md:max-w-2xl">
@@ -321,7 +330,7 @@ export default function PublicProfileSettingsPage() {
               <div className="flex items-center gap-2">
                 <div className="flex-shrink-0 w-8 h-8 flex items-center justify-center">
                   <svg
-                    className="w-5 h-5 text-gray-400"
+                    className="w-5 h-5 text-muted-foreground"
                     fill="currentColor"
                     viewBox="0 0 24 24"
                   >
@@ -335,7 +344,8 @@ export default function PublicProfileSettingsPage() {
                     handleSocialAccountChange("twitter", e.target.value)
                   }
                   onBlur={() => normalizeSocialAccountOnBlur("twitter")}
-                  className="flex-1 bg-[#050816] border-gray-700 text-white"
+                  maxLength={50}
+                  className="flex-1 bg-muted/50 dark:bg-gray-800/50 border-border text-foreground focus-visible:ring-[#00AA00]"
                   placeholder="https://x.com/username"
                 />
               </div>
@@ -358,7 +368,8 @@ export default function PublicProfileSettingsPage() {
                     handleSocialAccountChange("linkedin", e.target.value)
                   }
                   onBlur={() => normalizeSocialAccountOnBlur("linkedin")}
-                  className="flex-1 bg-[#050816] border-gray-700 text-white"
+                  maxLength={50}
+                  className="flex-1 bg-muted/50 dark:bg-gray-800/50 border-border text-foreground focus-visible:ring-[#00AA00]"
                   placeholder="https://www.linkedin.com/in/username"
                 />
               </div>
@@ -367,7 +378,7 @@ export default function PublicProfileSettingsPage() {
               <div className="flex items-center gap-2">
                 <div className="flex-shrink-0 w-8 h-8 flex items-center justify-center">
                   <svg
-                    className="w-5 h-5 text-gray-400"
+                    className="w-5 h-5 text-muted-foreground"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -387,7 +398,8 @@ export default function PublicProfileSettingsPage() {
                     handleSocialAccountChange("social3", e.target.value)
                   }
                   onBlur={() => normalizeSocialAccountOnBlur("social3")}
-                  className="flex-1 bg-[#050816] border-gray-700 text-white"
+                  maxLength={50}
+                  className="flex-1 bg-muted/50 dark:bg-gray-800/50 border-border text-foreground focus-visible:ring-[#00AA00]"
                   placeholder="Link to social profile 3"
                 />
               </div>
@@ -396,7 +408,7 @@ export default function PublicProfileSettingsPage() {
               <div className="flex items-center gap-2">
                 <div className="flex-shrink-0 w-8 h-8 flex items-center justify-center">
                   <svg
-                    className="w-5 h-5 text-gray-400"
+                    className="w-5 h-5 text-muted-foreground"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -416,7 +428,8 @@ export default function PublicProfileSettingsPage() {
                     handleSocialAccountChange("social4", e.target.value)
                   }
                   onBlur={() => normalizeSocialAccountOnBlur("social4")}
-                  className="flex-1 bg-[#050816] border-gray-700 text-white"
+                  maxLength={50}
+                  className="flex-1 bg-muted/50 dark:bg-gray-800/50 border-border text-foreground focus-visible:ring-[#00AA00]"
                   placeholder="Link to social profile 4"
                 />
               </div>
@@ -425,30 +438,42 @@ export default function PublicProfileSettingsPage() {
 
           {/* Location - Medium width */}
           <div className="space-y-2">
-            <Label htmlFor="location" className="text-sm text-white block mb-1">
+            <Label
+              htmlFor="location"
+              className="text-sm text-foreground block mb-1"
+            >
               Location
             </Label>
             <Input
               id="location"
               value={formData.location}
               onChange={(e) =>
-                setFormData({ ...formData, location: e.target.value })
+                setFormData({
+                  ...formData,
+                  location: e.target.value.slice(0, 30),
+                })
               }
-              className="w-full max-w-md bg-[#050816] border-gray-700 text-white"
+              maxLength={30}
+              className="w-full max-w-md bg-muted/50 dark:bg-gray-800/50 border-border text-foreground focus-visible:ring-[#00AA00]"
               placeholder="City, Country"
             />
           </div>
 
-          {hasChanges && (
+          {hasPublicProfileChanges && (
             <div className="pt-2 flex gap-3">
-              <Button type="submit" className="px-4">
-                Save changes
+              <Button
+                type="submit"
+                disabled={isSaving}
+                className="px-4 bg-[#00AA00] text-foreground hover:bg-[#00CC00] disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isSaving ? "Saving..." : "Save changes"}
               </Button>
               <Button
                 type="button"
-                onClick={handleCancel}
+                onClick={() => handleCancel("public")}
+                disabled={isSaving}
                 variant="outline"
-                className="text-white border-gray-600 hover:bg-white hover:text-black"
+                className="text-foreground border-border hover:bg-white hover:text-black disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Cancel
               </Button>
@@ -456,50 +481,276 @@ export default function PublicProfileSettingsPage() {
           )}
         </form>
 
-        {/* Profile picture column (right side, like GitHub) */}
-        <aside className="mt-8 lg:mt-0 w-full lg:w-64 flex-shrink-0 flex flex-col items-center lg:items-start gap-3 order-1 lg:order-2">
-          <div>
-            <p className="text-sm font-medium text-white mb-1">
-              Profile picture
+        <ProfilePictureEditor user={user} />
+      </div>
+
+      {/* Developer Profile Section */}
+      <header className="pt-6 mt-6 pb-3 border-b border-border">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-semibold text-foreground mb-1 break-words">
+            Developer profile
+          </h2>
+          <p className="text-muted-foreground text-xs sm:text-sm break-words">
+            Manage your professional developer information.
+          </p>
+        </div>
+      </header>
+
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+        <div className="flex-1 min-w-0 space-y-4">
+          {/* Professional Title */}
+          <div className="space-y-2">
+            <Label
+              htmlFor="title"
+              className="text-sm text-foreground block mb-1"
+            >
+              Professional title
+            </Label>
+            <Input
+              id="title"
+              placeholder="e.g., Senior Software Engineer, Full Stack Developer"
+              value={formData.title}
+              onChange={(e) =>
+                setFormData({ ...formData, title: e.target.value.slice(0, 50) })
+              }
+              maxLength={50}
+              className="max-w-md bg-muted/50 dark:bg-gray-800/50 text-foreground border-border focus-visible:ring-[#00AA00]"
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              Your desired title that will appear on your profile.
             </p>
           </div>
-          <div className="relative h-32 w-32 sm:h-40 sm:w-40 lg:h-48 lg:w-48">
-            <div className="h-full w-full rounded-full border border-gray-700 bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center overflow-hidden">
-              {hasAvatar ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={avatarUrl}
-                  alt={user.name || "Profile picture"}
-                  className="h-full w-full object-cover"
-                />
+
+          {/* Resume Upload */}
+          <div className="space-y-2">
+            <Label className="text-sm text-foreground block mb-1">
+              Upload your resume
+            </Label>
+            <div className="max-w-md">
+              {formData.resumeUrl ? (
+                <div className="flex items-center gap-3 p-3 rounded-md border border-border bg-muted/30 dark:bg-gray-800/30">
+                  <svg
+                    className="w-5 h-5 text-muted-foreground flex-shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
+                    />
+                  </svg>
+                  <span className="flex-1 text-sm text-foreground truncate">
+                    Resume uploaded
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        // Open the permanent public URL directly
+                        window.open(formData.resumeUrl, "_blank");
+                      }}
+                      className="h-8 px-3 text-xs border-border bg-muted/50 hover:bg-muted"
+                    >
+                      View
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setFormData({ ...formData, resumeUrl: "" });
+                      }}
+                      className="h-8 px-3 text-xs border-border bg-muted/50 hover:bg-muted"
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </div>
               ) : (
-                <span className="text-3xl sm:text-4xl lg:text-5xl font-semibold text-white">
-                  {avatarInitial}
-                </span>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="file"
+                    id="resume"
+                    accept=".pdf,.doc,.docx"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+
+                      // Validate file size (5MB)
+                      if (file.size > 5 * 1024 * 1024) {
+                        toast({
+                          title: "File too large",
+                          description: "Resume must be 5MB or smaller.",
+                          variant: "error",
+                        });
+                        return;
+                      }
+
+                      setIsUploadingResume(true);
+                      try {
+                        const response = await storageApi.uploadDocument(
+                          file,
+                          "resumes",
+                        );
+                        setFormData({
+                          ...formData,
+                          resumeUrl: response.url,
+                        });
+                        toast({
+                          title: "Resume uploaded",
+                          description:
+                            "Your resume has been uploaded successfully.",
+                        });
+                      } catch (error: any) {
+                        console.error("Resume upload error:", error);
+                        toast({
+                          title: "Upload failed",
+                          description:
+                            error?.response?.data?.message ||
+                            "Failed to upload resume. Please try again.",
+                          variant: "error",
+                        });
+                      } finally {
+                        setIsUploadingResume(false);
+                        // Reset file input
+                        e.target.value = "";
+                      }
+                    }}
+                    disabled={isUploadingResume}
+                    className="hidden"
+                  />
+                  <label
+                    htmlFor="resume"
+                    className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md border border-border bg-muted/50 dark:bg-gray-800/50 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00AA00] focus-visible:ring-offset-2 ${
+                      isUploadingResume
+                        ? "opacity-50 cursor-not-allowed"
+                        : "cursor-pointer"
+                    }`}
+                  >
+                    {isUploadingResume ? (
+                      <>
+                        <svg
+                          className="animate-spin h-4 w-4"
+                          xmlns="http://www.w3.org/2000/svg"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                        >
+                          <circle
+                            className="opacity-25"
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            strokeWidth="4"
+                          ></circle>
+                          <path
+                            className="opacity-75"
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                          ></path>
+                        </svg>
+                        Uploading...
+                      </>
+                    ) : (
+                      <>
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+                          />
+                        </svg>
+                        Choose file
+                      </>
+                    )}
+                  </label>
+                  <span className="text-sm text-muted-foreground">
+                    PDF, DOC, or DOCX (Max 5MB)
+                  </span>
+                </div>
               )}
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              className="absolute bottom-0 right-0 h-8 px-4 text-xs text-white border-gray-600 hover:bg-white hover:text-black bg-gray-900 shadow-lg flex items-center gap-1"
-            >
-              <svg
-                className="w-3 h-3"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                />
-              </svg>
-              Edit
-            </Button>
+            <p className="text-xs text-muted-foreground mt-1">
+              Upload your resume to help employers learn more about your
+              background.
+            </p>
           </div>
-        </aside>
+
+          {/* Job Seeking Status */}
+          <div className="space-y-2">
+            <Label className="text-sm text-foreground block mb-1">
+              Job seeking status
+            </Label>
+            <div className="relative max-w-md">
+              <select
+                value={formData.jobSeekingStatus}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    jobSeekingStatus: e.target.value,
+                  })
+                }
+                className="w-full rounded-md border border-border bg-muted/50 dark:bg-gray-800/50 px-3 py-2 pr-8 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-[#00AA00] focus:border-transparent appearance-none cursor-pointer [&>option]:bg-background [&>option]:text-foreground dark:[&>option]:bg-gray-800 dark:[&>option]:text-white"
+              >
+                <option value="">Don&apos;t specify</option>
+                <option value="Open to work">Open to work</option>
+                <option value="Actively looking">Actively looking</option>
+                <option value="Working somewhere">Working somewhere</option>
+              </select>
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
+                <svg
+                  className="w-4 h-4 text-muted-foreground"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M19 9l-7 7-7-7"
+                  />
+                </svg>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Update your current employment status and job search activity.
+            </p>
+          </div>
+
+          {hasDeveloperProfileChanges && (
+            <div className="pt-2 flex gap-3">
+              <Button
+                type="button"
+                onClick={() => handleSave("developer")}
+                disabled={isSaving}
+                className="px-4 bg-[#00AA00] text-foreground hover:bg-[#00CC00] disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isSaving ? "Saving..." : "Save changes"}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => handleCancel("developer")}
+                disabled={isSaving}
+                variant="outline"
+                className="text-foreground border-border hover:bg-white hover:text-black disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

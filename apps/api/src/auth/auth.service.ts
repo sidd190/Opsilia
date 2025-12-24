@@ -17,6 +17,11 @@ import {
   DEFAULT_USER_SELECT,
   DEFAULT_DEVELOPER_PROFILE_DATA,
 } from "./constants/auth.constants";
+import { MergeRequiredException } from "./exceptions/merge-required.exception";
+import { AuditService } from "../common/services/audit.service";
+import { EmailVerificationCheckService } from "./services/email-verification-check.service";
+import { MergeTokenService } from "./services/merge-token.service";
+import { MergeAction } from "@prisma/client";
 
 @Injectable()
 export class AuthService {
@@ -28,8 +33,11 @@ export class AuthService {
     private passwordService: PasswordService,
     private accountLockoutService: AccountLockoutService,
     private emailVerificationService: EmailVerificationService,
+    private emailVerificationCheckService: EmailVerificationCheckService,
     private githubTokenService: GitHubTokenService,
     private syncService: SyncService,
+    private auditService: AuditService,
+    private mergeTokenService: MergeTokenService,
   ) {}
 
   async signup(signupDto: SignupDto): Promise<AuthResponseDto> {
@@ -150,26 +158,50 @@ export class AuthService {
   async getCurrentUser(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: DEFAULT_USER_SELECT,
+      select: {
+        ...DEFAULT_USER_SELECT,
+        password: true, // Include password to check if it exists (we won't return the actual value)
+      },
     });
 
     if (!user) {
       throw new UnauthorizedException("User not found");
     }
 
-    return user;
+    // Return user with hasPassword flag (without exposing actual password)
+    const { password, ...userWithoutPassword } = user;
+    return {
+      ...userWithoutPassword,
+      hasPassword: !!password,
+    };
   }
 
-  async googleLogin(googleUser: GoogleUser): Promise<AuthResponseDto> {
-    const { email, name, googleId, picture } = googleUser;
+  async googleLogin(
+    googleUser: GoogleUser,
+    ipAddress?: string,
+  ): Promise<AuthResponseDto> {
+    const { email, name, googleId, picture, emailVerified } = googleUser;
 
-    const user = await this.findOrCreateOAuthUser(
+    const result = await this.findOrCreateOAuthUser(
       email,
       name,
-      { googleId, picture },
+      { googleId, avatar: picture }, // Map picture to avatar field
       "google",
+      ipAddress || "unknown",
+      emailVerified, // Pass email verification status
     );
 
+    // Check if merge is required
+    if (result.requiresMerge) {
+      throw new MergeRequiredException(
+        result.existingAccount!.id,
+        result.existingAccount!.providers,
+        result.existingAccount!.newProvider,
+        result.mergeToken,
+      );
+    }
+
+    const user = result.user!;
     await this.ensureDeveloperProfile(user.id, user.role, "none");
 
     // Smart sync: only trigger if data is stale
@@ -178,17 +210,40 @@ export class AuthService {
     return this.buildAuthResponse(user);
   }
 
-  async githubLogin(githubUser: GithubUser): Promise<AuthResponseDto> {
-    const { email, name, githubId, githubUsername, avatar, githubToken } =
-      githubUser;
+  async githubLogin(
+    githubUser: GithubUser,
+    ipAddress?: string,
+  ): Promise<AuthResponseDto> {
+    const {
+      email,
+      name,
+      githubId,
+      githubUsername,
+      avatar,
+      githubToken,
+      emailVerified,
+    } = githubUser;
 
-    const user = await this.findOrCreateOAuthUser(
+    const result = await this.findOrCreateOAuthUser(
       email,
       name,
       { githubId, githubUsername, avatar },
       "github",
+      ipAddress || "unknown",
+      emailVerified, // Pass email verification status
     );
 
+    // Check if merge is required
+    if (result.requiresMerge) {
+      throw new MergeRequiredException(
+        result.existingAccount!.id,
+        result.existingAccount!.providers,
+        result.existingAccount!.newProvider,
+        result.mergeToken,
+      );
+    }
+
+    const user = result.user!;
     await this.ensureDeveloperProfile(user.id, user.role, "oauth");
     await this.githubTokenService.storeToken(user.id, githubToken);
 
@@ -245,7 +300,12 @@ export class AuthService {
         const githubToken = await this.githubTokenService.getToken(userId);
         if (githubToken) {
           // Trigger detailed GitHub sync for OAuth upgrade
-          await this.triggerPlatformSync("github", userId, githubUsername, githubToken);
+          await this.triggerPlatformSync(
+            "github",
+            userId,
+            githubUsername,
+            githubToken,
+          );
           this.logger.log(
             `OAuth upgrade sync triggered for GitHub user: ${userId} (${githubUsername})`,
           );
@@ -263,24 +323,69 @@ export class AuthService {
     }
   }
 
+  /**
+   * Helper method to get list of linked authentication providers for a user
+   */
+  private getLinkedProviders(user: {
+    googleId?: string | null;
+    githubId?: string | null;
+    password?: string | null;
+  }): string[] {
+    const providers: string[] = [];
+    if (user.googleId) providers.push("google");
+    if (user.githubId) providers.push("github");
+    if (user.password) providers.push("email");
+    return providers;
+  }
+
   private async findOrCreateOAuthUser(
     email: string,
     name: string,
     oauthData: Record<string, string | undefined>,
     provider: "google" | "github",
-  ): Promise<{ id: string; email: string; name: string | null; role: string }> {
+    ipAddress: string,
+    providerEmailVerified?: boolean,
+  ): Promise<{
+    user: {
+      id: string;
+      email: string;
+      name: string | null;
+      role: string;
+    } | null;
+    requiresMerge?: boolean;
+    mergeToken?: string;
+    existingAccount?: {
+      id: string;
+      email: string;
+      providers: string[];
+      createdAt: Date;
+      newProvider: "google" | "github";
+    };
+  }> {
     const user = await this.prisma.user.findUnique({
       where: { email },
-      select: { ...DEFAULT_USER_SELECT, googleId: true, githubId: true },
+      select: {
+        ...DEFAULT_USER_SELECT,
+        googleId: true,
+        githubId: true,
+        password: true,
+        createdAt: true,
+      },
     });
 
     if (!user) {
+      // New user - create account
+      // OAuth providers (Google/GitHub) require email verification, so set emailVerified to true
+      // Default to true if providerEmailVerified is undefined (OAuth providers typically verify emails)
+      const emailVerified = providerEmailVerified ?? true;
+
       const createdUser = await this.prisma.user.create({
         data: {
           email,
           name,
           password: "",
           role: "DEVELOPER",
+          emailVerified, // Set email as verified for OAuth users
           ...oauthData,
           developerProfile: {
             create: {
@@ -292,31 +397,88 @@ export class AuthService {
         select: DEFAULT_USER_SELECT,
       });
       this.logger.log(
-        `${provider} OAuth user created with profile: ${createdUser.id}`,
+        `${provider} OAuth user created with profile: ${createdUser.id}, emailVerified: ${emailVerified}`,
       );
-      return createdUser;
+      return { user: createdUser };
     }
 
-    const needsOAuthUpdate =
-      (provider === "google" && !user.googleId) ||
-      (provider === "github" && !user.githubId);
+    // Check if OAuth provider is already linked
+    const providerId = provider === "google" ? "googleId" : "githubId";
+    const isProviderLinked = !!user[providerId];
 
-    if (needsOAuthUpdate) {
-      const updatedUser = await this.prisma.user.update({
+    if (isProviderLinked) {
+      // Provider already linked - return existing user (normal login)
+      const freshUser = await this.prisma.user.findUnique({
         where: { id: user.id },
-        data: oauthData,
         select: DEFAULT_USER_SELECT,
       });
-      return updatedUser;
+      return { user: freshUser! };
     }
 
-    // Return the user with fresh data including GitHub fields
-    const freshUser = await this.prisma.user.findUnique({
-      where: { id: user.id },
-      select: DEFAULT_USER_SELECT,
+    // Provider not linked - merge required
+    const existingProviders = this.getLinkedProviders(user);
+
+    // SECURITY: Verify email ownership before allowing merge
+    // This ensures the existing account email is verified AND provider email is verified
+    try {
+      await this.emailVerificationCheckService.verifyEmailOwnershipWithProvider(
+        user.id,
+        email,
+        provider,
+        providerEmailVerified,
+      );
+    } catch (error) {
+      // If email verification fails, log and re-throw
+      // This prevents merge attempts with unverified emails
+      this.logger.warn(
+        `Email verification failed for merge attempt: User ${user.id}, ` +
+          `Email: ${email}, Provider: ${provider}, Provider Verified: ${providerEmailVerified ?? "unknown"}, Error: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      throw error; // Re-throw UnauthorizedException from verification service
+    }
+
+    // Generate merge token
+    const providerData = {
+      id: oauthData[providerId] || "",
+      email,
+      name,
+      emailVerified: providerEmailVerified, // Include email verification status
+    };
+
+    const mergeToken = await this.mergeTokenService.generateMergeToken(
+      user.id,
+      provider,
+      providerData,
+      ipAddress,
+    );
+
+    // Log merge attempt (audit logging)
+    // Note: IP and user agent are passed from controller, but we log here for service-level tracking
+    await this.auditService.logAccountMerge(MergeAction.MERGE_ATTEMPT, {
+      existingAccountId: user.id,
+      newProvider: provider,
+      existingProviders,
+      ipAddress,
+      mergeToken,
     });
 
-    return freshUser!;
+    this.logger.warn(
+      `Merge required: Account ${user.id} exists with email ${email} but ${provider} not linked. ` +
+        `Existing providers: ${existingProviders.join(", ")}. Merge token generated.`,
+    );
+
+    return {
+      user: null, // Will be set after merge
+      requiresMerge: true,
+      mergeToken,
+      existingAccount: {
+        id: user.id,
+        email: user.email,
+        providers: existingProviders,
+        createdAt: user.createdAt,
+        newProvider: provider,
+      },
+    };
   }
 
   private async ensureDeveloperProfile(
@@ -408,24 +570,37 @@ export class AuthService {
         const syncPromises = [];
 
         // Check if GitHub sync is needed
-        if (githubUsername && this.shouldTriggerSync(currentProfile?.githubAnalyzedAt)) {
+        if (
+          githubUsername &&
+          this.shouldTriggerSync(currentProfile?.githubAnalyzedAt)
+        ) {
           const githubToken = await this.githubTokenService.getToken(userId);
           syncPromises.push(
-            this.triggerPlatformSync("github", userId, githubUsername, githubToken)
+            this.triggerPlatformSync(
+              "github",
+              userId,
+              githubUsername,
+              githubToken,
+            ),
           );
         }
 
         // Check if LeetCode sync is needed
-        if (leetcodeUsername && this.shouldTriggerSync(currentProfile?.leetcodeAnalyzedAt)) {
+        if (
+          leetcodeUsername &&
+          this.shouldTriggerSync(currentProfile?.leetcodeAnalyzedAt)
+        ) {
           syncPromises.push(
-            this.triggerPlatformSync("leetcode", userId, leetcodeUsername)
+            this.triggerPlatformSync("leetcode", userId, leetcodeUsername),
           );
         }
 
         if (syncPromises.length > 0) {
           const results = await Promise.allSettled(syncPromises);
-          const successful = results.filter((r) => r.status === "fulfilled").length;
-          
+          const successful = results.filter(
+            (r) => r.status === "fulfilled",
+          ).length;
+
           syncResult = {
             triggered: successful,
             total: syncPromises.length,
@@ -584,8 +759,10 @@ export class AuthService {
 
       // Trigger GitHub sync only if stale or never synced
       if (user.githubUsername) {
-        const shouldSyncGitHub = this.shouldTriggerSync(user.developerProfile?.githubAnalyzedAt);
-        
+        const shouldSyncGitHub = this.shouldTriggerSync(
+          user.developerProfile?.githubAnalyzedAt,
+        );
+
         if (shouldSyncGitHub) {
           const githubToken = await this.githubTokenService.getToken(userId);
           syncPromises.push(
@@ -597,20 +774,26 @@ export class AuthService {
             ),
           );
         } else {
-          this.logger.log(`GitHub data is fresh for user ${userId}, skipping sync`);
+          this.logger.log(
+            `GitHub data is fresh for user ${userId}, skipping sync`,
+          );
         }
       }
 
       // Trigger LeetCode sync only if stale or never synced
       if (user.leetcodeUsername) {
-        const shouldSyncLeetCode = this.shouldTriggerSync(user.developerProfile?.leetcodeAnalyzedAt);
-        
+        const shouldSyncLeetCode = this.shouldTriggerSync(
+          user.developerProfile?.leetcodeAnalyzedAt,
+        );
+
         if (shouldSyncLeetCode) {
           syncPromises.push(
             this.triggerPlatformSync("leetcode", userId, user.leetcodeUsername),
           );
         } else {
-          this.logger.log(`LeetCode data is fresh for user ${userId}, skipping sync`);
+          this.logger.log(
+            `LeetCode data is fresh for user ${userId}, skipping sync`,
+          );
         }
       }
 
@@ -684,7 +867,10 @@ export class AuthService {
     return recommendations;
   }
 
-  async triggerPremiumUpgradeSync(userId: string, platform: "leetcode" | "github") {
+  async triggerPremiumUpgradeSync(
+    userId: string,
+    platform: "leetcode" | "github",
+  ) {
     try {
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
@@ -702,14 +888,27 @@ export class AuthService {
       if (platform === "github" && user.githubUsername) {
         // Trigger detailed GitHub sync for OAuth upgrade
         const githubToken = await this.githubTokenService.getToken(userId);
-        result = await this.triggerPlatformSync("github", userId, user.githubUsername, githubToken);
-        
-        this.logger.log(`GitHub premium upgrade sync triggered for user ${userId}`);
+        result = await this.triggerPlatformSync(
+          "github",
+          userId,
+          user.githubUsername,
+          githubToken,
+        );
+
+        this.logger.log(
+          `GitHub premium upgrade sync triggered for user ${userId}`,
+        );
       } else if (platform === "leetcode" && user.leetcodeUsername) {
         // Trigger detailed LeetCode sync for premium upgrade
-        result = await this.triggerPlatformSync("leetcode", userId, user.leetcodeUsername);
-        
-        this.logger.log(`LeetCode premium upgrade sync triggered for user ${userId}`);
+        result = await this.triggerPlatformSync(
+          "leetcode",
+          userId,
+          user.leetcodeUsername,
+        );
+
+        this.logger.log(
+          `LeetCode premium upgrade sync triggered for user ${userId}`,
+        );
       } else {
         return {
           success: false,
@@ -723,7 +922,10 @@ export class AuthService {
         jobId: result?.jobId,
       };
     } catch (error: any) {
-      this.logger.error(`Failed to trigger premium upgrade sync for user ${userId}:`, error);
+      this.logger.error(
+        `Failed to trigger premium upgrade sync for user ${userId}:`,
+        error,
+      );
       throw error;
     }
   }
@@ -749,31 +951,54 @@ export class AuthService {
       const syncPromises = [];
 
       // Check GitHub sync need - only if data is stale AND user has username
-      if (user.githubUsername && this.shouldTriggerSync(user.developerProfile?.githubAnalyzedAt)) {
+      if (
+        user.githubUsername &&
+        this.shouldTriggerSync(user.developerProfile?.githubAnalyzedAt)
+      ) {
         const githubToken = await this.githubTokenService.getToken(userId);
         syncPromises.push(
-          this.triggerPlatformSync("github", userId, user.githubUsername, githubToken)
+          this.triggerPlatformSync(
+            "github",
+            userId,
+            user.githubUsername,
+            githubToken,
+          ),
         );
-        this.logger.log(`Login sync triggered for GitHub user ${userId} (stale data)`);
+        this.logger.log(
+          `Login sync triggered for GitHub user ${userId} (stale data)`,
+        );
       } else if (user.githubUsername) {
-        this.logger.log(`GitHub data is fresh for user ${userId}, skipping login sync`);
+        this.logger.log(
+          `GitHub data is fresh for user ${userId}, skipping login sync`,
+        );
       }
 
       // Check LeetCode sync need - only if data is stale AND user has username
-      if (user.leetcodeUsername && this.shouldTriggerSync(user.developerProfile?.leetcodeAnalyzedAt)) {
+      if (
+        user.leetcodeUsername &&
+        this.shouldTriggerSync(user.developerProfile?.leetcodeAnalyzedAt)
+      ) {
         syncPromises.push(
-          this.triggerPlatformSync("leetcode", userId, user.leetcodeUsername)
+          this.triggerPlatformSync("leetcode", userId, user.leetcodeUsername),
         );
-        this.logger.log(`Login sync triggered for LeetCode user ${userId} (stale data)`);
+        this.logger.log(
+          `Login sync triggered for LeetCode user ${userId} (stale data)`,
+        );
       } else if (user.leetcodeUsername) {
-        this.logger.log(`LeetCode data is fresh for user ${userId}, skipping login sync`);
+        this.logger.log(
+          `LeetCode data is fresh for user ${userId}, skipping login sync`,
+        );
       }
 
       if (syncPromises.length > 0) {
         await Promise.allSettled(syncPromises);
-        this.logger.log(`Login sync completed for user ${userId}: ${syncPromises.length} platforms synced`);
+        this.logger.log(
+          `Login sync completed for user ${userId}: ${syncPromises.length} platforms synced`,
+        );
       } else {
-        this.logger.log(`No login sync needed for user ${userId}: all data is fresh or no platforms connected`);
+        this.logger.log(
+          `No login sync needed for user ${userId}: all data is fresh or no platforms connected`,
+        );
       }
     } catch (error) {
       this.logger.error(`Smart login sync failed for user ${userId}:`, error);
@@ -786,7 +1011,7 @@ export class AuthService {
       // Don't trigger on every login for users who just added usernames
       return false;
     }
-    
+
     const sixHoursAgo = new Date(Date.now() - 6 * 60 * 60 * 1000);
     return lastSynced < sixHoursAgo; // Only sync if truly stale (>6 hours)
   }
@@ -827,12 +1052,15 @@ export class AuthService {
     }
   }
 
-  private async buildAuthResponse(user: any): Promise<AuthResponseDto> {
+  async buildAuthResponse(user: any): Promise<AuthResponseDto> {
     const tokens = await this.jwtService.generateTokenPair(
       user.id,
       user.email,
       user.role,
     );
+
+    // Check if password exists (without exposing the actual password)
+    const hasPassword = !!user.password;
 
     return {
       ...tokens,
@@ -847,11 +1075,97 @@ export class AuthService {
         website: user.website,
         githubId: user.githubId,
         githubUsername: user.githubUsername,
+        googleId: user.googleId,
+        hasPassword, // Include boolean flag for password existence
         emailVerified: user.emailVerified,
         isActive: user.isActive,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
       },
     };
+  }
+
+  /**
+   * Unlink an OAuth provider from user account
+   * Prevents unlinking if it's the only authentication method
+   */
+  async unlinkProvider(
+    userId: string,
+    provider: "google" | "github",
+    ipAddress: string,
+    userAgent: string,
+  ): Promise<void> {
+    // Get user with all auth methods
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        googleId: true,
+        githubId: true,
+        password: true,
+        githubToken: true,
+        githubUsername: true,
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException("User not found");
+    }
+
+    // Check if provider is actually linked
+    const providerIdField = provider === "google" ? "googleId" : "githubId";
+    if (!user[providerIdField]) {
+      throw new ConflictException(`${provider} is not linked to this account`);
+    }
+
+    // Count available auth methods
+    const authMethods = this.getLinkedProviders(user);
+    if (authMethods.length <= 1) {
+      throw new ConflictException(
+        "Cannot unlink provider: At least one authentication method must remain linked",
+      );
+    }
+
+    // Perform unlink in transaction
+    await this.prisma.$transaction(async (tx) => {
+      // Unlink provider
+      const updateData: any = {
+        [providerIdField]: null,
+      };
+
+      // If unlinking GitHub, also clear GitHub-specific fields
+      if (provider === "github") {
+        updateData.githubUsername = null;
+        updateData.githubToken = null;
+        updateData.githubSyncedAt = null;
+      }
+
+      await tx.user.update({
+        where: { id: userId },
+        data: updateData,
+      });
+
+      // Log audit event
+      await this.auditService.logAccountMerge(MergeAction.MERGE_CANCELLED, {
+        existingAccountId: userId,
+        newProvider: provider,
+        existingProviders: authMethods.filter((p) => p !== provider),
+        ipAddress,
+        userAgent,
+        errorMessage: `Provider ${provider} unlinked by user`,
+        errorCode: "PROVIDER_UNLINKED",
+        metadata: {
+          action: "unlink",
+          unlinkedProvider: provider,
+          remainingProviders: authMethods.filter((p) => p !== provider),
+        },
+      });
+    });
+
+    this.logger.log(
+      `Provider ${provider} unlinked from user ${userId}. Remaining methods: ${authMethods.filter((p) => p !== provider).join(", ")}`,
+    );
   }
 }

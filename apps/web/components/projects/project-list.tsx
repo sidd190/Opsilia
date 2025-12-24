@@ -38,7 +38,6 @@ export function ProjectList({
 }: ProjectListProps) {
   const { user } = useAuth();
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<string>("all");
   const [search, setSearch] = useState("");
 
   const limit = 12;
@@ -50,12 +49,10 @@ export function ProjectList({
       page: number;
       limit: number;
       userId?: string;
-      status?: string;
     } = { page, limit };
     if (userId) params.userId = userId;
-    if (status !== "all") params.status = status;
     return params;
-  }, [page, limit, userId, status]);
+  }, [page, limit, userId]);
 
   const {
     data: projectsResponse,
@@ -84,11 +81,6 @@ export function ProjectList({
         ),
     );
   }, [projectsResponse?.data, search]);
-
-  const handleStatusChange = (newStatus: string) => {
-    setStatus(newStatus);
-    setPage(1); // Reset to first page when filtering
-  };
 
   const handleNextPage = () => {
     if (projectsResponse?.meta && page < projectsResponse.meta.totalPages) {
@@ -127,35 +119,46 @@ export function ProjectList({
       <div className="flex flex-col gap-6 mb-8">
         <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
           <div>
-            <h1 className="text-4xl font-bold text-white mb-2">
+            <h1 className="text-4xl font-bold text-foreground dark:text-white mb-2">
               {isOwnProjects ? "My Projects" : "Projects"}
             </h1>
-            {projectsResponse?.meta && (
-              <p className="text-white text-lg">
-                {projectsResponse.meta.total} project
-                {projectsResponse.meta.total !== 1 ? "s" : ""} found
-              </p>
-            )}
           </div>
 
+          {/* Action buttons for own projects are now placed next to the search bar */}
+        </div>
+      </div>
+
+      {/* Search + actions */}
+      <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center border-b border-border pb-2">
+        <div className="relative flex-1">
+          <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search projects..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10 bg-background border-border text-foreground dark:bg-[#010409] dark:border-[#30363d] dark:text-white"
+          />
+        </div>
+
+        <div className="flex gap-2 shrink-0">
           {isOwnProjects && (
-            <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+            <>
               <Button
                 onClick={onCreateProject}
-                size="lg"
-                className="flex items-center gap-2"
+                size="sm"
+                className="flex items-center gap-2 bg-[#238636] hover:bg-[#2ea043] text-white"
               >
-                <PlusIcon className="h-5 w-5" />
-                Create Project
+                <PlusIcon className="h-4 w-4" />
+                Create project
               </Button>
               <Button
                 onClick={onBulkImportFromGitHub}
                 variant="outline"
-                size="lg"
-                className="text-white border-white hover:bg-white hover:text-black"
+                size="sm"
+                className="flex items-center gap-2 text-foreground border-border hover:bg-muted hover:text-foreground dark:text-white dark:border-gray-600 dark:hover:bg-white dark:hover:text-black"
               >
                 <svg
-                  className="h-4 w-4 mr-2"
+                  className="h-4 w-4"
                   fill="currentColor"
                   viewBox="0 0 24 24"
                 >
@@ -163,57 +166,22 @@ export function ProjectList({
                 </svg>
                 Import
               </Button>
-            </div>
+            </>
           )}
-        </div>
-      </div>
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="relative flex-1">
-          <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-white" />
-          <Input
-            placeholder="Search projects..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 bg-gray-900 border-gray-700 text-white"
-          />
-        </div>
-
-        <Select value={status} onValueChange={handleStatusChange}>
-          <SelectTrigger className="w-full sm:w-48 bg-gray-900 border-gray-700 text-white">
-            <SelectValue
-              placeholder="Filter by status"
-              className="text-white"
+          <Button
+            variant="outline"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            size="sm"
+            className="flex items-center gap-2 text-foreground border-border hover:bg-muted hover:text-foreground dark:text-white dark:border-gray-600 dark:hover:bg-white dark:hover:text-black"
+          >
+            <ReloadIcon
+              className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`}
             />
-          </SelectTrigger>
-          <SelectContent className="bg-gray-900 border-gray-700">
-            <SelectItem value="all" className="text-white">
-              All Status
-            </SelectItem>
-            <SelectItem value="ACTIVE" className="text-white">
-              Active
-            </SelectItem>
-            <SelectItem value="COMPLETED" className="text-white">
-              Completed
-            </SelectItem>
-            <SelectItem value="ARCHIVED" className="text-white">
-              Archived
-            </SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Button
-          variant="outline"
-          onClick={() => refetch()}
-          disabled={isFetching}
-          className="shrink-0 text-white border-white hover:bg-white hover:text-black"
-        >
-          <ReloadIcon
-            className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`}
-          />
-          Refresh
-        </Button>
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Loading State */}
@@ -222,16 +190,16 @@ export function ProjectList({
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
-              className="bg-gray-900 border border-gray-800 rounded-lg p-6"
+              className="bg-card border border-border rounded-lg p-6 dark:bg-gray-900 dark:border-gray-800"
             >
-              <Skeleton className="h-6 w-3/4 mb-4 bg-gray-700" />
-              <Skeleton className="h-4 w-full mb-2 bg-gray-700" />
-              <Skeleton className="h-4 w-2/3 mb-4 bg-gray-700" />
+              <Skeleton className="h-6 w-3/4 mb-4 bg-muted dark:bg-gray-700" />
+              <Skeleton className="h-4 w-full mb-2 bg-muted dark:bg-gray-700" />
+              <Skeleton className="h-4 w-2/3 mb-4 bg-muted dark:bg-gray-700" />
               <div className="flex gap-2 mb-4">
-                <Skeleton className="h-6 w-16 bg-gray-700" />
-                <Skeleton className="h-6 w-20 bg-gray-700" />
+                <Skeleton className="h-6 w-16 bg-muted dark:bg-gray-700" />
+                <Skeleton className="h-6 w-20 bg-muted dark:bg-gray-700" />
               </div>
-              <Skeleton className="h-9 w-full bg-gray-700" />
+              <Skeleton className="h-9 w-full bg-muted dark:bg-gray-700" />
             </div>
           ))}
         </div>
@@ -240,10 +208,10 @@ export function ProjectList({
       {/* Empty State */}
       {!isLoading && filteredProjects.length === 0 && (
         <div className="text-center py-12">
-          <div className="text-gray-200 text-lg mb-4">
+          <div className="text-foreground text-lg mb-4">
             {search ? "No projects match your search" : "No projects found"}
           </div>
-          <p className="text-gray-300 mb-6">
+          <p className="text-muted-foreground mb-6">
             {isOwnProjects
               ? "Start by creating your first project or importing from GitHub."
               : "Check back later for new projects."}
@@ -257,7 +225,7 @@ export function ProjectList({
               <Button
                 onClick={onBulkImportFromGitHub}
                 variant="outline"
-                className="text-white border-white hover:bg-white hover:text-black"
+                className="text-foreground border-border hover:bg-muted hover:text-foreground dark:text-white dark:border-white dark:hover:bg-white dark:hover:text-black"
               >
                 Import
               </Button>
@@ -266,24 +234,19 @@ export function ProjectList({
         </div>
       )}
 
-      {/* Projects Grid */}
+      {/* Projects List */}
       {!isLoading && filteredProjects.length > 0 && (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="divide-y divide-border -mt-2">
             {filteredProjects.map((project) => (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                onEdit={onEditProject}
-                onView={onViewProject}
-              />
+              <ProjectCard key={project.id} project={project} />
             ))}
           </div>
 
           {/* Pagination */}
           {projectsResponse?.meta && projectsResponse.meta.totalPages > 1 && (
             <div className="flex items-center justify-between">
-              <div className="text-sm text-gray-200">
+              <div className="text-sm text-muted-foreground">
                 Page {projectsResponse.meta.page} of{" "}
                 {projectsResponse.meta.totalPages} (
                 {projectsResponse.meta.total} total)
@@ -294,7 +257,7 @@ export function ProjectList({
                   variant="outline"
                   onClick={handlePrevPage}
                   disabled={page === 1 || isFetching}
-                  className="text-white border-white hover:bg-white hover:text-black"
+                  className="text-foreground border-border hover:bg-muted hover:text-foreground dark:text-white dark:border-white dark:hover:bg-white dark:hover:text-black"
                 >
                   Previous
                 </Button>
@@ -304,7 +267,7 @@ export function ProjectList({
                   disabled={
                     page >= projectsResponse.meta.totalPages || isFetching
                   }
-                  className="text-white border-white hover:bg-white hover:text-black"
+                  className="text-foreground border-border hover:bg-muted hover:text-foreground dark:text-white dark:border-white dark:hover:bg-white dark:hover:text-black"
                 >
                   Next
                 </Button>

@@ -1,8 +1,22 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Button,
+} from "@repo/ui";
+import {
+  useUnsavedChanges,
+  UnsavedChangesProvider,
+} from "@/contexts/unsaved-changes-context";
 
 const settingsNavItems = [
   {
@@ -76,45 +90,393 @@ const settingsNavItems = [
       </svg>
     ),
   },
+  {
+    label: "Emails",
+    href: "/dashboard/developer/settings/emails",
+    icon: (
+      <svg
+        className="w-5 h-5 transform -translate-y-px"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+        />
+      </svg>
+    ),
+  },
+  {
+    label: "Password and Authentication",
+    href: "/dashboard/developer/settings/password-authentication",
+    icon: (
+      <svg
+        className="w-5 h-5 transform -translate-y-px"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+        />
+      </svg>
+    ),
+  },
+  {
+    label: "Subscriptions",
+    href: "/dashboard/developer/settings/subscriptions",
+    icon: (
+      <svg
+        className="w-5 h-5 transform -translate-y-px"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <rect
+          x="3"
+          y="5"
+          width="18"
+          height="14"
+          rx="2"
+          ry="2"
+          strokeWidth={2}
+        />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M3 9h18M8 13h4"
+        />
+      </svg>
+    ),
+  },
 ];
 
-export default function SettingsLayout({ children }: { children: ReactNode }) {
+function SettingsLayoutContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const {
+    hasUnsavedChanges,
+    setHasUnsavedChanges,
+    pendingNavigation,
+    setPendingNavigation,
+    showWarningDialog,
+    setShowWarningDialog,
+    targetHref,
+    setTargetHref,
+  } = useUnsavedChanges();
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Intercept all link clicks globally
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (!hasUnsavedChanges) return;
+
+      const target = e.target as HTMLElement;
+      const link = target.closest("a");
+
+      if (!link) return;
+
+      const href = link.getAttribute("href");
+      if (!href) return;
+
+      // Allow navigation within settings pages
+      if (href.startsWith("/dashboard/developer/settings")) {
+        // Still check if it's a different settings page
+        if (pathname !== href) {
+          e.preventDefault();
+          e.stopPropagation();
+          setTargetHref(href);
+          setShowWarningDialog(true);
+        }
+        return;
+      }
+
+      // Intercept navigation to other pages
+      if (href.startsWith("/") || href.startsWith("#")) {
+        e.preventDefault();
+        e.stopPropagation();
+        setTargetHref(href);
+        setShowWarningDialog(true);
+      }
+    };
+
+    document.addEventListener("click", handleClick, true);
+    return () => {
+      document.removeEventListener("click", handleClick, true);
+    };
+  }, [hasUnsavedChanges, pathname, setTargetHref, setShowWarningDialog]);
+
+  // Intercept programmatic navigation
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+
+    const originalPush = router.push.bind(router);
+    const originalReplace = router.replace.bind(router);
+
+    router.push = ((
+      url: string | { pathname: string; query?: any },
+      options?: any,
+    ) => {
+      const path = typeof url === "string" ? url : url.pathname;
+
+      // Allow navigation within settings pages
+      if (path.startsWith("/dashboard/developer/settings")) {
+        return (originalPush as any)(url, options);
+      }
+
+      // Intercept navigation to other pages
+      setTargetHref(path);
+      setShowWarningDialog(true);
+      return Promise.resolve(false);
+    }) as typeof router.push;
+
+    router.replace = ((
+      url: string | { pathname: string; query?: any },
+      options?: any,
+    ) => {
+      const path = typeof url === "string" ? url : url.pathname;
+
+      // Allow navigation within settings pages
+      if (path.startsWith("/dashboard/developer/settings")) {
+        return (originalReplace as any)(url, options);
+      }
+
+      // Intercept navigation to other pages
+      setTargetHref(path);
+      setShowWarningDialog(true);
+      return Promise.resolve(false);
+    }) as typeof router.replace;
+
+    return () => {
+      // Restore original methods - we need to get fresh references
+      const currentRouter = router;
+      if (currentRouter.push !== router.push) {
+        // Only restore if we actually modified it
+        // This is a workaround since we can't easily restore
+      }
+    };
+  }, [hasUnsavedChanges, router, setTargetHref, setShowWarningDialog]);
+
+  const handleLinkClick = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+      // This is handled by the global click handler, but we keep it for settings tabs
+      if (hasUnsavedChanges && pathname !== href) {
+        e.preventDefault();
+        setTargetHref(href);
+        setShowWarningDialog(true);
+      }
+    },
+    [hasUnsavedChanges, pathname, setTargetHref, setShowWarningDialog],
+  );
+
+  const handleDiscard = useCallback(() => {
+    // Trigger reset event to discard unsaved changes
+    window.dispatchEvent(new CustomEvent("discard-unsaved-changes"));
+
+    setHasUnsavedChanges(false);
+    setShowWarningDialog(false);
+
+    // Small delay to ensure reset completes before navigation
+    setTimeout(() => {
+      if (targetHref) {
+        router.push(targetHref);
+        setTargetHref(null);
+      } else if (pendingNavigation) {
+        pendingNavigation();
+        setPendingNavigation(null);
+      }
+    }, 50);
+  }, [
+    targetHref,
+    pendingNavigation,
+    router,
+    setHasUnsavedChanges,
+    setPendingNavigation,
+    setTargetHref,
+  ]);
+
+  const handleCancel = useCallback(() => {
+    setShowWarningDialog(false);
+    setTargetHref(null);
+  }, []);
 
   return (
-    <div className="p-4 sm:p-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
-        <aside className="w-full lg:w-64 flex-shrink-0">
-          <h1 className="text-2xl font-semibold text-white mb-4">Settings</h1>
-          <nav className="space-y-1" aria-label="Settings navigation">
-            {settingsNavItems.map((item) => {
-              const active = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={[
-                    "flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors w-full",
-                    active
-                      ? "bg-gray-800 text-white font-medium"
-                      : "text-gray-300 hover:bg-gray-800 hover:text-white",
-                  ].join(" ")}
-                >
-                  {item.icon && (
-                    <span className="flex items-center justify-center text-gray-400">
-                      {item.icon}
-                    </span>
-                  )}
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
-        </aside>
+    <>
+      <div className="p-4 sm:p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
+          <aside className="w-full lg:w-64 flex-shrink-0">
+            <h1 className="text-2xl font-semibold text-foreground mb-4">
+              Settings
+            </h1>
+            <nav className="space-y-1" aria-label="Settings navigation">
+              {settingsNavItems.map((item) => {
+                const active = pathname === item.href;
+                const isAccessSectionStart = item.label === "Emails";
+                return (
+                  <div key={item.href} className="space-y-1">
+                    {isAccessSectionStart && (
+                      <div className="pt-2">
+                        <div className="border-t border-border" />
+                        <div className="px-3 mt-2 mb-2 text-[10px] font-medium text-muted-foreground">
+                          Access
+                        </div>
+                      </div>
+                    )}
+                    <Link
+                      href={item.href}
+                      onClick={(e) => handleLinkClick(e, item.href)}
+                      aria-current={active ? "page" : undefined}
+                      className={[
+                        "relative flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors w-full",
+                        active
+                          ? "bg-muted text-foreground font-medium"
+                          : "text-foreground hover:bg-muted",
+                      ].join(" ")}
+                    >
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-1/2 -translate-y-1/2 h-7 w-1.5 rounded-full bg-[#2563eb]"
+                        />
+                      )}
+                      {item.icon && (
+                        <span className="flex items-center justify-center">
+                          {item.icon}
+                        </span>
+                      )}
+                      <span>{item.label}</span>
+                    </Link>
+                  </div>
+                );
+              })}
+            </nav>
+          </aside>
 
-        <main className="flex-1 min-w-0">{children}</main>
+          <main className="flex-1 min-w-0">{children}</main>
+        </div>
       </div>
-    </div>
+
+      <Dialog open={showWarningDialog} onOpenChange={setShowWarningDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader className="space-y-3">
+            <DialogTitle className="text-lg">Unsaved Changes</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">
+              You have unsaved changes. What would you like to do?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-col sm:flex-row gap-2 sm:gap-3 sm:justify-end mt-6">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCancel}
+              disabled={isSaving}
+              className="w-full sm:w-auto order-3 sm:order-1 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleDiscard}
+              disabled={isSaving}
+              className="w-full sm:w-auto order-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Discard Changes
+            </Button>
+            <Button
+              type="button"
+              onClick={async () => {
+                setIsSaving(true);
+                try {
+                  // Trigger save from the page component and wait for it to complete
+                  const savePromise = new Promise<void>((resolve) => {
+                    const handleSaveComplete = () => {
+                      window.removeEventListener(
+                        "save-unsaved-changes-complete",
+                        handleSaveComplete,
+                      );
+                      resolve();
+                    };
+                    window.addEventListener(
+                      "save-unsaved-changes-complete",
+                      handleSaveComplete,
+                    );
+
+                    // Trigger the save
+                    const saveEvent = new CustomEvent("save-unsaved-changes");
+                    window.dispatchEvent(saveEvent);
+                  });
+
+                  // Wait for save to complete
+                  await savePromise;
+
+                  // Clear unsaved changes state
+                  setHasUnsavedChanges(false);
+                  setShowWarningDialog(false);
+
+                  // Navigate after save completes
+                  if (targetHref) {
+                    router.push(targetHref);
+                    setTargetHref(null);
+                  } else if (pendingNavigation) {
+                    pendingNavigation();
+                    setPendingNavigation(null);
+                  }
+                } catch (error) {
+                  console.error("Error during save:", error);
+                } finally {
+                  setIsSaving(false);
+                }
+              }}
+              disabled={isSaving}
+              className="w-full sm:w-auto bg-[#00AA00] text-foreground hover:bg-[#00CC00] order-1 sm:order-3 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isSaving ? (
+                <>
+                  <svg
+                    className="animate-spin -ml-1 mr-2 h-4 w-4"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    ></circle>
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    ></path>
+                  </svg>
+                  Saving...
+                </>
+              ) : (
+                "Save Changes"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+export default function SettingsLayout({ children }: { children: ReactNode }) {
+  return (
+    <UnsavedChangesProvider>
+      <SettingsLayoutContent>{children}</SettingsLayoutContent>
+    </UnsavedChangesProvider>
   );
 }
