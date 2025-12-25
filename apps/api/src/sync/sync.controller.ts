@@ -182,19 +182,20 @@ export class SyncController {
     @Param("platform") platform: "github" | "leetcode",
   ) {
     const userId = req.user.id;
-    
+
     if (platform === "github") {
       const githubUsername = req.user.githubUsername;
       if (!githubUsername) {
         return {
           success: false,
-          message: "GitHub username not found. Please connect your GitHub account first.",
+          message:
+            "GitHub username not found. Please connect your GitHub account first.",
         };
       }
 
       // Get encrypted token from secure storage
       const githubToken = await this.githubTokenService.getToken(userId);
-      
+
       return await this.syncService.syncGitHub(
         userId,
         githubUsername,
@@ -206,7 +207,8 @@ export class SyncController {
       if (!leetcodeUsername) {
         return {
           success: false,
-          message: "LeetCode username not found. Please add your LeetCode username first.",
+          message:
+            "LeetCode username not found. Please add your LeetCode username first.",
         };
       }
 
@@ -248,7 +250,7 @@ export class SyncController {
   async debugSyncStatus(@Param("userId") userId: string) {
     try {
       const syncStatus = await this.syncService.getUserSyncStatus(userId);
-      
+
       // Also get raw database data for comparison
       const user = await this.prisma.user.findUnique({
         where: { id: userId },

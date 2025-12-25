@@ -117,10 +117,7 @@ export class AuthController {
   /**
    * Handle email verification error during OAuth flow
    */
-  private handleEmailVerificationError(
-    error: HttpException,
-    res: any,
-  ): void {
+  private handleEmailVerificationError(error: HttpException, res: any): void {
     const errorResponse = error.getResponse() as any;
     res.redirect(
       this.buildErrorUrl(
@@ -422,10 +419,7 @@ export class AuthController {
     status: 401,
     description: "IP mismatch (if IP binding enabled)",
   })
-  async verifyEmail(
-    @Body() dto: VerifyEmailDto,
-    @Request() request: Request,
-  ) {
+  async verifyEmail(@Body() dto: VerifyEmailDto, @Request() request: Request) {
     const ipAddress = this.extractIpAddress(request);
     await this.emailVerificationService.verifyEmail(dto.token, ipAddress);
     return { message: "Email verified successfully" };
@@ -468,10 +462,7 @@ export class AuthController {
       "Sunset",
       new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toUTCString(), // 90 days from now
     );
-    res.setHeader(
-      "Link",
-      '</api/auth/verify-email>; rel="successor-version"',
-    );
+    res.setHeader("Link", '</api/auth/verify-email>; rel="successor-version"');
 
     // Call the POST endpoint logic
     const ipAddress = this.extractIpAddress(request);
@@ -842,7 +833,8 @@ export class AuthController {
   @Get("merge-status/:token")
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiOperation({
-    summary: "[DEPRECATED] Get merge status for a merge token (use POST instead)",
+    summary:
+      "[DEPRECATED] Get merge status for a merge token (use POST instead)",
     deprecated: true,
   })
   @ApiResponse({
@@ -872,56 +864,11 @@ export class AuthController {
       "Sunset",
       new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toUTCString(), // 90 days from now
     );
-    res.setHeader(
-      "Link",
-      '</api/auth/merge-status>; rel="successor-version"',
-    );
+    res.setHeader("Link", '</api/auth/merge-status>; rel="successor-version"');
 
     // Call the POST endpoint logic
-    const ipAddress = this.extractIpAddress(request);
-
-    try {
-      const tokenData = await this.mergeTokenService.verifyMergeToken(
-        token,
-        ipAddress,
-      );
-
-      if (!tokenData) {
-        return res.json({ valid: false });
-      }
-
-      const existingUser = await this.prisma.user.findUnique({
-        where: { id: tokenData.existingUserId },
-        select: {
-          id: true,
-          email: true,
-          createdAt: true,
-          googleId: true,
-          githubId: true,
-          password: true,
-        },
-      });
-
-      if (!existingUser) {
-        return res.json({ valid: false });
-      }
-
-      return res.json({
-        valid: true,
-        existingAccount: {
-          email: existingUser.email,
-          providers: this.getLinkedProviders(existingUser),
-          createdAt: existingUser.createdAt,
-        },
-        newProvider: tokenData.newProvider,
-      });
-    } catch (error) {
-      // Token verification failed (invalid, expired, or IP mismatch)
-      this.logger.debug(
-        `Merge status check failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      return res.json({ valid: false });
-    }
+    const result = await this.getMergeStatus({ token }, request);
+    return res.json(result);
   }
 
   @Delete("unlink-provider/:provider")

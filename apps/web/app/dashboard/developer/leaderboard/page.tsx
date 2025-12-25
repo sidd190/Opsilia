@@ -3,7 +3,14 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
-import { Card, CardContent, CardHeader, CardTitle, Badge, Button } from "@repo/ui";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Badge,
+  Button,
+} from "@repo/ui";
 import { queryKeys } from "@/lib/query-client";
 import { dashboardApi, LeaderboardEntry } from "@/lib/api/dashboard";
 
@@ -15,13 +22,18 @@ export default function LeaderboardPage() {
   const limit = 20;
 
   // Fetch leaderboard data
-  const { data: leaderboardData, isLoading, error } = useQuery({
+  const {
+    data: leaderboardData,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: queryKeys.dashboard.leaderboard(activeTab, currentPage, limit),
-    queryFn: () => dashboardApi.getLeaderboard({
-      page: currentPage,
-      limit,
-      type: activeTab
-    }),
+    queryFn: () =>
+      dashboardApi.getLeaderboard({
+        page: currentPage,
+        limit,
+        type: activeTab,
+      }),
     staleTime: 2 * 60 * 1000, // 2 minutes
     refetchInterval: 5 * 60 * 1000, // Refetch every 5 minutes
   });
@@ -57,11 +69,14 @@ export default function LeaderboardPage() {
 
   const getUserStats = () => {
     if (!userPosition) return null;
-    
-    const currentStats = activeTab === "combined" ? userPosition.overall :
-                        activeTab === "github" ? userPosition.github :
-                        userPosition.leetcode;
-    
+
+    const currentStats =
+      activeTab === "combined"
+        ? userPosition.overall
+        : activeTab === "github"
+          ? userPosition.github
+          : userPosition.leetcode;
+
     return currentStats;
   };
 
@@ -123,7 +138,11 @@ export default function LeaderboardPage() {
           variant={activeTab === "combined" ? "primary" : "ghost"}
           size="sm"
           onClick={() => handleTabChange("combined")}
-          className={activeTab === "combined" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"}
+          className={
+            activeTab === "combined"
+              ? "bg-blue-600 text-white"
+              : "text-gray-400 hover:text-white"
+          }
         >
           Combined Score
         </Button>
@@ -131,7 +150,11 @@ export default function LeaderboardPage() {
           variant={activeTab === "github" ? "primary" : "ghost"}
           size="sm"
           onClick={() => handleTabChange("github")}
-          className={activeTab === "github" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"}
+          className={
+            activeTab === "github"
+              ? "bg-blue-600 text-white"
+              : "text-gray-400 hover:text-white"
+          }
         >
           GitHub Score
         </Button>
@@ -139,7 +162,11 @@ export default function LeaderboardPage() {
           variant={activeTab === "leetcode" ? "primary" : "ghost"}
           size="sm"
           onClick={() => handleTabChange("leetcode")}
-          className={activeTab === "leetcode" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"}
+          className={
+            activeTab === "leetcode"
+              ? "bg-blue-600 text-white"
+              : "text-gray-400 hover:text-white"
+          }
         >
           LeetCode Score
         </Button>
@@ -175,22 +202,24 @@ export default function LeaderboardPage() {
               <div
                 key={entry.userId}
                 className={`flex items-center justify-between p-4 rounded-lg border ${
-                  entry.rank <= 3 
-                    ? "bg-gradient-to-r from-gray-800 to-gray-700 border-gray-600" 
+                  entry.rank <= 3
+                    ? "bg-gradient-to-r from-gray-800 to-gray-700 border-gray-600"
                     : "bg-gray-800 border-gray-700"
                 } hover:bg-gray-700 transition-colors`}
               >
                 <div className="flex items-center space-x-4">
                   {/* Rank */}
-                  <div className={`text-lg font-bold ${getRankColor(entry.rank)} min-w-[3rem]`}>
+                  <div
+                    className={`text-lg font-bold ${getRankColor(entry.rank)} min-w-[3rem]`}
+                  >
                     {getRankIcon(entry.rank)}
                   </div>
 
                   {/* Avatar */}
                   <div className="w-10 h-10 bg-gray-600 rounded-full flex items-center justify-center">
                     {entry.avatar ? (
-                      <Image 
-                        src={entry.avatar} 
+                      <Image
+                        src={entry.avatar}
                         alt={entry.name}
                         width={40}
                         height={40}
@@ -206,15 +235,21 @@ export default function LeaderboardPage() {
                   {/* User Info */}
                   <div>
                     <div className="flex items-center space-x-2">
-                      <span className="text-white font-medium">{entry.name}</span>
-                      <Badge 
-                        variant="secondary" 
+                      <span className="text-white font-medium">
+                        {entry.name}
+                      </span>
+                      <Badge
+                        variant="secondary"
                         className="text-xs bg-gray-100 text-gray-800"
                       >
-                        {entry.githubUsername && entry.leetcodeUsername ? "premium" : "essential"}
+                        {entry.githubUsername && entry.leetcodeUsername
+                          ? "premium"
+                          : "essential"}
                       </Badge>
                     </div>
-                    <div className="text-sm text-gray-400">@{getUsernameForTab(entry)}</div>
+                    <div className="text-sm text-gray-400">
+                      @{getUsernameForTab(entry)}
+                    </div>
                   </div>
                 </div>
 
@@ -254,24 +289,34 @@ export default function LeaderboardPage() {
               >
                 Previous
               </Button>
-              
+
               <div className="flex items-center space-x-1">
-                {Array.from({ length: Math.min(5, leaderboardData.pagination.totalPages) }, (_, i) => {
-                  const pageNum = Math.max(1, currentPage - 2) + i;
-                  if (pageNum > leaderboardData.pagination.totalPages) return null;
-                  
-                  return (
-                    <Button
-                      key={pageNum}
-                      variant={pageNum === currentPage ? "primary" : "ghost"}
-                      size="sm"
-                      onClick={() => handlePageChange(pageNum)}
-                      className={pageNum === currentPage ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"}
-                    >
-                      {pageNum}
-                    </Button>
-                  );
-                })}
+                {Array.from(
+                  {
+                    length: Math.min(5, leaderboardData.pagination.totalPages),
+                  },
+                  (_, i) => {
+                    const pageNum = Math.max(1, currentPage - 2) + i;
+                    if (pageNum > leaderboardData.pagination.totalPages)
+                      return null;
+
+                    return (
+                      <Button
+                        key={pageNum}
+                        variant={pageNum === currentPage ? "primary" : "ghost"}
+                        size="sm"
+                        onClick={() => handlePageChange(pageNum)}
+                        className={
+                          pageNum === currentPage
+                            ? "bg-blue-600 text-white"
+                            : "text-gray-400 hover:text-white"
+                        }
+                      >
+                        {pageNum}
+                      </Button>
+                    );
+                  },
+                )}
               </div>
 
               <Button
@@ -297,7 +342,9 @@ export default function LeaderboardPage() {
               {userStats?.rank ? `#${userStats.rank}` : "--"}
             </div>
             <div className="text-xs text-gray-500">
-              {userStats?.percentile ? `Top ${userStats.percentile}%` : "Not ranked"}
+              {userStats?.percentile
+                ? `Top ${userStats.percentile}%`
+                : "Not ranked"}
             </div>
           </CardContent>
         </Card>
@@ -309,7 +356,8 @@ export default function LeaderboardPage() {
               {userStats?.score ? userStats.score.toLocaleString() : "--"}
             </div>
             <div className="text-xs text-green-500">
-              {leaderboardData?.lastUpdated && `Updated ${new Date(leaderboardData.lastUpdated).toLocaleDateString()}`}
+              {leaderboardData?.lastUpdated &&
+                `Updated ${new Date(leaderboardData.lastUpdated).toLocaleDateString()}`}
             </div>
           </CardContent>
         </Card>
@@ -320,9 +368,7 @@ export default function LeaderboardPage() {
             <div className="text-2xl font-bold text-white">
               {leaderboardData?.totalUsers?.toLocaleString() || "--"}
             </div>
-            <div className="text-xs text-gray-500">
-              Active developers
-            </div>
+            <div className="text-xs text-gray-500">Active developers</div>
           </CardContent>
         </Card>
       </div>

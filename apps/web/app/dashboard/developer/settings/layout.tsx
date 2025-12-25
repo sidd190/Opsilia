@@ -276,6 +276,7 @@ function SettingsLayoutContent({ children }: { children: ReactNode }) {
     targetHref,
     router,
     setHasUnsavedChanges,
+    setShowWarningDialog,
     setTargetHref,
     executePendingNavigation,
   ]);
@@ -283,7 +284,7 @@ function SettingsLayoutContent({ children }: { children: ReactNode }) {
   const handleCancel = useCallback(() => {
     setShowWarningDialog(false);
     setTargetHref(null);
-  }, []);
+  }, [setShowWarningDialog, setTargetHref]);
 
   return (
     <>
@@ -298,7 +299,10 @@ function SettingsLayoutContent({ children }: { children: ReactNode }) {
                 const isSection = "section" in item;
                 if (isSection) {
                   return (
-                    <div key={`section-${item.section}-${index}`} className="pt-2">
+                    <div
+                      key={`section-${item.section}-${index}`}
+                      className="pt-2"
+                    >
                       <div className="border-t border-border" />
                       <div className="px-3 mt-2 mb-2 text-[10px] font-medium text-muted-foreground">
                         {item.section}

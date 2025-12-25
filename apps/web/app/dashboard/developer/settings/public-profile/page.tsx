@@ -6,32 +6,37 @@ import { Button, Input, Label } from "@repo/ui";
 import { useProfileSettings } from "@/hooks/use-profile-settings";
 import { ProfilePictureEditor } from "@/components/settings/profile-picture-editor";
 import { storageApi } from "@/lib/api/storage";
+import { profileApi } from "@/lib/api/profile";
 import { useToast } from "@repo/ui";
 import { useUnsavedChanges } from "@/contexts/unsaved-changes-context";
 import type { User } from "@repo/types";
 
-interface ExtendedUser extends User {
-  twitter?: string;
-  linkedin?: string;
-  social3?: string;
-  social4?: string;
-  pronouns?: string;
-  avatar?: string;
-}
+// ExtendedUser interface removed - not used
+
+// Helper function to map enum values to display text
+const getJobSeekingStatusDisplay = (value: string | undefined): string => {
+  if (!value) return "";
+  const mapping: Record<string, string> = {
+    OPEN_TO_WORK: "Open to work",
+    ACTIVELY_LOOKING: "Actively looking",
+    WORKING_SOMEWHERE: "Working somewhere",
+  };
+  return mapping[value] || value;
+};
 
 export default function PublicProfileSettingsPage() {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const { toast } = useToast();
   const { setHasUnsavedChanges } = useUnsavedChanges();
   const {
     formData,
     setFormData,
-    actualPronouns,
     hasPublicProfileChanges,
     hasDeveloperProfileChanges,
     handleSave,
     handleCancel,
     isSaving,
+    markResumeUploaded,
   } = useProfileSettings(user);
 
   const [isUploadingResume, setIsUploadingResume] = useState(false);
@@ -614,34 +619,87 @@ export default function PublicProfileSettingsPage() {
                           file,
                           "resumes",
                         );
-                        if (isMountedRef.current) {
-                          setFormData({
-                            ...formData,
-                            resumeUrl: response.url,
+                        const resumeUrl = response?.url;
+
+                        if (!resumeUrl) {
+                          throw new Error("Upload response missing URL");
+                        }
+
+                        // Mark that we just uploaded a resume to prevent useEffect from overwriting
+                        markResumeUploaded();
+
+                        // Update formData immediately
+                        setFormData((prev) => ({
+                          ...prev,
+                          resumeUrl: resumeUrl,
+                        }));
+
+                        // Auto-save the resume URL to the database
+                        try {
+                          await profileApi.updateProfile({
+                            resumeUrl: resumeUrl,
                           });
+
+                          // Update user context after successful save
+                          if (user) {
+                            updateUser({
+                              developerProfile: {
+                                ...(user as any)?.developerProfile,
+                                resume: resumeUrl,
+                              },
+                            } as any);
+                          }
+
                           toast({
                             title: "Resume uploaded",
                             description:
-                              "Your resume has been uploaded successfully.",
+                              "Your resume has been uploaded and saved successfully.",
+                          });
+                        } catch (saveError) {
+                          console.error(
+                            "Failed to save resume URL:",
+                            saveError,
+                          );
+                          // Still update the UI even if save fails
+                          if (user) {
+                            updateUser({
+                              developerProfile: {
+                                ...(user as any)?.developerProfile,
+                                resume: resumeUrl,
+                              },
+                            } as any);
+                          }
+                          toast({
+                            title: "Resume uploaded",
+                            description:
+                              "Your resume has been uploaded. Please save your profile to persist the change.",
+                            variant: "warning",
                           });
                         }
-                      } catch (error: any) {
+                      } catch (error: unknown) {
                         console.error("Resume upload error:", error);
                         if (isMountedRef.current) {
+                          const axiosError = error as {
+                            response?: { data?: { message?: string } };
+                            message?: string;
+                          };
+                          const errorMessage =
+                            axiosError?.response?.data?.message ||
+                            axiosError?.message ||
+                            "Failed to upload resume. Please try again.";
                           toast({
                             title: "Upload failed",
-                            description:
-                              error?.response?.data?.message ||
-                              "Failed to upload resume. Please try again.",
+                            description: errorMessage,
                             variant: "error",
                           });
                         }
                       } finally {
-                        if (isMountedRef.current) {
-                          setIsUploadingResume(false);
-                        }
+                        // Always reset uploading state, even if component unmounted
+                        setIsUploadingResume(false);
                         // Reset file input
-                        e.target.value = "";
+                        if (e.target) {
+                          e.target.value = "";
+                        }
                       }
                     }}
                     disabled={isUploadingResume}
@@ -717,19 +775,19 @@ export default function PublicProfileSettingsPage() {
             </Label>
             <div className="relative max-w-md">
               <select
-                value={formData.jobSeekingStatus}
+                value={formData.jobSeekingStatus || ""}
                 onChange={(e) =>
                   setFormData({
                     ...formData,
-                    jobSeekingStatus: e.target.value,
+                    jobSeekingStatus: e.target.value || "",
                   })
                 }
                 className="w-full rounded-md border border-border bg-muted/50 dark:bg-gray-800/50 px-3 py-2 pr-8 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-[#00AA00] focus:border-transparent appearance-none cursor-pointer [&>option]:bg-background [&>option]:text-foreground dark:[&>option]:bg-gray-800 dark:[&>option]:text-white"
               >
                 <option value="">Don&apos;t specify</option>
-                <option value="Open to work">Open to work</option>
-                <option value="Actively looking">Actively looking</option>
-                <option value="Working somewhere">Working somewhere</option>
+                <option value="OPEN_TO_WORK">Open to work</option>
+                <option value="ACTIVELY_LOOKING">Actively looking</option>
+                <option value="WORKING_SOMEWHERE">Working somewhere</option>
               </select>
               <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
                 <svg

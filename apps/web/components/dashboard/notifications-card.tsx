@@ -5,7 +5,7 @@ import { useDashboardData } from "@/hooks/use-dashboard-data";
 import { useSyncStatus } from "@/hooks/use-sync-status";
 
 export function NotificationsCard() {
-  const { recentActivities, isLoading } = useDashboardData();
+  const { isLoading } = useDashboardData();
   const { syncStatus, isSyncing } = useSyncStatus();
 
   // Check if user has OAuth connected (premium tier)

@@ -88,7 +88,7 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
     if (!readme || !repoUrl || !isGitHubProject) return readme;
 
     // Extract owner/repo from GitHub URL (e.g., https://github.com/owner/repo -> owner/repo)
-    const githubMatch = repoUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
+    const githubMatch = repoUrl.match(/github\.com\/([^/]+)\/([^/]+)/);
     if (!githubMatch) return readme;
 
     const [, owner, repo] = githubMatch;
@@ -99,7 +99,7 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
     // Try main first, fallback to master if main fails
     // Matches markdown images: ![alt](relative/path.png)
     let processed = readme.replace(
-      /!\[([^\]]*)\]\((?!https?:\/\/|data:)([^\)]+)\)/g,
+      /!\[([^\]]*)\]\((?!https?:\/\/|data:)([^)]+)\)/g,
       (match, alt, path) => {
         // Skip if already absolute URL, protocol-relative URL, or data URI
         if (
@@ -208,7 +208,12 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
                     rehypePlugins={[rehypeRaw, rehypeHighlight]}
                     components={{
                       // Style code blocks
-                      code: ({ className, children, inline, ...props }: any) => {
+                      code: ({
+                        className,
+                        children,
+                        inline,
+                        ...props
+                      }: any) => {
                         const match = /language-(\w+)/.exec(className || "");
                         const isInline = inline ?? !match;
 
@@ -260,7 +265,7 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
                         );
                       },
                       // Style links
-                      a: ({ node, ...props }) => (
+                      a: ({ node: _node, ...props }) => (
                         <a
                           className="text-blue-400 hover:text-blue-300 underline"
                           target="_blank"
@@ -269,53 +274,53 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
                         />
                       ),
                       // Style headings - GitHub style
-                      h1: ({ node, ...props }) => (
+                      h1: ({ node: _node, ...props }) => (
                         <h1
                           className="text-2xl font-semibold text-foreground dark:text-white mt-0 mb-2 pb-3 border-b border-border first:mt-0"
                           {...props}
                         />
                       ),
-                      h2: ({ node, ...props }) => (
+                      h2: ({ node: _node, ...props }) => (
                         <h2
                           className="text-xl font-semibold text-foreground dark:text-white mt-4 mb-2 pb-3 border-b border-border"
                           {...props}
                         />
                       ),
-                      h3: ({ node, ...props }) => (
+                      h3: ({ node: _node, ...props }) => (
                         <h3
                           className="text-lg font-semibold text-foreground dark:text-white mt-4 mb-2"
                           {...props}
                         />
                       ),
                       // Style blockquotes
-                      blockquote: ({ node, ...props }) => (
+                      blockquote: ({ node: _node, ...props }) => (
                         <blockquote
                           className="border-l-4 border-border pl-4 italic text-muted-foreground my-4"
                           {...props}
                         />
                       ),
                       // Style lists
-                      ul: ({ node, ...props }) => (
+                      ul: ({ node: _node, ...props }) => (
                         <ul
                           className="list-disc pl-6 space-y-1 text-foreground dark:text-gray-200 my-4"
                           {...props}
                         />
                       ),
-                      ol: ({ node, ...props }) => (
+                      ol: ({ node: _node, ...props }) => (
                         <ol
                           className="list-decimal pl-6 space-y-1 text-foreground dark:text-gray-200 my-4"
                           {...props}
                         />
                       ),
                       // Style paragraphs - tighter spacing like GitHub
-                      p: ({ node, ...props }) => (
+                      p: ({ node: _node, ...props }) => (
                         <p
                           className="text-foreground dark:text-gray-200 leading-7 mt-0 mb-4 first:mt-0"
                           {...props}
                         />
                       ),
                       // Style tables
-                      table: ({ node, ...props }) => (
+                      table: ({ node: _node, ...props }) => (
                         <div className="overflow-x-auto my-4">
                           <table
                             className="min-w-full border-collapse border border-border"
@@ -323,26 +328,26 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
                           />
                         </div>
                       ),
-                      th: ({ node, ...props }) => (
+                      th: ({ node: _node, ...props }) => (
                         <th
                           className="border border-border px-4 py-2 bg-muted text-left font-semibold text-foreground dark:text-white"
                           {...props}
                         />
                       ),
-                      td: ({ node, ...props }) => (
+                      td: ({ node: _node, ...props }) => (
                         <td
                           className="border border-border px-4 py-2 text-foreground dark:text-gray-200"
                           {...props}
                         />
                       ),
                       // Style horizontal rules
-                      hr: ({ node, ...props }) => (
+                      hr: ({ node: _node, ...props }) => (
                         <hr className="border-border my-6" {...props} />
                       ),
                       // Handle HTML br tags
                       br: () => <br />,
                       // Handle HTML img tags
-                      img: ({ node, ...props }: any) => (
+                      img: ({ node: _node, ...props }: any) => (
                         <img
                           {...props}
                           src={props.src}

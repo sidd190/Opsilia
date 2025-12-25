@@ -1,16 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import {
-  Button,
-  Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Skeleton,
-} from "@repo/ui";
+import { Button, Input, Skeleton } from "@repo/ui";
 import {
   MagnifyingGlassIcon,
   PlusIcon,
@@ -24,14 +15,12 @@ import { type Project } from "@repo/types";
 interface ProjectListProps {
   userId?: string;
   onCreateProject?: () => void;
-  onEditProject?: (project: Project) => void;
   onBulkImportFromGitHub?: () => void;
 }
 
 export function ProjectList({
   userId,
   onCreateProject,
-  onEditProject,
   onBulkImportFromGitHub,
 }: ProjectListProps) {
   const { user } = useAuth();

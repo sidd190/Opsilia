@@ -7,8 +7,10 @@ import {
   Min,
   IsObject,
   ValidateNested,
+  IsEnum,
 } from "class-validator";
 import { Type } from "class-transformer";
+import { JobSeekingStatus } from "@prisma/client";
 
 export class CreateProfileDto {
   @ApiProperty({ required: false })
@@ -107,10 +109,14 @@ export class CreateProfileDto {
   pronouns?: string;
 
   // Developer profile fields
-  @ApiProperty({ required: false })
+  @ApiProperty({
+    required: false,
+    enum: JobSeekingStatus,
+    description: "Job seeking status",
+  })
   @IsOptional()
-  @IsString()
-  jobSeekingStatus?: string;
+  @IsEnum(JobSeekingStatus)
+  jobSeekingStatus?: JobSeekingStatus;
 
   @ApiProperty({ required: false })
   @IsOptional()

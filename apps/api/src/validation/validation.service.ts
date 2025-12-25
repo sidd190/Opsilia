@@ -40,11 +40,12 @@ export class ValidationService {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
-          "Accept": "application/json",
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+          Accept: "application/json",
           "Accept-Language": "en-US,en;q=0.9",
-          "Origin": "https://leetcode.com",
-          "Referer": "https://leetcode.com/",
+          Origin: "https://leetcode.com",
+          Referer: "https://leetcode.com/",
         },
         body: JSON.stringify({
           query: `
@@ -70,14 +71,14 @@ export class ValidationService {
           error: `HTTP ${response.status}: ${response.statusText}`,
           responseTime,
         };
-        
+
         // Cache negative results for shorter time
         try {
           await this.redis.setex(cacheKey, 60, JSON.stringify(result)); // 1 minute for errors
         } catch (error) {
           this.logger.warn(`Cache write failed for ${cacheKey}:`, error);
         }
-        
+
         return result;
       }
 
@@ -89,13 +90,13 @@ export class ValidationService {
           error: data.errors[0]?.message || "GraphQL error",
           responseTime,
         };
-        
+
         try {
           await this.redis.setex(cacheKey, 60, JSON.stringify(result)); // 1 minute for errors
         } catch (error) {
           this.logger.warn(`Cache write failed for ${cacheKey}:`, error);
         }
-        
+
         return result;
       }
 
@@ -122,7 +123,10 @@ export class ValidationService {
       let errorMessage = "Validation failed";
       if (error.name === "AbortError" || error.code === "ECONNABORTED") {
         errorMessage = "Request timeout";
-      } else if (error.message?.includes("fetch") || error.code === "ENOTFOUND") {
+      } else if (
+        error.message?.includes("fetch") ||
+        error.code === "ENOTFOUND"
+      ) {
         errorMessage = "Network error";
       } else {
         errorMessage = error.message || "Unknown error";
@@ -164,12 +168,15 @@ export class ValidationService {
     const startTime = Date.now();
 
     try {
-      const response = await fetch(`https://api.github.com/users/${trimmedUsername}`, {
-        headers: {
-          "User-Agent": "Opsilia-Validation/1.0",
-          "Accept": "application/vnd.github.v3+json",
+      const response = await fetch(
+        `https://api.github.com/users/${trimmedUsername}`,
+        {
+          headers: {
+            "User-Agent": "Opsilia-Validation/1.0",
+            Accept: "application/vnd.github.v3+json",
+          },
         },
-      });
+      );
 
       const responseTime = Date.now() - startTime;
 
@@ -179,13 +186,13 @@ export class ValidationService {
           error: "Username not found",
           responseTime,
         };
-        
+
         try {
           await this.redis.setex(cacheKey, 60, JSON.stringify(result)); // 1 minute for 404s
         } catch (error) {
           this.logger.warn(`Cache write failed for ${cacheKey}:`, error);
         }
-        
+
         return result;
       }
 
@@ -195,13 +202,13 @@ export class ValidationService {
           error: `HTTP ${response.status}: ${response.statusText}`,
           responseTime,
         };
-        
+
         try {
           await this.redis.setex(cacheKey, 60, JSON.stringify(result)); // 1 minute for errors
         } catch (error) {
           this.logger.warn(`Cache write failed for ${cacheKey}:`, error);
         }
-        
+
         return result;
       }
 
@@ -214,7 +221,11 @@ export class ValidationService {
 
       // Cache the result
       try {
-        await this.redis.setex(cacheKey, ValidationService.CACHE_DURATION, JSON.stringify(result));
+        await this.redis.setex(
+          cacheKey,
+          ValidationService.CACHE_DURATION,
+          JSON.stringify(result),
+        );
       } catch (error) {
         this.logger.warn(`Cache write failed for ${cacheKey}:`, error);
       }
@@ -226,7 +237,10 @@ export class ValidationService {
       let errorMessage = "Validation failed";
       if (error.name === "AbortError" || error.code === "ECONNABORTED") {
         errorMessage = "Request timeout";
-      } else if (error.message?.includes("fetch") || error.code === "ENOTFOUND") {
+      } else if (
+        error.message?.includes("fetch") ||
+        error.code === "ENOTFOUND"
+      ) {
         errorMessage = "Network error";
       } else {
         errorMessage = error.message || "Unknown error";

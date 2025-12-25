@@ -86,9 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.error("Failed to store authentication tokens:", error);
       // Re-throw to allow caller to handle (e.g., show error to user)
-      throw new Error(
-        "Failed to complete authentication. Please try again.",
-      );
+      throw new Error("Failed to complete authentication. Please try again.");
     }
     localStorage.setItem("user", JSON.stringify(user));
 

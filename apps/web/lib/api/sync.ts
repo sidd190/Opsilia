@@ -26,7 +26,7 @@ export interface SyncStatus {
       topRepos?: { name: string; stars: number; language: string }[];
       recentActivities?: Array<{
         id: string;
-        type: 'commit' | 'pr' | 'issue';
+        type: "commit" | "pr" | "issue";
         title: string;
         description: string;
         timestamp: string;
@@ -59,7 +59,7 @@ export interface SyncStatus {
         timestamp: string;
         statusDisplay: string;
         lang: string;
-        difficulty?: 'easy' | 'medium' | 'hard';
+        difficulty?: "easy" | "medium" | "hard";
         score: number;
       }>;
     };
@@ -109,7 +109,10 @@ export const syncApi = {
     username?: string;
     priority?: "instant" | "normal" | "low";
   }): Promise<SyncResponse> {
-    const response = await apiClient.post<SyncResponse>("/sync/github", options);
+    const response = await apiClient.post<SyncResponse>(
+      "/sync/github",
+      options,
+    );
     return response.data;
   },
 
@@ -117,7 +120,10 @@ export const syncApi = {
     username?: string;
     priority?: "instant" | "normal" | "low";
   }): Promise<SyncResponse> {
-    const response = await apiClient.post<SyncResponse>("/sync/leetcode", options);
+    const response = await apiClient.post<SyncResponse>(
+      "/sync/leetcode",
+      options,
+    );
     return response.data;
   },
 
@@ -128,7 +134,11 @@ export const syncApi = {
     return response.data;
   },
 
-  async triggerInstantSync(): Promise<{ success: boolean; message: string; results: SyncResponse[] }> {
+  async triggerInstantSync(): Promise<{
+    success: boolean;
+    message: string;
+    results: SyncResponse[];
+  }> {
     const response = await apiClient.post("/sync/instant");
     return response.data;
   },

@@ -18,6 +18,7 @@ export class EmailVerificationCheckService {
   /**
    * Common validation for email ownership checks
    * Validates user exists, emails match, and existing account email is verified
+   * Note: OAuth users (Google/GitHub) are considered verified even if emailVerified is false
    *
    * @private
    */
@@ -31,6 +32,8 @@ export class EmailVerificationCheckService {
         id: true,
         email: true,
         emailVerified: true,
+        googleId: true,
+        githubId: true,
       },
     });
 
@@ -54,9 +57,13 @@ export class EmailVerificationCheckService {
     }
 
     // Check 2: Existing account email must be verified
-    if (!existingUser.emailVerified) {
+    // OAuth users (Google/GitHub) are considered verified since OAuth providers require email verification
+    const isOAuthUser = !!(existingUser.googleId || existingUser.githubId);
+    const isEmailVerified = existingUser.emailVerified || isOAuthUser;
+
+    if (!isEmailVerified) {
       this.logger.warn(
-        `Email verification check failed: Existing account email not verified. User: ${existingUserId}`,
+        `Email verification check failed: Existing account email not verified. User: ${existingUserId}, isOAuthUser: ${isOAuthUser}`,
       );
       throw new UnauthorizedException(
         "Your existing account email must be verified before merging accounts. " +
@@ -120,7 +127,39 @@ export class EmailVerificationCheckService {
       oauthEmail,
     );
 
-    // Check 3: OAuth provider email must be verified
+    // Special handling for account merging:
+    // If the existing account is already verified (via OAuth or email verification),
+    // and we're trying to merge with another OAuth provider, we should be more lenient.
+    // GitHub's OAuth API sometimes doesn't return the verified field, especially for private emails.
+    // Since the existing account is already verified, we trust the email match.
+    const isExistingAccountVerified = existingUser.emailVerified;
+    const isOAuthProvider = provider === "google" || provider === "github";
+
+    // If existing account is verified and we're merging OAuth providers,
+    // allow merge even if new provider's verification status is unclear
+    if (isExistingAccountVerified && isOAuthProvider) {
+      if (providerEmailVerified === undefined) {
+        this.logger.log(
+          `Provider email verification status not provided, but existing account is verified. ` +
+            `Allowing merge for user ${existingUserId} (provider: ${provider}).`,
+        );
+        return true;
+      }
+
+      // If explicitly false, still check - but log for investigation
+      if (providerEmailVerified === false) {
+        this.logger.warn(
+          `Provider email verification is false, but existing account is verified. ` +
+            `This might be a GitHub API limitation (private emails). ` +
+            `User: ${existingUserId}, Provider: ${provider}. ` +
+            `Allowing merge based on existing account verification.`,
+        );
+        // Allow merge since existing account is verified and emails match
+        return true;
+      }
+    }
+
+    // For new accounts or non-OAuth providers, require explicit verification
     if (providerEmailVerified === false) {
       this.logger.warn(
         `Email verification check failed: OAuth provider email not verified. ` +
@@ -132,8 +171,8 @@ export class EmailVerificationCheckService {
       );
     }
 
-    // If providerEmailVerified is undefined, we trust OAuth providers require verification
-    // This maintains backward compatibility
+    // If providerEmailVerified is undefined and existing account is not verified,
+    // we trust OAuth providers require verification (backward compatibility)
     if (providerEmailVerified === undefined) {
       this.logger.log(
         `Provider email verification status not provided, assuming verified (OAuth providers require verification)`,

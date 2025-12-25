@@ -78,7 +78,7 @@ export class GithubStrategy extends PassportStrategy(Strategy, "github") {
     // Security: Default to false if verified field is missing/undefined
     // This ensures we don't trust unverified emails by default
     const emailVerified = emails[0]?.verified ?? false;
-    
+
     if (emails[0]?.verified === undefined) {
       this.logger.warn(
         `GitHub OAuth: verified field missing for email ${emails[0]?.value?.substring(0, 3)}***. Treating as unverified for security.`,

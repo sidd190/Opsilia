@@ -66,7 +66,10 @@ export function AccountMergeDialog({
       } catch (callbackError) {
         // Log error but don't fail the merge operation
         // The merge has already succeeded, so we just log the callback error
-        console.error("Error in onConfirm callback after successful merge:", callbackError);
+        console.error(
+          "Error in onConfirm callback after successful merge:",
+          callbackError,
+        );
         // Optionally show a warning toast
         toast({
           title: "Merge completed",

@@ -4,12 +4,12 @@ import { MergeAction, AccountMergeAuditLog } from "@prisma/client";
 
 /**
  * Audit data for account merge operations.
- * 
+ *
  * Privacy & Security Notes:
  * - ipAddress: PII under GDPR/CCPA. Used for security auditing, fraud detection, and attack pattern analysis.
  *   Retention: 90 days (see cleanupOldLogs). Legitimate purpose: security and fraud prevention.
  *   Consider hashing if exact IP matching is not required for fraud detection.
- * 
+ *
  * - mergeTokenPrefix: First 8 characters of merge token for audit correlation.
  *   Tokens are single-use, expire after 15 minutes, and are stored transiently in Redis.
  *   Storing only prefix prevents token exposure while maintaining audit trail.
@@ -34,12 +34,12 @@ export class AuditService {
 
   /**
    * Log account merge operations for security auditing
-   * 
+   *
    * Privacy & Security Notes:
    * - IP addresses (PII) are stored for security auditing and fraud detection (90-day retention)
    * - Merge tokens: Only the first 8 characters are stored for audit correlation
    *   This prevents token exposure if the database is compromised while maintaining audit trail
-   * 
+   *
    * @param action - The merge action (attempt, success, failed, cancelled)
    * @param data - Audit data including account IDs, providers, IP, etc.
    */
@@ -127,10 +127,10 @@ export class AuditService {
 
   /**
    * Get audit logs by IP address (for security investigation)
-   * 
+   *
    * Privacy Note: IP addresses are PII under GDPR/CCPA. This method should only be used
    * for legitimate security investigations and fraud detection purposes.
-   * 
+   *
    * @param ipAddress - The IP address to search for
    * @param limit - Maximum number of logs to return (default: 100)
    * @returns Array of audit logs
@@ -153,7 +153,7 @@ export class AuditService {
   /**
    * Clean up old audit logs (retention policy: 90 days)
    * This should be run as a scheduled job (e.g., daily cron)
-   * 
+   *
    * Privacy Compliance:
    * - Implements data retention policy for PII (IP addresses) under GDPR/CCPA
    * - Deletes logs older than 90 days to minimize data retention

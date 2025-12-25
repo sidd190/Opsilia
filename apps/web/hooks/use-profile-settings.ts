@@ -35,10 +35,10 @@ interface PublicProfileFormData {
 
 export function useProfileSettings(user: User | null) {
   const { refreshUser, updateUser } = useAuth();
-  const router = useRouter();
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
   const justSavedRef = useRef(false);
+  const justUploadedResumeRef = useRef(false);
 
   // Get developer profile data (would come from API in real implementation)
   const developerProfile = (user as any)?.developerProfile;
@@ -61,11 +61,17 @@ export function useProfileSettings(user: User | null) {
     resumeUrl: (developerProfile as any)?.resume || "",
   });
 
-  // Sync form data when user loads (but skip if we just saved)
+  // Sync form data when user loads (but skip if we just saved or just uploaded resume)
   useEffect(() => {
     // Skip syncing if we just saved (to prevent overwriting saved data)
     if (justSavedRef.current) {
       justSavedRef.current = false;
+      return;
+    }
+
+    // Skip syncing if we just uploaded a resume (to prevent overwriting uploaded resume URL)
+    if (justUploadedResumeRef.current) {
+      justUploadedResumeRef.current = false;
       return;
     }
 
@@ -362,6 +368,11 @@ export function useProfileSettings(user: User | null) {
     }
   };
 
+  // Method to mark that resume was just uploaded (prevents useEffect from overwriting)
+  const markResumeUploaded = () => {
+    justUploadedResumeRef.current = true;
+  };
+
   return {
     formData,
     setFormData,
@@ -371,5 +382,6 @@ export function useProfileSettings(user: User | null) {
     handleSave,
     handleCancel,
     isSaving,
+    markResumeUploaded,
   };
 }

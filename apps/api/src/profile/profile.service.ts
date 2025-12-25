@@ -7,6 +7,7 @@ import {
 import { PrismaService } from "../database/prisma.service";
 import { TypesenseService } from "../typesense/typesense.service";
 import { CreateProfileDto } from "./dto";
+import { JobSeekingStatus } from "@prisma/client";
 
 @Injectable()
 export class ProfileService {
@@ -160,6 +161,9 @@ export class ProfileService {
       this.logger.log(`Profile updated for user ${userId}`);
     } else {
       // Create new profile (shouldn't happen with auto-creation, but safety net)
+      // Explicitly type jobSeekingStatus to ensure type safety after Prisma schema change
+      const jobSeekingStatus: JobSeekingStatus | undefined =
+        dto.jobSeekingStatus;
       profile = await this.prisma.developerProfile.create({
         data: {
           userId,
@@ -170,7 +174,7 @@ export class ProfileService {
           expectedSalary: dto.expectedSalary,
           targetRoles: dto.targetRoles || [],
           portfolioUrl: dto.portfolioUrl,
-          jobSeekingStatus: dto.jobSeekingStatus,
+          jobSeekingStatus,
           resume: dto.resumeUrl,
         },
         include: {

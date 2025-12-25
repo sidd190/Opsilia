@@ -116,13 +116,13 @@ export class DashboardController {
     @Request() req,
     @Query("page") page?: string,
     @Query("limit") limit?: string,
-    @Query("type") type?: "combined" | "github" | "leetcode"
+    @Query("type") type?: "combined" | "github" | "leetcode",
   ) {
     return this.dashboardService.getLeaderboard(
       req.user.id,
       parseInt(page || "1"),
       parseInt(limit || "20"),
-      type || "combined"
+      type || "combined",
     );
   }
 

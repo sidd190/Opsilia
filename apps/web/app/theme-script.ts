@@ -17,14 +17,14 @@
         root.classList.remove("dark");
       }
     }
-  } catch (e) {
+  } catch {
     // Fallback to system preference if localStorage is unavailable
     try {
       const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
       if (isDark) {
         document.documentElement.classList.add("dark");
       }
-    } catch (e) {
+    } catch {
       // Silent fallback - leave default theme
     }
   }

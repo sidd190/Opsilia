@@ -50,21 +50,7 @@ export function ProfilePictureEditor({
   const [isUploading, setIsUploading] = useState(false);
   const [isLoadingGitHubAvatar, setIsLoadingGitHubAvatar] = useState(false);
 
-  if (!user) return null;
-
-  const avatarUrl = (user as ExtendedUser)?.avatar;
-  const hasAvatar = !!avatarUrl && avatarUrl.trim().length > 0;
-  const displayAvatar = hasAvatar ? avatarUrl : null;
-  const avatarInitial =
-    user.name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || "U";
-
-  // Check if user has GitHub connected
-  const hasGitHub = !!(user.githubUsername || (user as any).githubId);
-  const githubAvatarUrl = (user as any).githubId
-    ? `https://avatars.githubusercontent.com/u/${(user as any).githubId}?v=4&s=400`
-    : user.githubUsername
-      ? `https://avatars.githubusercontent.com/${user.githubUsername}?v=4&s=400`
-      : null;
+  const avatarUrl = user ? (user as ExtendedUser)?.avatar : undefined;
 
   const handleEdit = () => {
     setIsDialogOpen(true);
@@ -459,6 +445,21 @@ export function ProfilePictureEditor({
       drawCanvas();
     }
   }, [cropData, isDialogOpen, previewUrl, drawCanvas]);
+
+  if (!user) return null;
+
+  const hasAvatar = !!avatarUrl && avatarUrl.trim().length > 0;
+  const displayAvatar = hasAvatar ? avatarUrl : null;
+  const avatarInitial =
+    user.name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || "U";
+
+  // Check if user has GitHub connected
+  const hasGitHub = !!(user.githubUsername || (user as any).githubId);
+  const githubAvatarUrl = (user as any).githubId
+    ? `https://avatars.githubusercontent.com/u/${(user as any).githubId}?v=4&s=400`
+    : user.githubUsername
+      ? `https://avatars.githubusercontent.com/${user.githubUsername}?v=4&s=400`
+      : null;
 
   const handleSave = async () => {
     if (!selectedFile || !imageRef.current || !canvasRef.current) return;

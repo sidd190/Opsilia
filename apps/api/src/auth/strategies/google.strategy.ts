@@ -38,8 +38,11 @@ export class GoogleStrategy extends PassportStrategy(Strategy, "google") {
     // This ensures we don't trust unverified emails by default and prevents
     // unverified accounts from gaining access if downstream code relies on this field
     const emailVerified = _json?.email_verified ?? emails[0]?.verified ?? false;
-    
-    if (_json?.email_verified === undefined && emails[0]?.verified === undefined) {
+
+    if (
+      _json?.email_verified === undefined &&
+      emails[0]?.verified === undefined
+    ) {
       // Log warning if both sources are missing (shouldn't happen in normal OAuth flow)
       this.logger.warn(
         `Google OAuth: email_verified field missing for email ${emails[0]?.value?.substring(0, 3)}***. Treating as unverified for security.`,

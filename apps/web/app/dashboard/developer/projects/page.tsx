@@ -108,7 +108,6 @@ export default function DeveloperProjectsPage() {
             <ProjectList
               userId={user.id}
               onCreateProject={handleCreateProject}
-              onEditProject={handleEditProject}
               onBulkImportFromGitHub={handleBulkImportFromGitHub}
             />
           </ErrorBoundary>

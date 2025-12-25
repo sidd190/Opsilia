@@ -138,9 +138,7 @@ class AuthStorage {
         }
 
         // If not OK, throw to trigger retry
-        throw new Error(
-          `Failed to set secure tokens: HTTP ${response.status}`,
-        );
+        throw new Error(`Failed to set secure tokens: HTTP ${response.status}`);
       } catch (error) {
         lastError = error instanceof Error ? error : new Error(String(error));
 
@@ -230,9 +228,7 @@ export const storage = {
     const cached = authStorage.getCachedTokens();
     const refreshToken =
       cached?.refreshToken ||
-      (isDevelopment
-        ? localStorage.getItem("refresh_token")
-        : null) ||
+      (isDevelopment ? localStorage.getItem("refresh_token") : null) ||
       "";
     await authStorage.setTokens({ accessToken: token, refreshToken });
   },
@@ -244,9 +240,7 @@ export const storage = {
     const cached = authStorage.getCachedTokens();
     const accessToken =
       cached?.accessToken ||
-      (isDevelopment
-        ? localStorage.getItem("access_token")
-        : null) ||
+      (isDevelopment ? localStorage.getItem("access_token") : null) ||
       "";
     await authStorage.setTokens({ accessToken, refreshToken: token });
   },

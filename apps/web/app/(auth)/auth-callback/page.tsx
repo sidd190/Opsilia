@@ -135,8 +135,7 @@ function AuthCallbackContent() {
           let wasGoogleConnected = false;
           try {
             const userData = JSON.parse(user);
-            wasGitHubConnected =
-              userData.githubUsername || userData.githubId;
+            wasGitHubConnected = userData.githubUsername || userData.githubId;
             wasGoogleConnected = userData.googleId;
           } catch (parseError) {
             console.error("Failed to parse user data from URL:", parseError);
@@ -221,7 +220,9 @@ function AuthCallbackContent() {
             try {
               const syncResult = await syncApi.triggerInstantSync();
               if (syncResult.success) {
-                setStatus("Premium sync started! Your data is being upgraded...");
+                setStatus(
+                  "Premium sync started! Your data is being upgraded...",
+                );
               } else {
                 setStatus("Connected successfully! Sync will start shortly...");
               }
@@ -235,7 +236,10 @@ function AuthCallbackContent() {
             setStatus("Accounts merged successfully! Redirecting...");
           }
         } catch (parseError) {
-          console.error("Failed to parse user data from localStorage:", parseError);
+          console.error(
+            "Failed to parse user data from localStorage:",
+            parseError,
+          );
           // Continue without sync - merge still succeeded
           setStatus("Accounts merged successfully! Redirecting...");
         }

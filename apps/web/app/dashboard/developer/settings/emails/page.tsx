@@ -24,7 +24,7 @@ const isValidEmail = (email: string): boolean => {
 };
 
 export default function EmailSettingsPage() {
-  const { user, refreshUser } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
   const [newEmail, setNewEmail] = useState("");
   const [isAddingEmail, setIsAddingEmail] = useState(false);
@@ -38,25 +38,6 @@ export default function EmailSettingsPage() {
   const [isChangeEmailDialogOpen, setIsChangeEmailDialogOpen] = useState(false);
   const [changeEmailValue, setChangeEmailValue] = useState("");
   const [isChangingEmail, setIsChangingEmail] = useState(false);
-
-  if (!user) {
-    return null;
-  }
-
-  // Check if user logged in via email/password (not GitHub or Google)
-  const isEmailPasswordLogin =
-    !isGitHubConnected(user) && !user.googleId;
-  const isEmailVerified = user.emailVerified ?? false;
-  const needsVerification = isEmailPasswordLogin && !isEmailVerified;
-
-  // Determine verification method
-  const verificationMethod = isGitHubConnected(user)
-    ? "GitHub"
-    : user.googleId
-      ? "Google"
-      : isEmailVerified
-        ? "Email"
-        : "Not verified";
 
   // Cooldown timer effect
   useEffect(() => {
@@ -72,6 +53,24 @@ export default function EmailSettingsPage() {
       return () => clearInterval(timer);
     }
   }, [resendCooldown]);
+
+  if (!user) {
+    return null;
+  }
+
+  // Check if user logged in via email/password (not GitHub or Google)
+  const isEmailPasswordLogin = !isGitHubConnected(user) && !user.googleId;
+  const isEmailVerified = user.emailVerified ?? false;
+  const needsVerification = isEmailPasswordLogin && !isEmailVerified;
+
+  // Determine verification method
+  const verificationMethod = isGitHubConnected(user)
+    ? "GitHub"
+    : user.googleId
+      ? "Google"
+      : isEmailVerified
+        ? "Email"
+        : "Not verified";
 
   const handleResendVerificationEmail = async () => {
     if (resendCooldown > 0) {
@@ -89,12 +88,20 @@ export default function EmailSettingsPage() {
 
       // Set cooldown to 5 minutes (300 seconds) - matches backend rate limit
       setResendCooldown(300);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Resend verification email error:", error);
 
       // Handle rate limiting (429 status)
-      if (error?.response?.status === 429) {
-        const retryAfter = error?.response?.headers?.["retry-after"];
+      const axiosError = error as {
+        response?: {
+          status?: number;
+          headers?: Record<string, string>;
+          data?: { message?: string };
+        };
+        message?: string;
+      };
+      if (axiosError?.response?.status === 429) {
+        const retryAfter = axiosError?.response?.headers?.["retry-after"];
         const cooldownSeconds = retryAfter ? parseInt(retryAfter, 10) : 300;
 
         setResendCooldown(cooldownSeconds);
@@ -106,8 +113,8 @@ export default function EmailSettingsPage() {
         });
       } else {
         const errorMessage =
-          error?.response?.data?.message ||
-          error?.message ||
+          axiosError?.response?.data?.message ||
+          axiosError?.message ||
           "Failed to send verification email. Please try again.";
 
         toast({
@@ -143,11 +150,15 @@ export default function EmailSettingsPage() {
       });
 
       setNewEmail("");
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Add email error:", error);
+      const axiosError = error as {
+        response?: { data?: { message?: string } };
+        message?: string;
+      };
       const errorMessage =
-        error?.response?.data?.message ||
-        error?.message ||
+        axiosError?.response?.data?.message ||
+        axiosError?.message ||
         "Failed to add email. Please try again.";
 
       toast({
@@ -190,16 +201,20 @@ export default function EmailSettingsPage() {
 
       setIsChangeEmailDialogOpen(false);
       setChangeEmailValue("");
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Change email error:", error);
 
+      const axiosError = error as {
+        response?: { status?: number; data?: { message?: string } };
+        message?: string;
+      };
       const errorMessage =
-        error?.response?.data?.message ||
-        error?.message ||
+        axiosError?.response?.data?.message ||
+        axiosError?.message ||
         "Failed to initiate email change. Please try again.";
 
       // Handle specific error cases
-      if (error?.response?.status === 429) {
+      if (axiosError?.response?.status === 429) {
         toast({
           title: "Too many requests",
           description: "Please wait before requesting another email change.",
