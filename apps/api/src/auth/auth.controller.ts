@@ -779,7 +779,9 @@ export class AuthController {
     const ipAddress = this.extractIpAddress(request);
 
     try {
-      const tokenData = await this.mergeTokenService.verifyMergeToken(
+      // Use checkMergeToken (read-only) instead of verifyMergeToken (deletes token)
+      // This allows the token to remain valid for the actual merge operation
+      const tokenData = await this.mergeTokenService.checkMergeToken(
         dto.token,
         ipAddress,
       );

@@ -147,18 +147,21 @@ export class AccountMergeService {
       );
     }
 
-    // Check 3: OAuth provider email must be verified
+    // Check 3: OAuth provider email verification
+    // Use EmailVerificationCheckService which has proper logic for handling
+    // cases where existing account is verified but provider verification status is unclear
     const providerEmailVerified = (tokenData.providerData as any).emailVerified;
-    const providerVerified =
-      await this.emailVerificationService.verifyProviderEmail(
+    try {
+      await this.emailVerificationCheckService.verifyEmailOwnershipWithProvider(
+        existingUser.id,
         tokenData.providerData.email,
         tokenData.newProvider,
         providerEmailVerified,
       );
-
-    if (!providerVerified) {
+    } catch (error) {
+      // If verification fails, log and throw
       this.logger.warn(
-        `Merge blocked: OAuth provider email not verified. User: ${existingUser.id}, Provider: ${tokenData.newProvider}`,
+        `Merge blocked: Email verification check failed. User: ${existingUser.id}, Provider: ${tokenData.newProvider}, Error: ${error instanceof Error ? error.message : String(error)}`,
       );
       await this.auditService.logAccountMerge(MergeAction.MERGE_FAILED, {
         existingAccountId: existingUser.id,
@@ -167,18 +170,16 @@ export class AccountMergeService {
         ipAddress,
         userAgent,
         mergeToken,
-        errorMessage: `OAuth provider email must be verified`,
+        errorMessage: error instanceof Error ? error.message : "Email verification failed",
         errorCode: "PROVIDER_EMAIL_NOT_VERIFIED",
       });
-      throw new UnauthorizedException(
-        `Your ${tokenData.newProvider === "google" ? "Google" : "GitHub"} account email must be verified. ` +
-          "Please verify your email address with the provider first before attempting to merge accounts.",
-      );
+      // Re-throw the error from EmailVerificationCheckService (it has the proper error message)
+      throw error;
     }
 
     this.logger.log(
       `All verification checks passed for merge: User ${existingUser.id}, ` +
-        `Provider: ${tokenData.newProvider}, Provider Verified: ${providerVerified}`,
+        `Provider: ${tokenData.newProvider}, Provider Email Verified: ${providerEmailVerified ?? "unknown"}`,
     );
 
     // 5. Log merge attempt BEFORE transaction (critical for security audit)

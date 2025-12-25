@@ -55,6 +55,10 @@ export class MergeTokenService {
     };
 
     try {
+      // Normalize IP address before storing (for consistent comparison later)
+      const normalizedIp = this.normalizeIpAddress(ipAddress);
+      tokenData.ipAddress = normalizedIp;
+
       // Store token in Redis with TTL
       await this.redisService.setex(
         redisKey,
@@ -63,7 +67,7 @@ export class MergeTokenService {
       );
 
       this.logger.debug(
-        `Generated merge token for user ${existingUserId}, provider ${newProvider}`,
+        `Generated merge token for user ${existingUserId}, provider ${newProvider}, IP: ${normalizedIp} (original: ${ipAddress})`,
       );
 
       return token;
@@ -77,8 +81,108 @@ export class MergeTokenService {
   }
 
   /**
+   * Check a merge token without deleting it (read-only).
+   * Use this for status checks. The token remains valid for actual merge.
+   *
+   * @param token - Merge token to check
+   * @param ipAddress - IP address of the request (must match stored IP)
+   * @returns Token data if valid, null if invalid/expired
+   * @throws UnauthorizedException if IP mismatch or token invalid
+   */
+  async checkMergeToken(
+    token: string,
+    ipAddress: string,
+  ): Promise<{
+    existingUserId: string;
+    newProvider: "google" | "github";
+    providerData: {
+      id: string;
+      email: string;
+      name?: string;
+      avatar?: string;
+      emailVerified?: boolean;
+    };
+  } | null> {
+    const redisKey = REDIS_KEYS.mergeToken(token);
+
+    try {
+      // Read token data without deleting (for status checks)
+      const tokenDataStr = await this.redisService.get(redisKey);
+
+      if (!tokenDataStr) {
+        // Check TTL to determine if expired or never existed
+        const ttl = await this.redisService.ttl(redisKey);
+        if (ttl === -2) {
+          this.logger.warn(
+            `Merge token not found: ${token.substring(0, 8)}... (key doesn't exist)`,
+          );
+        } else if (ttl === -1) {
+          this.logger.warn(
+            `Merge token exists but has no expiration: ${token.substring(0, 8)}...`,
+          );
+        } else {
+          this.logger.debug(
+            `Merge token expired: ${token.substring(0, 8)}... (TTL was ${ttl}s)`,
+          );
+        }
+        return null;
+      }
+
+      // Parse token data
+      const tokenData = JSON.parse(tokenDataStr);
+
+      // Normalize IP addresses for comparison (handle localhost variations)
+      const normalizedStoredIp = this.normalizeIpAddress(tokenData.ipAddress);
+      const normalizedRequestIp = this.normalizeIpAddress(ipAddress);
+
+      // Verify IP address matches (security: prevent token theft)
+      // Allow localhost variations (::1, 127.0.0.1) to match in development
+      if (normalizedStoredIp !== normalizedRequestIp) {
+        this.logger.warn(
+          `IP mismatch for merge token: ${token.substring(0, 8)}... ` +
+            `(stored: ${tokenData.ipAddress}, request: ${ipAddress})`,
+        );
+        return null;
+      }
+
+      // Verify token structure
+      if (
+        !tokenData.existingUserId ||
+        !tokenData.newProvider ||
+        !tokenData.providerData
+      ) {
+        this.logger.error(
+          `Invalid merge token structure: ${token.substring(0, 8)}...`,
+        );
+        return null;
+      }
+
+      this.logger.debug(
+        `Checked merge token for user ${tokenData.existingUserId}, provider ${tokenData.newProvider}`,
+      );
+
+      return {
+        existingUserId: tokenData.existingUserId,
+        newProvider: tokenData.newProvider,
+        providerData: tokenData.providerData,
+      };
+    } catch (error) {
+      // Handle JSON parse errors
+      if (error instanceof SyntaxError) {
+        this.logger.error(`Failed to parse merge token data: ${error.message}`);
+        return null;
+      }
+
+      // Handle other errors
+      this.logger.error(`Failed to check merge token: ${error.message}`);
+      return null;
+    }
+  }
+
+  /**
    * Verify a merge token and return its data.
    * Tokens are single-use: they are atomically deleted during verification.
+   * Use this for the actual merge operation, not for status checks.
    *
    * @param token - Merge token to verify
    * @param ipAddress - IP address of the request (must match stored IP)
@@ -102,12 +206,37 @@ export class MergeTokenService {
     const redisKey = REDIS_KEYS.mergeToken(token);
 
     try {
+      // Check if token exists and get TTL before attempting to delete
+      const ttl = await this.redisService.ttl(redisKey);
+      if (ttl === -2) {
+        this.logger.warn(
+          `Merge token not found: ${token.substring(0, 8)}... (key doesn't exist in Redis)`,
+        );
+        throw new UnauthorizedException({
+          code: "MERGE_TOKEN_INVALID",
+          message: "Merge token is invalid or has expired",
+        });
+      } else if (ttl === -1) {
+        this.logger.warn(
+          `Merge token exists but has no expiration: ${token.substring(0, 8)}...`,
+        );
+      } else if (ttl <= 0) {
+        this.logger.warn(
+          `Merge token expired: ${token.substring(0, 8)}... (TTL was ${ttl}s)`,
+        );
+        throw new UnauthorizedException({
+          code: "MERGE_TOKEN_INVALID",
+          message: "Merge token is invalid or has expired",
+        });
+      }
+
       // Atomically get and delete token data (single-use guarantee)
       const tokenDataStr = await this.redisService.getdel(redisKey);
 
       if (!tokenDataStr) {
-        this.logger.warn(
-          `Merge token not found or expired: ${token.substring(0, 8)}...`,
+        // This shouldn't happen if TTL check passed, but handle it anyway
+        this.logger.error(
+          `Merge token disappeared between TTL check and getdel: ${token.substring(0, 8)}...`,
         );
         throw new UnauthorizedException({
           code: "MERGE_TOKEN_INVALID",
@@ -118,10 +247,16 @@ export class MergeTokenService {
       // Parse token data
       const tokenData = JSON.parse(tokenDataStr);
 
+      // Normalize IP addresses for comparison (handle localhost variations)
+      const normalizedStoredIp = this.normalizeIpAddress(tokenData.ipAddress);
+      const normalizedRequestIp = this.normalizeIpAddress(ipAddress);
+
       // Verify IP address matches (security: prevent token theft)
-      if (tokenData.ipAddress !== ipAddress) {
+      // Allow localhost variations (::1, 127.0.0.1) to match in development
+      if (normalizedStoredIp !== normalizedRequestIp) {
         this.logger.warn(
-          `IP mismatch for merge token: ${token.substring(0, 8)}...`,
+          `IP mismatch for merge token: ${token.substring(0, 8)}... ` +
+            `(stored: ${tokenData.ipAddress}, request: ${ipAddress})`,
         );
         throw new UnauthorizedException({
           code: "MERGE_TOKEN_IP_MISMATCH",
@@ -203,6 +338,26 @@ export class MergeTokenService {
       this.logger.error(`Failed to invalidate merge token: ${error.message}`);
       // Don't throw - invalidation failure is not critical
     }
+  }
+
+  /**
+   * Normalize IP address for comparison.
+   * Converts localhost variations (::1, 127.0.0.1) to a standard format.
+   * This allows localhost tokens to work across IPv4/IPv6 variations in development.
+   *
+   * @param ipAddress - IP address to normalize
+   * @returns Normalized IP address
+   */
+  private normalizeIpAddress(ipAddress: string): string {
+    // Normalize IPv6 localhost to IPv4 localhost for consistency
+    if (ipAddress === "::1" || ipAddress === "::ffff:127.0.0.1") {
+      return "127.0.0.1";
+    }
+    // Remove IPv6 prefix if present
+    if (ipAddress.startsWith("::ffff:")) {
+      return ipAddress.replace("::ffff:", "");
+    }
+    return ipAddress;
   }
 
   /**
