@@ -446,15 +446,15 @@ export class DashboardService {
     userId: string,
     page: number = 1,
     limit: number = 20,
-    type: "combined" | "github" | "leetcode" = "combined"
+    type: "combined" | "github" | "leetcode" = "combined",
   ) {
     try {
       const offset = (page - 1) * limit;
-      
+
       // Build the where clause and order by based on type
       let whereClause: any = {};
       let orderBy: any = {};
-      
+
       if (type === "github") {
         whereClause = { githubScore: { gt: 0 } };
         orderBy = { githubScore: "desc" };
@@ -509,16 +509,13 @@ export class DashboardService {
           limit,
           totalPages,
           hasNext: page < totalPages,
-          hasPrev: page > 1
+          hasPrev: page > 1,
         },
-        type
+        type,
       };
     } catch (error: any) {
-      this.logger.error(
-        `Failed to get leaderboard for user ${userId}:`,
-        error,
-      );
-      
+      this.logger.error(`Failed to get leaderboard for user ${userId}:`, error);
+
       // Return empty leaderboard as fallback
       return {
         entries: [],
@@ -529,9 +526,9 @@ export class DashboardService {
           limit,
           totalPages: 0,
           hasNext: false,
-          hasPrev: false
+          hasPrev: false,
         },
-        type
+        type,
       };
     }
   }
@@ -549,7 +546,6 @@ export class DashboardService {
         where: { userId },
         select: {
           skills: true,
-          languages: true,
           githubStats: true,
           leetcodeStats: true,
         },
@@ -558,7 +554,6 @@ export class DashboardService {
       if (!profile) {
         return {
           skills: [],
-          languages: [],
           githubLanguages: [],
           leetcodeSkills: [],
         };
@@ -566,7 +561,6 @@ export class DashboardService {
 
       const skillBreakdown = {
         profileSkills: profile.skills || [],
-        profileLanguages: profile.languages || [],
         githubLanguages: this.extractGithubLanguages(profile.githubStats),
         leetcodeSkills: this.extractLeetcodeSkills(profile.leetcodeStats),
         skillActivity: await this.getSkillBasedActivity(userId),

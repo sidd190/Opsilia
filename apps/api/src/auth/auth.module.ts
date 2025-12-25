@@ -17,6 +17,12 @@ import { RedisModule } from "../redis/redis.module";
 import { GitHubModule } from "../github/github.module";
 import { SyncModule } from "../sync/sync.module";
 import { EmailService } from "../common/services/email.service";
+import { AuditService } from "../common/services/audit.service";
+import { MergeRateLimitGuard } from "./guards/merge-rate-limit.guard";
+import { EmailVerificationRateLimitGuard } from "./guards/email-verification-rate-limit.guard";
+import { EmailVerificationCheckService } from "./services/email-verification-check.service";
+import { MergeTokenService } from "./services/merge-token.service";
+import { AccountMergeService } from "./services/account-merge.service";
 
 @Module({
   imports: [
@@ -44,6 +50,12 @@ import { EmailService } from "../common/services/email.service";
     AccountLockoutService,
     EmailVerificationService,
     EmailService,
+    AuditService,
+    MergeRateLimitGuard,
+    EmailVerificationRateLimitGuard,
+    EmailVerificationCheckService,
+    MergeTokenService,
+    AccountMergeService,
     JwtStrategy,
     GoogleStrategy,
     GithubStrategy,
@@ -55,6 +67,8 @@ import { EmailService } from "../common/services/email.service";
     PasswordService,
     AccountLockoutService,
     EmailVerificationService,
+    MergeTokenService,
+    AccountMergeService,
     RolesGuard,
   ],
 })

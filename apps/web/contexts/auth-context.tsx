@@ -36,6 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const parsedUser = JSON.parse(storedUser);
         // Transform the stored user to match the User interface
+        // Preserve all fields including social links and pronouns
         const fullUser: User = {
           id: parsedUser.id,
           email: parsedUser.email,
@@ -47,6 +48,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           website: parsedUser.website,
           githubId: parsedUser.githubId,
           githubUsername: parsedUser.githubUsername,
+          googleId: parsedUser.googleId,
+          hasPassword: parsedUser.hasPassword,
+          leetcodeUsername: parsedUser.leetcodeUsername,
           emailVerified: parsedUser.emailVerified || false,
           isActive: parsedUser.isActive || true,
           createdAt: parsedUser.createdAt
@@ -55,7 +59,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           updatedAt: parsedUser.updatedAt
             ? new Date(parsedUser.updatedAt)
             : new Date(),
-        };
+          // Preserve extended fields (they'll be merged into the user object)
+          twitter: parsedUser.twitter,
+          linkedin: parsedUser.linkedin,
+          social3: parsedUser.social3,
+          social4: parsedUser.social4,
+          pronouns: parsedUser.pronouns,
+          developerProfile: parsedUser.developerProfile,
+        } as any;
         setUser(fullUser);
       } catch (error) {
         console.error("Error parsing stored user:", error);
@@ -66,16 +77,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(false);
   }, []);
 
-  const handleAuthResponse = (response: AuthResponse) => {
+  const handleAuthResponse = async (response: AuthResponse) => {
     const { accessToken, refreshToken, user } = response;
 
-    // Use secure auth storage
-    authStorage.setTokens({ accessToken, refreshToken });
+    try {
+      // Use secure auth storage (single source of truth for tokens)
+      await authStorage.setTokens({ accessToken, refreshToken });
+    } catch (error) {
+      console.error("Failed to store authentication tokens:", error);
+      // Re-throw to allow caller to handle (e.g., show error to user)
+      throw new Error("Failed to complete authentication. Please try again.");
+    }
     localStorage.setItem("user", JSON.stringify(user));
-
-    // Also set in cookies for middleware access
-    document.cookie = `accessToken=${accessToken}; path=/; max-age=${15 * 60}`; // 15 minutes
-    document.cookie = `refreshToken=${refreshToken}; path=/; max-age=${7 * 24 * 60 * 60}`; // 7 days
 
     // Transform the API response to match the User interface
     const apiUser = user as Record<string, unknown>;
@@ -90,6 +103,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       website: apiUser.website as string | undefined,
       githubId: apiUser.githubId as string | undefined,
       githubUsername: apiUser.githubUsername as string | undefined,
+      googleId: apiUser.googleId as string | undefined,
+      hasPassword: (apiUser.hasPassword as boolean) || false,
+      leetcodeUsername: apiUser.leetcodeUsername as string | undefined,
       emailVerified: (apiUser.emailVerified as boolean) || false,
       isActive: (apiUser.isActive as boolean) || true,
       createdAt: apiUser.createdAt
@@ -98,14 +114,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updatedAt: apiUser.updatedAt
         ? new Date(apiUser.updatedAt as string)
         : new Date(),
-    };
+      // Preserve extended fields
+      twitter: apiUser.twitter as string | undefined,
+      linkedin: apiUser.linkedin as string | undefined,
+      social3: apiUser.social3 as string | undefined,
+      social4: apiUser.social4 as string | undefined,
+      pronouns: apiUser.pronouns as string | undefined,
+      developerProfile: apiUser.developerProfile as any,
+    } as any;
 
     setUser(fullUser);
   };
 
   const login = async (email: string, password: string) => {
     const response = await authApi.login({ email, password });
-    handleAuthResponse(response);
+    await handleAuthResponse(response);
   };
 
   const signup = async (
@@ -115,7 +138,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     role: "DEVELOPER" | "EMPLOYER" = "DEVELOPER",
   ) => {
     const response = await authApi.signup({ email, password, name, role });
-    handleAuthResponse(response);
+    await handleAuthResponse(response);
   };
 
   const refreshUser = async () => {
@@ -135,6 +158,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         website: apiUser.website as string | undefined,
         githubId: apiUser.githubId as string | undefined,
         githubUsername: apiUser.githubUsername as string | undefined,
+        googleId: apiUser.googleId as string | undefined,
+        hasPassword: (apiUser.hasPassword as boolean) || false,
+        leetcodeUsername: apiUser.leetcodeUsername as string | undefined,
         emailVerified: (apiUser.emailVerified as boolean) || false,
         isActive: (apiUser.isActive as boolean) || true,
         createdAt: apiUser.createdAt
@@ -143,7 +169,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         updatedAt: apiUser.updatedAt
           ? new Date(apiUser.updatedAt as string)
           : new Date(),
-      };
+        // Preserve extended fields
+        twitter: apiUser.twitter as string | undefined,
+        linkedin: apiUser.linkedin as string | undefined,
+        social3: apiUser.social3 as string | undefined,
+        social4: apiUser.social4 as string | undefined,
+        pronouns: apiUser.pronouns as string | undefined,
+        developerProfile: apiUser.developerProfile as any,
+      } as any;
 
       setUser(fullUser);
       // Update localStorage with fresh user data
@@ -168,13 +201,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.error("Logout error:", error);
     } finally {
-      // Use secure auth storage
+      // Use secure auth storage (single source of truth for token clearing)
       authStorage.clearAuth();
       localStorage.removeItem("user");
-
-      // Clear cookies
-      document.cookie = "accessToken=; path=/; max-age=0";
-      document.cookie = "refreshToken=; path=/; max-age=0";
 
       setUser(null);
     }

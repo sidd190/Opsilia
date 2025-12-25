@@ -6,11 +6,12 @@ export interface Profile {
   title?: string;
   experience?: number;
   skills: string[];
-  languages: string[];
   targetRoles: string[];
   availability?: string;
   expectedSalary?: number;
   portfolioUrl?: string;
+  jobSeekingStatus?: string;
+  resumeUrl?: string;
   hireabilityScore: number;
   githubScore: number;
   leetcodeScore: number;
@@ -25,24 +26,41 @@ export interface Profile {
     avatar?: string;
     bio?: string;
     location?: string;
+    website?: string;
     githubUsername?: string;
     leetcodeUsername?: string;
+    twitter?: string;
+    linkedin?: string;
+    social3?: string;
+    social4?: string;
+    pronouns?: string;
   };
 }
 
 export interface UpdateProfileRequest {
+  // User fields
+  name?: string;
+  avatar?: string;
+  bio?: string;
+  location?: string;
+  website?: string;
+  twitter?: string;
+  linkedin?: string;
+  social3?: string;
+  social4?: string;
+  pronouns?: string;
+  githubUsername?: string;
+  leetcodeUsername?: string;
+  // Developer profile fields
   title?: string;
   experience?: number;
   skills?: string[];
-  languages?: string[];
   targetRoles?: string[];
   availability?: string;
   expectedSalary?: number;
   portfolioUrl?: string;
-  bio?: string;
-  location?: string;
-  githubUsername?: string;
-  leetcodeUsername?: string;
+  jobSeekingStatus?: string;
+  resumeUrl?: string;
 }
 
 export interface UpdateTargetRolesRequest {

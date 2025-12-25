@@ -1,9 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { loginSchema, type LoginInput } from "@repo/validators";
 import { ZodError } from "zod";
 import { useAuth } from "@/contexts/auth-context";
@@ -23,8 +23,9 @@ import {
 } from "@repo/ui";
 import { handleApiError, logError } from "@/lib/error-handler";
 
-export default function LoginPage() {
+function LoginPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { login } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState<LoginInput>({
@@ -38,6 +39,32 @@ export default function LoginPage() {
     Partial<Record<keyof LoginInput, boolean>>
   >({});
   const [apiError, setApiError] = useState<string>("");
+  const [urlError, setUrlError] = useState<{
+    type: string;
+    message: string;
+  } | null>(null);
+
+  // Read error from URL parameters
+  useEffect(() => {
+    const error = searchParams.get("error");
+    const message = searchParams.get("message");
+
+    if (error && message) {
+      const decodedMessage = decodeURIComponent(message);
+
+      // Customize message for email verification required
+      let displayMessage = decodedMessage;
+      if (error === "email_verification_required") {
+        displayMessage =
+          "You're logged in with a different method with the same email ID. Please verify your email address to merge accounts.";
+      }
+
+      setUrlError({ type: error, message: displayMessage });
+
+      // Clean up URL parameters
+      router.replace("/login", { scroll: false });
+    }
+  }, [searchParams, router]);
 
   const validateField = (field: keyof LoginInput, value: string) => {
     try {
@@ -251,9 +278,24 @@ export default function LoginPage() {
                 </span>
               </div>
 
+              {/* URL Error (from OAuth redirects) */}
+              {urlError && (
+                <div className="mb-4 p-3 border border-gray-300 dark:border-gray-700 rounded-lg">
+                  <p
+                    className={`text-sm ${
+                      urlError.type === "rate_limit_exceeded"
+                        ? "text-red-600 dark:text-red-400"
+                        : "text-black dark:text-white"
+                    }`}
+                  >
+                    {urlError.message}
+                  </p>
+                </div>
+              )}
+
               {/* API Error */}
               {apiError && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">
+                <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-600 dark:text-red-400">
                   {apiError}
                 </div>
               )}
@@ -389,5 +431,22 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="h-screen w-screen flex items-center justify-center bg-white">
+          <div className="text-center">
+            <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+            <p className="text-gray-600">Loading...</p>
+          </div>
+        </div>
+      }
+    >
+      <LoginPageContent />
+    </Suspense>
   );
 }

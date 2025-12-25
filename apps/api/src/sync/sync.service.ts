@@ -56,27 +56,35 @@ export class SyncService {
       const lockKey = `sync_lock:github:${userId}`;
       const lockValue = Date.now().toString();
       const lockTTL = 300; // 5 minutes lock
-      
+
       // Try to acquire lock - check if key exists first
       const existingLock = await this.redisService.get(lockKey);
       if (existingLock) {
-        this.logger.warn(`GitHub sync locked for user ${userId}, existing lock: ${existingLock}`);
+        this.logger.warn(
+          `GitHub sync locked for user ${userId}, existing lock: ${existingLock}`,
+        );
         return {
           success: false,
           message: "GitHub sync already in progress",
           estimatedTime: "Please wait for current sync to complete",
         };
       }
-      
+
       // Set the lock
       await this.redisService.set(lockKey, lockValue, lockTTL);
 
       // Check if there's already an active job for this user
-      const activeJobs = await this.githubQueue.getJobs(['waiting', 'active'], 0, -1);
-      const existingJob = activeJobs.find(job => job.data.userId === userId);
-      
+      const activeJobs = await this.githubQueue.getJobs(
+        ["waiting", "active"],
+        0,
+        -1,
+      );
+      const existingJob = activeJobs.find((job) => job.data.userId === userId);
+
       if (existingJob) {
-        this.logger.warn(`GitHub sync already in progress for user ${userId}, job: ${existingJob.id}`);
+        this.logger.warn(
+          `GitHub sync already in progress for user ${userId}, job: ${existingJob.id}`,
+        );
         return {
           success: true,
           jobId: existingJob.id,
@@ -101,12 +109,16 @@ export class SyncService {
       if (lastSynced && priority !== "instant") {
         const timeSinceLastSync = Date.now() - lastSynced.getTime();
         const minInterval = 5 * 60 * 1000; // 5 minutes minimum between syncs
-        
+
         if (timeSinceLastSync < minInterval) {
-          const remainingTime = Math.ceil((minInterval - timeSinceLastSync) / 1000 / 60);
+          const remainingTime = Math.ceil(
+            (minInterval - timeSinceLastSync) / 1000 / 60,
+          );
           // Release lock since we're not proceeding
           await this.redisService.del(lockKey);
-          this.logger.warn(`GitHub sync too frequent for user ${userId}, last synced ${remainingTime}m ago`);
+          this.logger.warn(
+            `GitHub sync too frequent for user ${userId}, last synced ${remainingTime}m ago`,
+          );
           return {
             success: false,
             message: `Please wait ${remainingTime} more minutes before syncing again`,
@@ -170,27 +182,35 @@ export class SyncService {
       const lockKey = `sync_lock:leetcode:${userId}`;
       const lockValue = Date.now().toString();
       const lockTTL = 300; // 5 minutes lock
-      
+
       // Try to acquire lock - check if key exists first
       const existingLock = await this.redisService.get(lockKey);
       if (existingLock) {
-        this.logger.warn(`LeetCode sync locked for user ${userId}, existing lock: ${existingLock}`);
+        this.logger.warn(
+          `LeetCode sync locked for user ${userId}, existing lock: ${existingLock}`,
+        );
         return {
           success: false,
           message: "LeetCode sync already in progress",
           estimatedTime: "Please wait for current sync to complete",
         };
       }
-      
+
       // Set the lock
       await this.redisService.set(lockKey, lockValue, lockTTL);
 
       // Check if there's already an active job for this user
-      const activeJobs = await this.leetcodeQueue.getJobs(['waiting', 'active'], 0, -1);
-      const existingJob = activeJobs.find(job => job.data.userId === userId);
-      
+      const activeJobs = await this.leetcodeQueue.getJobs(
+        ["waiting", "active"],
+        0,
+        -1,
+      );
+      const existingJob = activeJobs.find((job) => job.data.userId === userId);
+
       if (existingJob) {
-        this.logger.warn(`LeetCode sync already in progress for user ${userId}, job: ${existingJob.id}`);
+        this.logger.warn(
+          `LeetCode sync already in progress for user ${userId}, job: ${existingJob.id}`,
+        );
         return {
           success: true,
           jobId: existingJob.id,
@@ -215,12 +235,16 @@ export class SyncService {
       if (lastSynced && priority !== "instant") {
         const timeSinceLastSync = Date.now() - lastSynced.getTime();
         const minInterval = 10 * 60 * 1000; // 10 minutes minimum between syncs for LeetCode
-        
+
         if (timeSinceLastSync < minInterval) {
-          const remainingTime = Math.ceil((minInterval - timeSinceLastSync) / 1000 / 60);
+          const remainingTime = Math.ceil(
+            (minInterval - timeSinceLastSync) / 1000 / 60,
+          );
           // Release lock since we're not proceeding
           await this.redisService.del(lockKey);
-          this.logger.warn(`LeetCode sync too frequent for user ${userId}, last synced ${remainingTime}m ago`);
+          this.logger.warn(
+            `LeetCode sync too frequent for user ${userId}, last synced ${remainingTime}m ago`,
+          );
           return {
             success: false,
             message: `Please wait ${remainingTime} more minutes before syncing again`,
@@ -379,12 +403,16 @@ export class SyncService {
 
       // Check if there are active jobs in the queue
       const [githubActiveJobs, leetcodeActiveJobs] = await Promise.all([
-        this.githubQueue.getJobs(['waiting', 'active'], 0, -1),
-        this.leetcodeQueue.getJobs(['waiting', 'active'], 0, -1),
+        this.githubQueue.getJobs(["waiting", "active"], 0, -1),
+        this.leetcodeQueue.getJobs(["waiting", "active"], 0, -1),
       ]);
 
-      const hasActiveGithubJob = githubActiveJobs.some(job => job.data.userId === userId);
-      const hasActiveLeetcodeJob = leetcodeActiveJobs.some(job => job.data.userId === userId);
+      const hasActiveGithubJob = githubActiveJobs.some(
+        (job) => job.data.userId === userId,
+      );
+      const hasActiveLeetcodeJob = leetcodeActiveJobs.some(
+        (job) => job.data.userId === userId,
+      );
 
       // Determine GitHub tier
       const hasGithubToken = await this.githubTokenService.hasToken(userId);
@@ -400,7 +428,11 @@ export class SyncService {
           username: user.githubUsername,
           score: profile.githubScore || 0,
           lastSynced: profile.githubAnalyzedAt,
-          needsSync: hasActiveGithubJob || !profile.githubAnalyzedAt || profile.githubAnalyzedAt < oneHourAgo || (hasGithubToken && !profile.githubAnalyzedAt),
+          needsSync:
+            hasActiveGithubJob ||
+            !profile.githubAnalyzedAt ||
+            profile.githubAnalyzedAt < oneHourAgo ||
+            (hasGithubToken && !profile.githubAnalyzedAt),
           stats: profile.githubStats || {
             totalCommits: 0,
             totalPRs: 0,
@@ -408,7 +440,7 @@ export class SyncService {
             reviews: 0,
             stars: 0,
             activityLevel: "low",
-            primaryLanguage: "Unknown"
+            primaryLanguage: "Unknown",
           },
           tier: githubTier,
         },
@@ -417,7 +449,10 @@ export class SyncService {
           username: user.leetcodeUsername,
           score: profile.leetcodeScore || 0,
           lastSynced: profile.leetcodeAnalyzedAt,
-          needsSync: hasActiveLeetcodeJob || !profile.leetcodeAnalyzedAt || profile.leetcodeAnalyzedAt < oneHourAgo,
+          needsSync:
+            hasActiveLeetcodeJob ||
+            !profile.leetcodeAnalyzedAt ||
+            profile.leetcodeAnalyzedAt < oneHourAgo,
           stats: profile.leetcodeStats || {
             totalSolved: 0,
             easySolved: 0,
@@ -426,7 +461,7 @@ export class SyncService {
             ranking: 0,
             acceptanceRate: 0,
             contestRating: 0,
-            badges: 0
+            badges: 0,
           },
           tier: leetcodeTier,
         },

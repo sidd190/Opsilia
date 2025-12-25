@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient } from "@tanstack/react-query";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -31,27 +31,30 @@ export const queryClient = new QueryClient({
 // Query keys factory for consistency
 export const queryKeys = {
   // Sync related
-  syncStatus: () => ['sync', 'status'] as const,
-  syncRateLimit: (platform: string) => ['sync', 'rateLimit', platform] as const,
-  
+  syncStatus: () => ["sync", "status"] as const,
+  syncRateLimit: (platform: string) => ["sync", "rateLimit", platform] as const,
+
   // Dashboard related
   dashboard: {
-    overview: () => ['dashboard', 'overview'] as const,
-    activities: (filters?: any) => ['dashboard', 'activities', filters] as const,
-    analytics: (period?: string) => ['dashboard', 'analytics', period] as const,
-    leaderboard: (type?: string, page?: number, limit?: number) => ['dashboard', 'leaderboard', type, page, limit] as const,
-    leaderboardPosition: () => ['dashboard', 'leaderboardPosition'] as const,
+    overview: () => ["dashboard", "overview"] as const,
+    activities: (filters?: any) =>
+      ["dashboard", "activities", filters] as const,
+    analytics: (period?: string) => ["dashboard", "analytics", period] as const,
+    leaderboard: (type?: string, page?: number, limit?: number) =>
+      ["dashboard", "leaderboard", type, page, limit] as const,
+    leaderboardPosition: () => ["dashboard", "leaderboardPosition"] as const,
   },
-  
+
   // Profile related
   profile: {
-    me: () => ['profile', 'me'] as const,
-    user: (userId: string) => ['profile', 'user', userId] as const,
+    me: () => ["profile", "me"] as const,
+    user: (userId: string) => ["profile", "user", userId] as const,
   },
-  
+
   // Validation
   validation: {
-    leetcode: (username: string) => ['validation', 'leetcode', username] as const,
-    github: (username: string) => ['validation', 'github', username] as const,
+    leetcode: (username: string) =>
+      ["validation", "leetcode", username] as const,
+    github: (username: string) => ["validation", "github", username] as const,
   },
 } as const;

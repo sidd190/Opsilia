@@ -27,9 +27,9 @@ export function HireabilityScore({
   const scoreColor = getScoreColor(score);
 
   return (
-    <Card className="bg-gray-900 border-gray-800">
+    <Card className="bg-card border-border">
       <CardHeader>
-        <CardTitle className="text-white text-lg font-semibold">
+        <CardTitle className="text-foreground text-lg font-semibold">
           Current Hireability
         </CardTitle>
       </CardHeader>
@@ -43,9 +43,10 @@ export function HireabilityScore({
               cx="50"
               cy="50"
               r={radius}
-              stroke="#374151"
+              stroke="currentColor"
               strokeWidth="8"
               fill="transparent"
+              className="text-muted"
             />
 
             <circle
@@ -63,7 +64,7 @@ export function HireabilityScore({
           </svg>
 
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-2xl lg:text-3xl font-bold text-white">
+            <span className="text-2xl lg:text-3xl font-bold text-foreground">
               {score}
             </span>
           </div>
@@ -71,7 +72,7 @@ export function HireabilityScore({
 
         {areasToImprove.length > 0 && (
           <div className="w-full">
-            <button className="text-emerald-400 text-sm hover:text-emerald-300 transition-colors">
+            <button className="text-[#00AA00] text-sm hover:text-[#00CC00] transition-colors">
               Areas to Improve?
             </button>
           </div>

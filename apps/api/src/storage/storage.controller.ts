@@ -1,12 +1,16 @@
 import {
   Controller,
   Post,
+  Get,
+  Delete,
   UseInterceptors,
   UploadedFile,
   UploadedFiles,
   UseGuards,
   BadRequestException,
   Body,
+  Param,
+  Query,
 } from "@nestjs/common";
 import { FileInterceptor, FilesInterceptor } from "@nestjs/platform-express";
 import {
@@ -169,5 +173,189 @@ export class StorageController {
       urls,
       count: urls.length,
     };
+  }
+
+  @Post("document")
+  @UseInterceptors(FileInterceptor("file"))
+  @ApiOperation({ summary: "Upload a single document (PDF, DOC, DOCX)" })
+  @ApiConsumes("multipart/form-data")
+  @ApiBody({
+    schema: {
+      type: "object",
+      properties: {
+        file: {
+          type: "string",
+          format: "binary",
+          description: "Document file (max 5MB, pdf/doc/docx)",
+        },
+        folder: {
+          type: "string",
+          description: "Folder path (optional, default: 'documents')",
+          example: "documents",
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: "Document uploaded successfully",
+    schema: {
+      type: "object",
+      properties: {
+        url: {
+          type: "string",
+          example:
+            "http://localhost:9000/opsilia/documents/1234567890-uuid.pdf",
+        },
+        fileName: {
+          type: "string",
+          example: "resume.pdf",
+        },
+        size: {
+          type: "number",
+          example: 1048576,
+          description: "File size in bytes",
+        },
+        mimetype: {
+          type: "string",
+          example: "application/pdf",
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 400, description: "Invalid file type or size" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  async uploadDocument(
+    @UploadedFile() file: Express.Multer.File,
+    @Body("folder") folder?: string,
+  ) {
+    if (!file) {
+      throw new BadRequestException("No file provided");
+    }
+
+    const url = await this.storageService.uploadDocument(
+      file,
+      folder || "documents",
+    );
+
+    return {
+      url,
+      fileName: file.originalname,
+      size: file.size,
+      mimetype: file.mimetype,
+    };
+  }
+
+  /**
+   * Private helper method to generate presigned URLs
+   * Eliminates code duplication between getDocumentUrl and getImageUrl
+   */
+  private async generatePresignedUrl(
+    fileUrl: string,
+    errorContext: string,
+  ): Promise<{ url: string; expiresIn: number }> {
+    if (!fileUrl) {
+      throw new BadRequestException("File URL is required");
+    }
+
+    try {
+      const fileName = this.storageService.extractFileNameFromUrl(fileUrl);
+      if (!fileName) {
+        throw new BadRequestException("Invalid file URL");
+      }
+
+      const presignedUrl = await this.storageService.getFileUrl(
+        fileName,
+        7 * 24 * 60 * 60,
+      );
+
+      return {
+        url: presignedUrl,
+        expiresIn: 7 * 24 * 60 * 60, // 7 days in seconds
+      };
+    } catch (error) {
+      throw new BadRequestException(
+        error instanceof Error
+          ? error.message
+          : `Failed to generate ${errorContext}`,
+      );
+    }
+  }
+
+  @Get("document-url")
+  @ApiOperation({ summary: "Get presigned URL for viewing a document" })
+  @ApiResponse({
+    status: 200,
+    description: "Presigned URL generated successfully",
+    schema: {
+      type: "object",
+      properties: {
+        url: {
+          type: "string",
+          example:
+            "http://localhost:9000/opsilia/resumes/file.pdf?X-Amz-Algorithm=...",
+        },
+        expiresIn: {
+          type: "number",
+          example: 604800,
+          description: "Expiry time in seconds",
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 400, description: "Invalid file URL or path" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  async getDocumentUrl(@Query("url") fileUrl: string) {
+    return this.generatePresignedUrl(fileUrl, "document URL");
+  }
+
+  @Get("image-url")
+  @ApiOperation({ summary: "Get presigned URL for viewing an image (avatar)" })
+  @ApiResponse({
+    status: 200,
+    description: "Presigned URL generated successfully",
+    schema: {
+      type: "object",
+      properties: {
+        url: {
+          type: "string",
+          example:
+            "http://localhost:9000/opsilia/avatars/file.jpg?X-Amz-Algorithm=...",
+        },
+        expiresIn: {
+          type: "number",
+          example: 604800,
+          description: "Expiry time in seconds",
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 400, description: "Invalid file URL or path" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  async getImageUrl(@Query("url") fileUrl: string) {
+    return this.generatePresignedUrl(fileUrl, "image URL");
+  }
+
+  @Delete("document")
+  @ApiOperation({ summary: "Delete a document file by URL" })
+  @ApiResponse({
+    status: 200,
+    description: "Document deleted successfully",
+  })
+  @ApiResponse({ status: 400, description: "Invalid file URL" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  async deleteDocument(@Query("url") fileUrl: string) {
+    if (!fileUrl) {
+      throw new BadRequestException("File URL is required");
+    }
+
+    try {
+      await this.storageService.deleteFileByUrl(fileUrl);
+      return { message: "File deleted successfully" };
+    } catch (error) {
+      throw new BadRequestException(
+        error instanceof Error ? error.message : "Failed to delete file",
+      );
+    }
   }
 }

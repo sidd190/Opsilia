@@ -141,14 +141,14 @@ export function Sidebar() {
 
       <div
         className={cn(
-          "fixed left-0 top-0 w-72 min-w-[240px] max-w-[320px] lg:w-[20vw] lg:min-w-[240px] lg:max-w-[360px] xl:w-[22vw] xl:min-w-[280px] xl:max-w-[400px] bg-[#0a0b14] border-r border-gray-800 flex flex-col h-full z-50 transform transition-transform duration-300 ease-in-out",
+          "fixed left-0 top-0 w-72 min-w-[240px] max-w-[320px] lg:w-[20vw] lg:min-w-[240px] lg:max-w-[360px] xl:w-[22vw] xl:min-w-[280px] xl:max-w-[400px] bg-card dark:bg-[#010409] border-r border-border flex flex-col h-full z-50 transform transition-transform duration-300 ease-in-out",
           isOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <div className="p-4 sm:p-5 lg:p-6 border-b border-gray-800">
+        <div className="p-4 sm:p-5 lg:p-6 border-b border-border">
           <div className="flex items-center">
             <div className="flex items-center space-x-2 sm:space-x-3">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 bg-emerald-500 rounded-lg flex items-center justify-center flex-shrink-0">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 bg-[#00AA00] rounded-lg flex items-center justify-center flex-shrink-0">
                 <svg
                   className="w-4 h-4 sm:w-5 sm:h-5 text-white"
                   fill="currentColor"
@@ -157,7 +157,7 @@ export function Sidebar() {
                   <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
                 </svg>
               </div>
-              <span className="text-white font-semibold text-base sm:text-lg truncate">
+              <span className="text-foreground font-semibold text-base sm:text-lg truncate">
                 Opsilia
               </span>
             </div>
@@ -173,12 +173,18 @@ export function Sidebar() {
                 href={item.href}
                 onClick={handleLinkClick}
                 className={cn(
-                  "flex items-center space-x-2 sm:space-x-3 px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-medium transition-colors",
+                  "relative flex items-center space-x-2 sm:space-x-3 px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-medium transition-colors",
                   isActive
-                    ? "bg-emerald-600 text-white"
-                    : "text-gray-300 hover:text-white hover:bg-gray-800",
+                    ? "bg-muted text-foreground"
+                    : "text-foreground hover:text-foreground hover:bg-muted",
                 )}
               >
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-1/2 -translate-y-1/2 h-7 w-1.5 rounded-full bg-[#2563eb]"
+                  />
+                )}
                 {item.icon}
                 <span className="truncate">{item.name}</span>
               </Link>

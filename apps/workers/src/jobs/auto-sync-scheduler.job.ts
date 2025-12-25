@@ -40,17 +40,17 @@ export class AutoSyncSchedulerJob {
 
       // Get stale data statistics for monitoring
       const stats = await this.staleDataDetector.getStaleDataStats();
-      
+
       if (stats.github.total > 0 || stats.leetcode.total > 0) {
         logger.info(
-          `📊 Stale data found - GitHub: ${stats.github.total} users (${stats.github.oauth} OAuth, ${stats.github.essential} Essential) | LeetCode: ${stats.leetcode.total} users (${stats.leetcode.premium} Premium, ${stats.leetcode.essential} Essential)`
+          `📊 Stale data found - GitHub: ${stats.github.total} users (${stats.github.oauth} OAuth, ${stats.github.essential} Essential) | LeetCode: ${stats.leetcode.total} users (${stats.leetcode.premium} Premium, ${stats.leetcode.essential} Essential)`,
         );
       }
 
       // Find users with stale data
       const staleUsers = await this.staleDataDetector.findStaleUsers(
         this.MAX_USERS_PER_BATCH,
-        ['github', 'leetcode']
+        ["github", "leetcode"],
       );
 
       if (staleUsers.length === 0) {
@@ -61,8 +61,12 @@ export class AutoSyncSchedulerJob {
       logger.info(`🚀 Queuing ${staleUsers.length} auto-sync jobs`);
 
       // Group users by platform for batch processing
-      const githubUsers = staleUsers.filter(user => user.platform === 'github');
-      const leetcodeUsers = staleUsers.filter(user => user.platform === 'leetcode');
+      const githubUsers = staleUsers.filter(
+        (user) => user.platform === "github",
+      );
+      const leetcodeUsers = staleUsers.filter(
+        (user) => user.platform === "leetcode",
+      );
 
       // Process GitHub syncs
       await this.processGitHubSyncs(githubUsers);
@@ -72,9 +76,8 @@ export class AutoSyncSchedulerJob {
 
       // Log completion
       logger.info(
-        `✅ Auto-sync batch completed: ${githubUsers.length} GitHub + ${leetcodeUsers.length} LeetCode jobs queued`
+        `✅ Auto-sync batch completed: ${githubUsers.length} GitHub + ${leetcodeUsers.length} LeetCode jobs queued`,
       );
-
     } catch (error: any) {
       logger.error("❌ Auto-sync scheduler processing failed:", error);
     }
@@ -89,31 +92,30 @@ export class AutoSyncSchedulerJob {
       try {
         // Convert priority to ProcessingTier
         const tier = this.mapPriorityToTier(user.priority);
-        
+
         // Add jitter to prevent thundering herd (±20% random delay)
         const baseDelay = tier * 1000;
         const jitter = Math.random() * 0.4 - 0.2; // -20% to +20%
-        const delay = Math.max(0, baseDelay + (baseDelay * jitter));
+        const delay = Math.max(0, baseDelay + baseDelay * jitter);
 
         await QueueManager.syncGitHub(
           user.userId,
           user.username,
           undefined, // No token needed, will be fetched by worker
           tier,
-          false // Don't force refresh for auto-sync
+          false, // Don't force refresh for auto-sync
         );
 
         logger.debug(
-          `📤 Queued GitHub auto-sync: ${user.username} (${user.tier}, priority ${user.priority}, delay ${Math.round(delay/1000)}s)`
+          `📤 Queued GitHub auto-sync: ${user.username} (${user.tier}, priority ${user.priority}, delay ${Math.round(delay / 1000)}s)`,
         );
 
         // Small delay between queuing to avoid overwhelming Redis
         await this.sleep(100);
-
       } catch (error: any) {
         logger.error(
           `Failed to queue GitHub auto-sync for ${user.username}:`,
-          error
+          error,
         );
       }
     }
@@ -128,25 +130,24 @@ export class AutoSyncSchedulerJob {
       try {
         // Convert priority to ProcessingTier
         const tier = this.mapPriorityToTier(user.priority);
-        
+
         await QueueManager.syncLeetCode(
           user.userId,
           user.username,
           tier,
-          false // Don't force refresh for auto-sync
+          false, // Don't force refresh for auto-sync
         );
 
         logger.debug(
-          `📤 Queued LeetCode auto-sync: ${user.username} (${user.tier}, priority ${user.priority})`
+          `📤 Queued LeetCode auto-sync: ${user.username} (${user.tier}, priority ${user.priority})`,
         );
 
         // Small delay between queuing to avoid overwhelming Redis
         await this.sleep(100);
-
       } catch (error: any) {
         logger.error(
           `Failed to queue LeetCode auto-sync for ${user.username}:`,
-          error
+          error,
         );
       }
     }
@@ -167,7 +168,7 @@ export class AutoSyncSchedulerJob {
   }
 
   private sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   // Manual trigger for immediate auto-sync processing
@@ -184,7 +185,7 @@ export class AutoSyncSchedulerJob {
   }> {
     const staleData = await this.staleDataDetector.getStaleDataStats();
     const nextRun = new Date(Date.now() + this.INTERVAL_MS);
-    
+
     return {
       staleData,
       nextRun,
@@ -208,7 +209,7 @@ export class AutoSyncSchedulerJob {
   // Adjust sync frequency (for dynamic scaling)
   setInterval(minutes: number): void {
     const newInterval = minutes * 60 * 1000;
-    
+
     if (this.intervalId) {
       this.stop();
       (this as any).INTERVAL_MS = newInterval;
@@ -216,7 +217,9 @@ export class AutoSyncSchedulerJob {
       logger.info(`🔧 Auto-sync interval changed to ${minutes} minutes`);
     } else {
       (this as any).INTERVAL_MS = newInterval;
-      logger.info(`🔧 Auto-sync interval set to ${minutes} minutes (will apply on next start)`);
+      logger.info(
+        `🔧 Auto-sync interval set to ${minutes} minutes (will apply on next start)`,
+      );
     }
   }
 }

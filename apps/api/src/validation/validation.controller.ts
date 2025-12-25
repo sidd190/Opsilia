@@ -29,12 +29,16 @@ export class ValidationController {
   })
   async validateLeetCodeUsername(@Param("username") username: string) {
     this.logger.log(`Validating LeetCode username: ${username}`);
-    
+
     try {
-      const result = await this.validationService.validateLeetCodeUsername(username);
+      const result =
+        await this.validationService.validateLeetCodeUsername(username);
       return result;
     } catch (error: any) {
-      this.logger.error(`Failed to validate LeetCode username ${username}:`, error);
+      this.logger.error(
+        `Failed to validate LeetCode username ${username}:`,
+        error,
+      );
       return {
         isValid: false,
         error: error.message || "Validation failed",
@@ -53,12 +57,16 @@ export class ValidationController {
   })
   async validateGitHubUsername(@Param("username") username: string) {
     this.logger.log(`Validating GitHub username: ${username}`);
-    
+
     try {
-      const result = await this.validationService.validateGitHubUsername(username);
+      const result =
+        await this.validationService.validateGitHubUsername(username);
       return result;
     } catch (error: any) {
-      this.logger.error(`Failed to validate GitHub username ${username}:`, error);
+      this.logger.error(
+        `Failed to validate GitHub username ${username}:`,
+        error,
+      );
       return {
         isValid: false,
         error: error.message || "Validation failed",

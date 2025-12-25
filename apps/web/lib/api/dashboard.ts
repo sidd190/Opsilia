@@ -230,12 +230,16 @@ export interface PerformanceTrend {
 
 export const dashboardApi = {
   async getOverview(): Promise<DashboardOverview> {
-    const response = await apiClient.get<DashboardOverview>("/dashboard/overview");
+    const response = await apiClient.get<DashboardOverview>(
+      "/dashboard/overview",
+    );
     return response.data;
   },
 
   async getActivitySummary(): Promise<ActivitySummary> {
-    const response = await apiClient.get<ActivitySummary>("/dashboard/activity-summary");
+    const response = await apiClient.get<ActivitySummary>(
+      "/dashboard/activity-summary",
+    );
     return response.data;
   },
 
@@ -251,12 +255,18 @@ export const dashboardApi = {
     if (options?.platform) params.append("platform", options.platform);
     if (options?.category) params.append("category", options.category);
 
-    const response = await apiClient.get(`/dashboard/recent-activities?${params}`);
+    const response = await apiClient.get(
+      `/dashboard/recent-activities?${params}`,
+    );
     return response.data;
   },
 
-  async getActivityStats(period: "7d" | "30d" | "90d" | "1y" = "30d"): Promise<ActivityStats> {
-    const response = await apiClient.get<ActivityStats>(`/dashboard/activity-stats?period=${period}`);
+  async getActivityStats(
+    period: "7d" | "30d" | "90d" | "1y" = "30d",
+  ): Promise<ActivityStats> {
+    const response = await apiClient.get<ActivityStats>(
+      `/dashboard/activity-stats?period=${period}`,
+    );
     return response.data;
   },
 
@@ -266,37 +276,47 @@ export const dashboardApi = {
   },
 
   async getLeaderboardPosition(): Promise<LeaderboardPosition> {
-    const response = await apiClient.get<LeaderboardPosition>("/dashboard/leaderboard-position");
+    const response = await apiClient.get<LeaderboardPosition>(
+      "/dashboard/leaderboard-position",
+    );
     return response.data;
   },
 
   async getSkillBreakdown(): Promise<SkillBreakdown> {
-    const response = await apiClient.get<SkillBreakdown>("/dashboard/skill-breakdown");
+    const response = await apiClient.get<SkillBreakdown>(
+      "/dashboard/skill-breakdown",
+    );
     return response.data;
   },
 
   async getPlatformComparison(): Promise<PlatformComparison> {
-    const response = await apiClient.get<PlatformComparison>("/dashboard/platform-comparison");
+    const response = await apiClient.get<PlatformComparison>(
+      "/dashboard/platform-comparison",
+    );
     return response.data;
   },
 
   async getAchievements(): Promise<Achievement[]> {
-    const response = await apiClient.get<Achievement[]>("/dashboard/achievements");
+    const response = await apiClient.get<Achievement[]>(
+      "/dashboard/achievements",
+    );
     return response.data;
   },
 
   async getActivityHeatmap(year?: number): Promise<ActivityHeatmap> {
     const params = year ? `?year=${year}` : "";
-    const response = await apiClient.get<ActivityHeatmap>(`/dashboard/activity-heatmap${params}`);
+    const response = await apiClient.get<ActivityHeatmap>(
+      `/dashboard/activity-heatmap${params}`,
+    );
     return response.data;
   },
 
   async getPerformanceTrends(
     metric: "score" | "activity" | "streak" = "score",
-    period: "7d" | "30d" | "90d" | "1y" = "30d"
+    period: "7d" | "30d" | "90d" | "1y" = "30d",
   ): Promise<PerformanceTrend> {
     const response = await apiClient.get<PerformanceTrend>(
-      `/dashboard/performance-trends?metric=${metric}&period=${period}`
+      `/dashboard/performance-trends?metric=${metric}&period=${period}`,
     );
     return response.data;
   },
@@ -311,7 +331,9 @@ export const dashboardApi = {
     if (options?.limit) params.append("limit", options.limit.toString());
     if (options?.type) params.append("type", options.type);
 
-    const response = await apiClient.get<LeaderboardResponse>(`/dashboard/leaderboard?${params}`);
+    const response = await apiClient.get<LeaderboardResponse>(
+      `/dashboard/leaderboard?${params}`,
+    );
     return response.data;
   },
 };

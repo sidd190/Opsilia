@@ -8,8 +8,11 @@ import { JwtService } from "./services/jwt.service";
 import { PasswordService } from "./services/password.service";
 import { AccountLockoutService } from "./services/account-lockout.service";
 import { EmailVerificationService } from "./services/email-verification.service";
+import { EmailVerificationCheckService } from "./services/email-verification-check.service";
 import { GitHubTokenService } from "../github/services/github-token.service";
 import { SyncService } from "../sync/sync.service";
+import { AuditService } from "../common/services/audit.service";
+import { MergeTokenService } from "./services/merge-token.service";
 
 describe("AuthService", () => {
   let service: AuthService;
@@ -66,6 +69,20 @@ describe("AuthService", () => {
       sendVerificationEmail: jest.fn(),
     };
 
+    const mockEmailVerificationCheckService = {
+      verifyEmailOwnershipWithProvider: jest.fn().mockResolvedValue(true),
+    };
+
+    const mockAuditService = {
+      logAccountMerge: jest.fn().mockResolvedValue(undefined),
+    };
+
+    const mockMergeTokenService = {
+      generateMergeToken: jest.fn().mockResolvedValue("mock-merge-token"),
+      verifyMergeToken: jest.fn(),
+      invalidateToken: jest.fn(),
+    };
+
     const mockGitHubTokenService = {
       storeToken: jest.fn(),
     };
@@ -104,6 +121,12 @@ describe("AuthService", () => {
           provide: EmailVerificationService,
           useValue: mockEmailVerificationService,
         },
+        {
+          provide: EmailVerificationCheckService,
+          useValue: mockEmailVerificationCheckService,
+        },
+        { provide: AuditService, useValue: mockAuditService },
+        { provide: MergeTokenService, useValue: mockMergeTokenService },
         { provide: GitHubTokenService, useValue: mockGitHubTokenService },
         { provide: SyncService, useValue: mockSyncService },
         { provide: ConfigService, useValue: mockConfigService },
@@ -238,11 +261,12 @@ describe("AuthService", () => {
       );
       expect(result).toHaveProperty("accessToken", "access-token");
       expect(result).toHaveProperty("refreshToken", "refresh-token");
-      expect(result.user).toEqual({
+      expect(result.user).toMatchObject({
         id: mockUser.id,
         email: mockUser.email,
         name: mockUser.name,
         role: mockUser.role,
+        hasPassword: true,
       });
     });
 
@@ -313,11 +337,12 @@ describe("AuthService", () => {
 
       const result = await service.getCurrentUser("user-123");
 
-      expect(result).toEqual({
+      expect(result).toMatchObject({
         id: mockUser.id,
         email: mockUser.email,
         name: mockUser.name,
         role: mockUser.role,
+        hasPassword: false,
       });
     });
 
@@ -362,33 +387,32 @@ describe("AuthService", () => {
       expect(result).toHaveProperty("accessToken");
     });
 
-    it("should link Google account to existing user", async () => {
+    it("should login with Google account when already linked", async () => {
       const googleUser = {
         email: "existing@example.com",
         name: "Existing User",
         googleId: "google-456",
         picture: "https://example.com/photo.jpg",
+        emailVerified: true,
       };
 
-      const existingUser = { ...mockUser, googleId: null, githubId: null };
+      const existingUser = {
+        ...mockUser,
+        googleId: "google-456",
+        githubId: null,
+        emailVerified: true,
+      };
       (prismaService.user.findUnique as jest.Mock).mockResolvedValue(
         existingUser,
-      );
-      (prismaService.user.update as jest.Mock).mockResolvedValue({
-        ...existingUser,
-        googleId: googleUser.googleId,
-      });
-      (prismaService.developerProfile.upsert as jest.Mock).mockResolvedValue(
-        {},
       );
       (jwtService.generateTokenPair as jest.Mock).mockResolvedValue({
         accessToken: "access-token",
         refreshToken: "refresh-token",
       });
 
-      await service.googleLogin(googleUser);
+      const result = await service.googleLogin(googleUser, "127.0.0.1");
 
-      expect(prismaService.user.update).toHaveBeenCalled();
+      expect(result).toHaveProperty("accessToken", "access-token");
     });
   });
 
@@ -428,7 +452,7 @@ describe("AuthService", () => {
       expect(result).toHaveProperty("accessToken");
     });
 
-    it("should link GitHub account to existing user", async () => {
+    it("should login with GitHub account when already linked", async () => {
       const githubUser = {
         email: "existing@example.com",
         name: "Existing User",
@@ -436,18 +460,17 @@ describe("AuthService", () => {
         githubUsername: "existinguser",
         avatar: "https://github.com/avatar2.jpg",
         githubToken: "github-token-789",
+        emailVerified: true,
       };
 
-      const existingUser = { ...mockUser, googleId: null, githubId: null };
+      const existingUser = {
+        ...mockUser,
+        googleId: null,
+        githubId: "github-789",
+        emailVerified: true,
+      };
       (prismaService.user.findUnique as jest.Mock).mockResolvedValue(
         existingUser,
-      );
-      (prismaService.user.update as jest.Mock).mockResolvedValue({
-        ...existingUser,
-        githubId: githubUser.githubId,
-      });
-      (prismaService.developerProfile.upsert as jest.Mock).mockResolvedValue(
-        {},
       );
       (githubTokenService.storeToken as jest.Mock).mockResolvedValue(undefined);
       (jwtService.generateTokenPair as jest.Mock).mockResolvedValue({
@@ -455,9 +478,9 @@ describe("AuthService", () => {
         refreshToken: "refresh-token",
       });
 
-      await service.githubLogin(githubUser);
+      const result = await service.githubLogin(githubUser, "127.0.0.1");
 
-      expect(prismaService.user.update).toHaveBeenCalled();
+      expect(result).toHaveProperty("accessToken", "access-token");
       expect(githubTokenService.storeToken).toHaveBeenCalled();
     });
   });

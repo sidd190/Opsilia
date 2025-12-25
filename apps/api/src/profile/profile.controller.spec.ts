@@ -79,7 +79,6 @@ describe("ProfileController", () => {
         title: "Senior Developer",
         experience: 5,
         skills: ["JavaScript", "TypeScript", "Node.js"],
-        languages: ["JavaScript", "TypeScript"],
         targetRoles: ["Tech Lead"],
       };
 

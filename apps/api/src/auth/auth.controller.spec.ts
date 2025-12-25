@@ -2,7 +2,16 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { EmailVerificationService } from "./services/email-verification.service";
+import { EmailVerificationRateLimitGuard } from "./guards/email-verification-rate-limit.guard";
+import { MergeRateLimitGuard } from "./guards/merge-rate-limit.guard";
+import { AuditService } from "../common/services/audit.service";
+import { AccountMergeService } from "./services/account-merge.service";
+import { MergeTokenService } from "./services/merge-token.service";
+import { PrismaService } from "../database/prisma.service";
+import { EmailService } from "../common/services/email.service";
+import { RedisService } from "../redis/redis.service";
 import { LoginDto, SignupDto, RefreshTokenDto } from "./dto";
+import { BadRequestException, NotFoundException } from "@nestjs/common";
 
 describe("AuthController", () => {
   let controller: AuthController;
@@ -32,6 +41,41 @@ describe("AuthController", () => {
   const mockEmailVerificationService = {
     verifyEmail: jest.fn(),
     resendVerificationEmail: jest.fn(),
+    initiateEmailChange: jest.fn(),
+    confirmEmailChange: jest.fn(),
+    getVerificationStatus: jest.fn(),
+  };
+
+  const mockAuditService = {
+    logAccountMerge: jest.fn(),
+  };
+
+  const mockAccountMergeService = {
+    mergeAccounts: jest.fn(),
+  };
+
+  const mockMergeTokenService = {
+    verifyMergeToken: jest.fn(),
+  };
+
+  const mockPrismaService = {
+    user: {
+      findUnique: jest.fn(),
+    },
+  };
+
+  const mockEmailService = {
+    sendMergeNotification: jest.fn(),
+    sendUnlinkNotification: jest.fn(),
+  };
+
+  const mockRedisService = {
+    get: jest.fn(),
+    set: jest.fn(),
+    del: jest.fn(),
+    incr: jest.fn(),
+    expire: jest.fn(),
+    ttl: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -46,8 +90,45 @@ describe("AuthController", () => {
           provide: EmailVerificationService,
           useValue: mockEmailVerificationService,
         },
+        {
+          provide: AuditService,
+          useValue: mockAuditService,
+        },
+        {
+          provide: MergeRateLimitGuard,
+          useValue: { canActivate: () => true },
+        },
+        {
+          provide: EmailVerificationRateLimitGuard,
+          useValue: { canActivate: () => true },
+        },
+        {
+          provide: RedisService,
+          useValue: mockRedisService,
+        },
+        {
+          provide: AccountMergeService,
+          useValue: mockAccountMergeService,
+        },
+        {
+          provide: MergeTokenService,
+          useValue: mockMergeTokenService,
+        },
+        {
+          provide: PrismaService,
+          useValue: mockPrismaService,
+        },
+        {
+          provide: EmailService,
+          useValue: mockEmailService,
+        },
       ],
-    }).compile();
+    })
+      .overrideGuard(EmailVerificationRateLimitGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(MergeRateLimitGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<AuthController>(AuthController);
     authService = module.get(AuthService);
@@ -163,6 +244,11 @@ describe("AuthController", () => {
   describe("googleAuthCallback", () => {
     it("should handle Google OAuth callback", async () => {
       const req = {
+        query: {},
+        headers: {
+          "x-forwarded-for": "127.0.0.1",
+        },
+        ip: "127.0.0.1",
         user: {
           email: "google@example.com",
           name: "Google User",
@@ -179,7 +265,10 @@ describe("AuthController", () => {
 
       await controller.googleAuthCallback(req, res);
 
-      expect(authService.googleLogin).toHaveBeenCalledWith(req.user);
+      expect(authService.googleLogin).toHaveBeenCalledWith(
+        req.user,
+        expect.any(String),
+      );
       expect(res.redirect).toHaveBeenCalled();
       const redirectUrl = res.redirect.mock.calls[0][0];
       expect(redirectUrl).toContain("auth-callback");
@@ -191,6 +280,10 @@ describe("AuthController", () => {
     it("should handle GitHub OAuth callback", async () => {
       const req = {
         query: {},
+        headers: {
+          "x-forwarded-for": "127.0.0.1",
+        },
+        ip: "127.0.0.1",
         user: {
           email: "github@example.com",
           name: "GitHub User",
@@ -209,11 +302,168 @@ describe("AuthController", () => {
 
       await controller.githubAuthCallback(req, res);
 
-      expect(authService.githubLogin).toHaveBeenCalledWith(req.user);
+      expect(authService.githubLogin).toHaveBeenCalledWith(
+        req.user,
+        expect.any(String),
+      );
       expect(res.redirect).toHaveBeenCalled();
       const redirectUrl = res.redirect.mock.calls[0][0];
       expect(redirectUrl).toContain("auth-callback");
       expect(redirectUrl).toContain("refreshToken=");
+    });
+  });
+
+  describe("resendVerificationEmail", () => {
+    it("should resend verification email successfully", async () => {
+      const req = {
+        user: { id: "user-123" },
+        headers: {
+          "x-forwarded-for": "127.0.0.1",
+        },
+        ip: "127.0.0.1",
+      };
+
+      mockEmailVerificationService.resendVerificationEmail.mockResolvedValue(
+        undefined,
+      );
+
+      const result = await controller.resendVerificationEmail(req);
+
+      expect(
+        mockEmailVerificationService.resendVerificationEmail,
+      ).toHaveBeenCalledWith("user-123", expect.any(String));
+      expect(result).toEqual({ message: "Verification email sent" });
+    });
+
+    it("should throw error if email already verified", async () => {
+      const req = {
+        user: { id: "user-123" },
+        headers: {
+          "x-forwarded-for": "127.0.0.1",
+        },
+        ip: "127.0.0.1",
+      };
+
+      const error = new BadRequestException("Email is already verified");
+      mockEmailVerificationService.resendVerificationEmail.mockRejectedValue(
+        error,
+      );
+
+      await expect(controller.resendVerificationEmail(req)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(
+        mockEmailVerificationService.resendVerificationEmail,
+      ).toHaveBeenCalledWith("user-123", expect.any(String));
+    });
+
+    it("should throw error if user not found", async () => {
+      const req = {
+        user: { id: "user-123" },
+        headers: {
+          "x-forwarded-for": "127.0.0.1",
+        },
+        ip: "127.0.0.1",
+      };
+
+      const error = new NotFoundException("User not found");
+      mockEmailVerificationService.resendVerificationEmail.mockRejectedValue(
+        error,
+      );
+
+      await expect(controller.resendVerificationEmail(req)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe("getVerificationStatus", () => {
+    it("should return verification status for unverified user", async () => {
+      const req = {
+        user: { id: "user-123" },
+      };
+
+      const userData = {
+        id: "user-123",
+        email: "test@example.com",
+        name: "Test User",
+        role: "DEVELOPER" as const,
+        emailVerified: false,
+      };
+
+      mockAuthService.getCurrentUser.mockResolvedValue(userData);
+
+      const result = await controller.getVerificationStatus(req);
+
+      expect(authService.getCurrentUser).toHaveBeenCalledWith("user-123");
+      expect(result).toEqual({
+        emailVerified: false,
+        email: "test@example.com",
+        canResend: true,
+      });
+    });
+
+    it("should return verification status for verified user", async () => {
+      const req = {
+        user: { id: "user-123" },
+      };
+
+      const userData = {
+        id: "user-123",
+        email: "test@example.com",
+        name: "Test User",
+        role: "DEVELOPER" as const,
+        emailVerified: true,
+      };
+
+      mockAuthService.getCurrentUser.mockResolvedValue(userData);
+
+      const result = await controller.getVerificationStatus(req);
+
+      expect(authService.getCurrentUser).toHaveBeenCalledWith("user-123");
+      expect(result).toEqual({
+        emailVerified: true,
+        email: "test@example.com",
+        canResend: false,
+      });
+    });
+  });
+
+  describe("initiateEmailChange", () => {
+    it("should initiate email change and return token", async () => {
+      const req = { user: { id: "user-123" } };
+      const dto = { newEmail: "new@example.com" };
+
+      (
+        mockEmailVerificationService.initiateEmailChange as jest.Mock
+      ).mockResolvedValue({ token: "change-token" });
+
+      const result = await controller.initiateEmailChange(dto as any, req);
+
+      expect(
+        mockEmailVerificationService.initiateEmailChange,
+      ).toHaveBeenCalledWith("user-123", "new@example.com");
+      expect(result).toEqual({
+        token: "change-token",
+        message: "Verification email sent to new address",
+      });
+    });
+  });
+
+  describe("confirmEmailChange", () => {
+    it("should confirm email change successfully", async () => {
+      const dto = { token: "change-token" };
+
+      (
+        mockEmailVerificationService.confirmEmailChange as jest.Mock
+      ).mockResolvedValue(undefined);
+
+      const result = await controller.confirmEmailChange(dto);
+
+      expect(
+        mockEmailVerificationService.confirmEmailChange,
+      ).toHaveBeenCalledWith(dto.token);
+      expect(result).toEqual({ message: "Email changed successfully" });
     });
   });
 });

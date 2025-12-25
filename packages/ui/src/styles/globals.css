@@ -11,7 +11,7 @@
     --card-foreground: 10 12 14;
     --popover: 255 255 255;
     --popover-foreground: 10 12 14;
-    --primary: 0 230 138; /* Green */
+    --primary: 0 170 0; /* Green */
     --primary-foreground: 10 12 14;
     --secondary: 233 236 239; /* Light metal */
     --secondary-foreground: 10 12 14;
@@ -23,7 +23,7 @@
     --destructive-foreground: 255 255 255;
     --border: 222 226 230;
     --input: 222 226 230;
-    --ring: 0 230 138;
+    --ring: 0 170 0;
     --radius: 0.5rem;
   }
 
@@ -35,7 +35,7 @@
     --card-foreground: 248 249 250;
     --popover: 33 37 41;
     --popover-foreground: 248 249 250;
-    --primary: 0 230 138; /* Green */
+    --primary: 0 170 0; /* Green */
     --primary-foreground: 10 12 14;
     --secondary: 52 58 64; /* Medium metal */
     --secondary-foreground: 248 249 250;
@@ -47,7 +47,7 @@
     --destructive-foreground: 255 255 255;
     --border: 73 80 87;
     --input: 73 80 87;
-    --ring: 0 230 138;
+    --ring: 0 170 0;
   }
 }
 

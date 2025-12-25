@@ -132,9 +132,8 @@ export class TypesenseService implements OnModuleInit {
           { name: "experience", type: "int32", optional: true, facet: true },
           { name: "availability", type: "string", optional: true, facet: true },
 
-          // Skills & Languages
+          // Skills
           { name: "skills", type: "string[]", optional: true, facet: true },
-          { name: "languages", type: "string[]", optional: true, facet: true },
           {
             name: "targetRoles",
             type: "string[]",
@@ -260,7 +259,6 @@ export class TypesenseService implements OnModuleInit {
     bio?: string;
     location?: string;
     skills?: string[];
-    languages?: string[];
     title?: string;
     experience?: number;
     availability?: string;
@@ -286,7 +284,6 @@ export class TypesenseService implements OnModuleInit {
           bio: user.bio || "",
           location: user.location || "",
           skills: user.skills || [],
-          languages: user.languages || [],
           title: user.title || "",
           experience: user.experience || 0,
           availability: user.availability || "",

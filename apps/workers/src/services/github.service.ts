@@ -179,16 +179,17 @@ export class GitHubService {
       // Parallel API calls for efficiency
 
       // PARALLEL API calls for maximum efficiency
-      const [userProfile, commitsData, prsData, issuesData, reviews] = await Promise.all([
-        // 1. Get user profile + repositories (1 API call)
-        this.getUserProfileWithRepos(octokit, username),
+      const [userProfile, commitsData, prsData, issuesData, reviews] =
+        await Promise.all([
+          // 1. Get user profile + repositories (1 API call)
+          this.getUserProfileWithRepos(octokit, username),
 
-        // 2-5. Get activity counts + recent items using search API (4 API calls - SAME AS BEFORE)
-        this.getCommitCountAndRecent(octokit, username, yearsBack),
-        this.getPRCountAndRecent(octokit, username, yearsBack),
-        this.getIssueCountAndRecent(octokit, username, yearsBack),
-        this.getReviewCount(octokit, username, yearsBack), // Keep existing for now
-      ]);
+          // 2-5. Get activity counts + recent items using search API (4 API calls - SAME AS BEFORE)
+          this.getCommitCountAndRecent(octokit, username, yearsBack),
+          this.getPRCountAndRecent(octokit, username, yearsBack),
+          this.getIssueCountAndRecent(octokit, username, yearsBack),
+          this.getReviewCount(octokit, username, yearsBack), // Keep existing for now
+        ]);
 
       // 6. Get languages for top 3 repos only (1-3 API calls)
       const topLanguages = await this.getTopLanguagesEfficiently(
@@ -202,8 +203,12 @@ export class GitHubService {
         ...commitsData.recent,
         ...prsData.recent,
         ...issuesData.recent,
-      ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-       .slice(0, 10); // Keep top 10 most recent
+      ]
+        .sort(
+          (a, b) =>
+            new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+        )
+        .slice(0, 10); // Keep top 10 most recent
 
       const stats: EfficientGitHubStats = {
         // Profile data
@@ -344,20 +349,21 @@ export class GitHubService {
       const { data } = await octokit.rest.search.commits({
         q: `author:${username} committer-date:>=${sinceDateStr}`,
         per_page: 10, // Get recent items + total count (SAME API CALL)
-        sort: 'committer-date',
-        order: 'desc'
+        sort: "committer-date",
+        order: "desc",
       });
 
-      const recentCommits = data.items?.map(item => ({
-        id: item.sha,
-        type: 'commit',
-        title: item.commit.message.split('\n')[0].substring(0, 100),
-        description: `Committed to ${item.repository?.name || 'repository'}`,
-        timestamp: new Date(item.commit.committer.date),
-        url: item.html_url,
-        repository: item.repository?.name,
-        score: 2 // Points for commit
-      })) || [];
+      const recentCommits =
+        data.items?.map((item) => ({
+          id: item.sha,
+          type: "commit",
+          title: item.commit.message.split("\n")[0].substring(0, 100),
+          description: `Committed to ${item.repository?.name || "repository"}`,
+          timestamp: new Date(item.commit.committer.date),
+          url: item.html_url,
+          repository: item.repository?.name,
+          score: 2, // Points for commit
+        })) || [];
 
       logger.debug(
         `Commit count + recent for ${username}: ${data.total_count} total, ${recentCommits.length} recent`,
@@ -365,14 +371,17 @@ export class GitHubService {
 
       return {
         count: data.total_count,
-        recent: recentCommits
+        recent: recentCommits,
       };
     } catch (error: any) {
       if (error.status === 403) {
         logger.warn(`⚠️ Rate limited while fetching commits for ${username}`);
         throw new Error("RATE_LIMITED");
       }
-      logger.warn(`Could not fetch commit count and recent for ${username}:`, error);
+      logger.warn(
+        `Could not fetch commit count and recent for ${username}:`,
+        error,
+      );
       return { count: 0, recent: [] };
     }
   }
@@ -413,28 +422,32 @@ export class GitHubService {
       const { data } = await octokit.rest.search.issuesAndPullRequests({
         q: `author:${username} type:pr created:>=${sinceDateStr}`,
         per_page: 10, // Get recent items + total count (SAME API CALL)
-        sort: 'created',
-        order: 'desc'
+        sort: "created",
+        order: "desc",
       });
 
-      const recentPRs = data.items?.map(item => ({
-        id: `pr-${item.id}`,
-        type: 'pr',
-        title: item.title.substring(0, 100),
-        description: `Pull request in ${item.repository_url?.split('/').pop() || 'repository'}`,
-        timestamp: new Date(item.created_at),
-        url: item.html_url,
-        repository: item.repository_url?.split('/').pop(),
-        state: item.state,
-        score: 5 // Points for PR
-      })) || [];
+      const recentPRs =
+        data.items?.map((item) => ({
+          id: `pr-${item.id}`,
+          type: "pr",
+          title: item.title.substring(0, 100),
+          description: `Pull request in ${item.repository_url?.split("/").pop() || "repository"}`,
+          timestamp: new Date(item.created_at),
+          url: item.html_url,
+          repository: item.repository_url?.split("/").pop(),
+          state: item.state,
+          score: 5, // Points for PR
+        })) || [];
 
       return {
         count: data.total_count,
-        recent: recentPRs
+        recent: recentPRs,
       };
     } catch (error) {
-      logger.warn(`Could not fetch PR count and recent for ${username}:`, error);
+      logger.warn(
+        `Could not fetch PR count and recent for ${username}:`,
+        error,
+      );
       return { count: 0, recent: [] };
     }
   }
@@ -475,28 +488,32 @@ export class GitHubService {
       const { data } = await octokit.rest.search.issuesAndPullRequests({
         q: `author:${username} type:issue created:>=${sinceDateStr}`,
         per_page: 8, // Get recent items + total count (SAME API CALL)
-        sort: 'created',
-        order: 'desc'
+        sort: "created",
+        order: "desc",
       });
 
-      const recentIssues = data.items?.map(item => ({
-        id: `issue-${item.id}`,
-        type: 'issue',
-        title: item.title.substring(0, 100),
-        description: `Issue in ${item.repository_url?.split('/').pop() || 'repository'}`,
-        timestamp: new Date(item.created_at),
-        url: item.html_url,
-        repository: item.repository_url?.split('/').pop(),
-        state: item.state,
-        score: 3 // Points for issue
-      })) || [];
+      const recentIssues =
+        data.items?.map((item) => ({
+          id: `issue-${item.id}`,
+          type: "issue",
+          title: item.title.substring(0, 100),
+          description: `Issue in ${item.repository_url?.split("/").pop() || "repository"}`,
+          timestamp: new Date(item.created_at),
+          url: item.html_url,
+          repository: item.repository_url?.split("/").pop(),
+          state: item.state,
+          score: 3, // Points for issue
+        })) || [];
 
       return {
         count: data.total_count,
-        recent: recentIssues
+        recent: recentIssues,
       };
     } catch (error) {
-      logger.warn(`Could not fetch issue count and recent for ${username}:`, error);
+      logger.warn(
+        `Could not fetch issue count and recent for ${username}:`,
+        error,
+      );
       return { count: 0, recent: [] };
     }
   }

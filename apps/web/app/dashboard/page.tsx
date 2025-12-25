@@ -21,8 +21,8 @@ export default function DashboardPage() {
   }, [user, isLoading, router]);
 
   return (
-    <div className="min-h-screen bg-[#0a0b14] flex items-center justify-center">
-      <div className="text-white">Loading...</div>
+    <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="text-foreground">Loading...</div>
     </div>
   );
 }

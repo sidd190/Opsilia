@@ -10,7 +10,10 @@ export interface UseSyncStatusReturn {
   isLoading: boolean;
   error: string | null;
   refetch: () => void;
-  triggerSync: (platform: "github" | "leetcode" | "all", priority?: "instant" | "normal" | "low") => Promise<void>;
+  triggerSync: (
+    platform: "github" | "leetcode" | "all",
+    priority?: "instant" | "normal" | "low",
+  ) => Promise<void>;
   triggerInstantSync: () => Promise<void>;
   isSyncing: boolean;
   syncProgressMessage: string;
@@ -40,7 +43,7 @@ export function useSyncStatus(): UseSyncStatusReturn {
       // Smart polling: poll faster when syncing, but not too aggressively
       const data = query.state.data;
       const isSyncing = data?.github?.needsSync || data?.leetcode?.needsSync;
-      
+
       // If syncing, poll every 8 seconds to get updates
       // If not syncing, poll every 60 seconds for background updates
       return isSyncing ? 8000 : 60000;
@@ -71,7 +74,11 @@ export function useSyncStatus(): UseSyncStatusReturn {
       const current = syncStatus;
 
       // Check if GitHub sync completed
-      if (prev.github?.needsSync && !current.github?.needsSync && current.github?.connected) {
+      if (
+        prev.github?.needsSync &&
+        !current.github?.needsSync &&
+        current.github?.connected
+      ) {
         toast({
           title: "GitHub Sync Complete",
           description: "Your GitHub data has been updated successfully!",
@@ -79,9 +86,13 @@ export function useSyncStatus(): UseSyncStatusReturn {
       }
 
       // Check if LeetCode sync completed
-      if (prev.leetcode?.needsSync && !current.leetcode?.needsSync && current.leetcode?.connected) {
+      if (
+        prev.leetcode?.needsSync &&
+        !current.leetcode?.needsSync &&
+        current.leetcode?.connected
+      ) {
         toast({
-          title: "LeetCode Sync Complete", 
+          title: "LeetCode Sync Complete",
           description: "Your LeetCode data has been updated successfully!",
         });
       }
@@ -92,7 +103,13 @@ export function useSyncStatus(): UseSyncStatusReturn {
 
   // Sync mutation with deduplication
   const syncMutation = useMutation({
-    mutationFn: async ({ platform, priority }: { platform: "github" | "leetcode" | "all"; priority?: "instant" | "normal" | "low" }) => {
+    mutationFn: async ({
+      platform,
+      priority,
+    }: {
+      platform: "github" | "leetcode" | "all";
+      priority?: "instant" | "normal" | "low";
+    }) => {
       // Prevent duplicate sync requests
       const syncKey = `${platform}-sync`;
       if (syncingRef.current.has(syncKey)) {
@@ -121,7 +138,8 @@ export function useSyncStatus(): UseSyncStatusReturn {
       if (data.success && !data.message?.includes("already in progress")) {
         toast({
           title: "Sync Started",
-          description: data.message || "Your data sync has been queued successfully.",
+          description:
+            data.message || "Your data sync has been queued successfully.",
         });
       } else if (data.message?.includes("already in progress")) {
         toast({
@@ -129,7 +147,7 @@ export function useSyncStatus(): UseSyncStatusReturn {
           description: "A sync is already running for this platform.",
         });
       }
-      
+
       // Invalidate sync status to refetch
       queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus() });
     },
@@ -145,7 +163,10 @@ export function useSyncStatus(): UseSyncStatusReturn {
       } else if (error?.message?.includes("already in progress")) {
         // Don't show error toast for duplicate requests
         return;
-      } else if (error?.message?.includes("wait") && error?.message?.includes("minutes")) {
+      } else if (
+        error?.message?.includes("wait") &&
+        error?.message?.includes("minutes")
+      ) {
         // Handle backend sync frequency limits
         toast({
           title: "Sync Too Frequent",
@@ -155,7 +176,8 @@ export function useSyncStatus(): UseSyncStatusReturn {
       } else {
         toast({
           title: "Sync Failed",
-          description: error?.message || "Failed to start sync. Please try again.",
+          description:
+            error?.message || "Failed to start sync. Please try again.",
           variant: "error",
         });
       }
@@ -198,7 +220,10 @@ export function useSyncStatus(): UseSyncStatusReturn {
     },
   });
 
-  const triggerSync = async (platform: "github" | "leetcode" | "all", priority?: "instant" | "normal" | "low") => {
+  const triggerSync = async (
+    platform: "github" | "leetcode" | "all",
+    priority?: "instant" | "normal" | "low",
+  ) => {
     await syncMutation.mutateAsync({ platform, priority });
   };
 
@@ -207,17 +232,19 @@ export function useSyncStatus(): UseSyncStatusReturn {
   };
 
   // Determine if currently syncing
-  const isSyncing = (syncStatus?.github?.needsSync && syncStatus?.github?.connected) || 
-                   (syncStatus?.leetcode?.needsSync && syncStatus?.leetcode?.connected) ||
-                   syncMutation.isPending || instantSyncMutation.isPending ||
-                   syncingRef.current.size > 0;
+  const isSyncing =
+    (syncStatus?.github?.needsSync && syncStatus?.github?.connected) ||
+    (syncStatus?.leetcode?.needsSync && syncStatus?.leetcode?.connected) ||
+    syncMutation.isPending ||
+    instantSyncMutation.isPending ||
+    syncingRef.current.size > 0;
 
   // Get sync progress message
   const getSyncProgressMessage = () => {
     if (syncMutation.isPending || instantSyncMutation.isPending) {
       return "Starting sync...";
     }
-    
+
     if (syncStatus?.github?.needsSync && syncStatus?.leetcode?.needsSync) {
       return "Syncing GitHub and LeetCode data...";
     } else if (syncStatus?.github?.needsSync) {
@@ -225,7 +252,7 @@ export function useSyncStatus(): UseSyncStatusReturn {
     } else if (syncStatus?.leetcode?.needsSync) {
       return "Syncing LeetCode data...";
     }
-    
+
     return "Sync complete";
   };
 

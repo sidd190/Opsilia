@@ -19,17 +19,17 @@ const config: Config = {
         primary: {
           DEFAULT: "rgb(var(--primary) / <alpha-value>)",
           foreground: "rgb(var(--primary-foreground) / <alpha-value>)",
-          50: "#e6fff5",
-          100: "#b3ffe0",
-          200: "#80ffcc",
-          300: "#4dffb8",
-          400: "#1affa3",
-          500: "#00e68a", // Main green
-          600: "#00b36b",
-          700: "#00804d",
-          800: "#004d2e",
-          900: "#001a10",
-          950: "#000d08",
+          50: "#e6ffe6",
+          100: "#b3ffb3",
+          200: "#80ff80",
+          300: "#4dff4d",
+          400: "#1aff1a",
+          500: "#00AA00", // Main green
+          600: "#008800",
+          700: "#006600",
+          800: "#004400",
+          900: "#002200",
+          950: "#001100",
         },
         secondary: {
           DEFAULT: "rgb(var(--secondary) / <alpha-value>)",
@@ -92,10 +92,10 @@ const config: Config = {
         ring: "rgb(var(--ring) / <alpha-value>)",
         // Semantic colors (using palette)
         success: {
-          50: "#e6fff5",
-          500: "#00e68a", // Green
-          600: "#00b36b",
-          700: "#00804d",
+          50: "#e6ffe6",
+          500: "#00AA00", // Green
+          600: "#008800",
+          700: "#006600",
         },
         error: {
           50: "#fef2f2",
@@ -176,8 +176,8 @@ const config: Config = {
         inner: "inset 0 2px 4px 0 rgb(0 0 0 / 0.05)",
         none: "none",
         // Glow effects for neon green
-        glow: "0 0 20px rgba(0, 230, 138, 0.3)",
-        "glow-lg": "0 0 30px rgba(0, 230, 138, 0.4)",
+        glow: "0 0 20px rgba(0, 170, 0, 0.3)",
+        "glow-lg": "0 0 30px rgba(0, 170, 0, 0.4)",
       },
       animation: {
         // Fast animations
@@ -193,6 +193,9 @@ const config: Config = {
         // Toast animations
         "toast-in": "toastIn 200ms ease-out",
         "toast-out": "toastOut 150ms ease-in",
+        // Dropdown animations
+        "dropdown-in": "dropdownIn 200ms ease-out",
+        "dropdown-out": "dropdownOut 150ms ease-in",
       },
       keyframes: {
         fadeIn: {
@@ -226,6 +229,26 @@ const config: Config = {
         toastOut: {
           "0%": { transform: "translateX(0)", opacity: "1" },
           "100%": { transform: "translateX(100%)", opacity: "0" },
+        },
+        dropdownIn: {
+          "0%": {
+            transform: "translateY(-8px) scale(0.96)",
+            opacity: "0",
+          },
+          "100%": {
+            transform: "translateY(0) scale(1)",
+            opacity: "1",
+          },
+        },
+        dropdownOut: {
+          "0%": {
+            transform: "translateY(0) scale(1)",
+            opacity: "1",
+          },
+          "100%": {
+            transform: "translateY(-8px) scale(0.96)",
+            opacity: "0",
+          },
         },
       },
     },

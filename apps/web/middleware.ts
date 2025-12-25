@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 const protectedRoutes = ["/dashboard"];
-const authRoutes = ["/login", "/signup", "/auth-callback"];
+const authRoutes = [
+  "/login",
+  "/signup",
+  "/auth-callback",
+  "/verify-email",
+  "/change-email",
+];
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -35,7 +41,14 @@ export function middleware(request: NextRequest) {
   }
 
   // Redirect to dashboard if accessing auth routes with token
-  if (isAuthRoute && token && !pathname.startsWith("/auth-callback")) {
+  // Exception: allow verify-email and change-email even when logged in
+  if (
+    isAuthRoute &&
+    token &&
+    !pathname.startsWith("/auth-callback") &&
+    !pathname.startsWith("/verify-email") &&
+    !pathname.startsWith("/change-email")
+  ) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 

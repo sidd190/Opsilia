@@ -33,6 +33,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { type Project } from "@repo/types";
 import { isGitHubConnected } from "@/lib/utils/github-utils";
 import { GITHUB_CONSTANTS } from "@/lib/utils/github-constants";
+import { ProfileSidebar } from "@/components/profile/profile-sidebar";
 
 export default function DeveloperProjectsPage() {
   const { user } = useAuth();
@@ -52,10 +53,6 @@ export default function DeveloperProjectsPage() {
     setShowEditForm(true);
   };
 
-  const handleViewProject = () => {
-    // Navigation is handled in ProjectCard component
-  };
-
   const handleBulkImportFromGitHub = () => {
     setShowBulkImport(true);
   };
@@ -70,64 +67,70 @@ export default function DeveloperProjectsPage() {
   const isConnected = isGitHubConnected(user);
 
   return (
-    <div className="p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* GitHub Status Banner */}
-        {!isConnected && (
-          <Card className="bg-blue-500/10 border-blue-500/20">
-            <CardContent className="pt-6">
-              <div className="flex items-start gap-4">
-                <InfoCircledIcon className="h-5 w-5 text-blue-400 mt-0.5 flex-shrink-0" />
-                <div className="flex-1">
-                  <h3 className="text-blue-400 font-semibold mb-1">
-                    {GITHUB_CONSTANTS.TOAST.NOT_CONNECTED.title}
-                  </h3>
-                  <p className="text-gray-300 text-sm mb-3">
-                    Connect your GitHub account to import repositories, sync
-                    project data, and showcase your work automatically.
-                  </p>
-                  <Button
-                    onClick={() => router.push(GITHUB_CONSTANTS.PROFILE_ROUTE)}
-                    className={GITHUB_CONSTANTS.BUTTON_CLASSES}
-                    size="sm"
-                  >
-                    <GitHubLogoIcon className="h-4 w-4 mr-2" />
-                    Connect GitHub Account
-                  </Button>
+    <div className="p-4 sm:p-6">
+      <div className="max-w-7xl mx-auto flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
+        <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0">
+          <ProfileSidebar />
+        </aside>
+
+        <main className="flex-1 min-w-0 space-y-6">
+          {/* GitHub Status Banner */}
+          {!isConnected && (
+            <Card className="bg-blue-50 border-blue-200 dark:bg-blue-500/10 dark:border-blue-500/20">
+              <CardContent className="pt-6">
+                <div className="flex items-start gap-4">
+                  <InfoCircledIcon className="h-5 w-5 text-blue-500 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+                  <div className="flex-1">
+                    <h3 className="text-blue-600 dark:text-blue-400 font-semibold mb-1">
+                      {GITHUB_CONSTANTS.TOAST.NOT_CONNECTED.title}
+                    </h3>
+                    <p className="text-foreground/80 dark:text-gray-300 text-sm mb-3">
+                      Connect your GitHub account to import repositories, sync
+                      project data, and showcase your work automatically.
+                    </p>
+                    <Button
+                      onClick={() =>
+                        router.push(GITHUB_CONSTANTS.PROFILE_ROUTE)
+                      }
+                      className={GITHUB_CONSTANTS.BUTTON_CLASSES}
+                      size="sm"
+                    >
+                      <GitHubLogoIcon className="h-4 w-4 mr-2" />
+                      Connect GitHub Account
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+              </CardContent>
+            </Card>
+          )}
 
-        <ErrorBoundary>
-          <ProjectList
-            userId={user.id}
-            onCreateProject={handleCreateProject}
-            onEditProject={handleEditProject}
-            onViewProject={handleViewProject}
-            onBulkImportFromGitHub={handleBulkImportFromGitHub}
+          <ErrorBoundary>
+            <ProjectList
+              userId={user.id}
+              onCreateProject={handleCreateProject}
+              onBulkImportFromGitHub={handleBulkImportFromGitHub}
+            />
+          </ErrorBoundary>
+
+          {/* Dialogs */}
+          <ProjectForm
+            open={showCreateForm}
+            onOpenChange={setShowCreateForm}
+            mode="create"
           />
-        </ErrorBoundary>
 
-        {/* Dialogs */}
-        <ProjectForm
-          open={showCreateForm}
-          onOpenChange={setShowCreateForm}
-          mode="create"
-        />
+          <ProjectForm
+            open={showEditForm}
+            onOpenChange={setShowEditForm}
+            project={selectedProject}
+            mode="edit"
+          />
 
-        <ProjectForm
-          open={showEditForm}
-          onOpenChange={setShowEditForm}
-          project={selectedProject}
-          mode="edit"
-        />
-
-        <BulkImportDialogue
-          open={showBulkImport}
-          onOpenChange={setShowBulkImport}
-        />
+          <BulkImportDialogue
+            open={showBulkImport}
+            onOpenChange={setShowBulkImport}
+          />
+        </main>
       </div>
     </div>
   );

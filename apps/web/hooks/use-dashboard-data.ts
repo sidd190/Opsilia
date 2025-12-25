@@ -1,5 +1,10 @@
 import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
-import { dashboardApi, type DashboardOverview, type ActivitySummary, type RecentActivity } from "@/lib/api/dashboard";
+import {
+  dashboardApi,
+  type DashboardOverview,
+  type ActivitySummary,
+  type RecentActivity,
+} from "@/lib/api/dashboard";
 import { useAuth } from "@/contexts/auth-context";
 import { queryKeys } from "@/lib/query-client";
 
@@ -67,17 +72,27 @@ export function useDashboardData(options?: {
     enabled: isAuthenticated,
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) => {
-      const totalFetched = allPages.reduce((sum, page) => sum + page.activities.length, 0);
-      return lastPage.activities.length === activitiesLimit ? totalFetched : undefined;
+      const totalFetched = allPages.reduce(
+        (sum, page) => sum + page.activities.length,
+        0,
+      );
+      return lastPage.activities.length === activitiesLimit
+        ? totalFetched
+        : undefined;
     },
     staleTime: 1 * 60 * 1000, // 1 minute
   });
 
   // Flatten activities from all pages
-  const recentActivities = activitiesData?.pages.flatMap(page => page.activities) ?? [];
+  const recentActivities =
+    activitiesData?.pages.flatMap((page) => page.activities) ?? [];
 
   const isLoading = overviewLoading || summaryLoading || activitiesLoading;
-  const error = overviewError?.message || summaryError?.message || activitiesError?.message || null;
+  const error =
+    overviewError?.message ||
+    summaryError?.message ||
+    activitiesError?.message ||
+    null;
 
   const refetch = () => {
     refetchOverview();

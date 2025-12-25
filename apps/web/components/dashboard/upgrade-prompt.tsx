@@ -27,10 +27,10 @@ export function UpgradePrompt({ platform, onUpgrade }: UpgradePromptProps) {
       ),
       benefits: [
         "Detailed commit analysis",
-        "Private repository access", 
+        "Private repository access",
         "Real-time activity tracking",
-        "Advanced code metrics"
-      ]
+        "Advanced code metrics",
+      ],
     },
     leetcode: {
       name: "LeetCode",
@@ -44,9 +44,9 @@ export function UpgradePrompt({ platform, onUpgrade }: UpgradePromptProps) {
         "Contest performance tracking",
         "Detailed solution analysis",
         "Progress visualization",
-        "Skill assessment"
-      ]
-    }
+        "Skill assessment",
+      ],
+    },
   };
 
   const config = platformConfig[platform];
@@ -55,14 +55,14 @@ export function UpgradePrompt({ platform, onUpgrade }: UpgradePromptProps) {
       bg: "bg-blue-900/20",
       border: "border-blue-500/30",
       icon: "text-blue-400",
-      button: "bg-blue-600 hover:bg-blue-700"
+      button: "bg-blue-600 hover:bg-blue-700",
     },
     orange: {
-      bg: "bg-orange-900/20", 
+      bg: "bg-orange-900/20",
       border: "border-orange-500/30",
       icon: "text-orange-400",
-      button: "bg-orange-600 hover:bg-orange-700"
-    }
+      button: "bg-orange-600 hover:bg-orange-700",
+    },
   };
 
   const colors = colorClasses[config.color as keyof typeof colorClasses];
@@ -72,7 +72,9 @@ export function UpgradePrompt({ platform, onUpgrade }: UpgradePromptProps) {
       <CardContent className="p-4">
         <div className="flex items-start justify-between">
           <div className="flex items-start gap-3">
-            <div className={`w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center ${colors.icon}`}>
+            <div
+              className={`w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center ${colors.icon}`}
+            >
               {config.icon}
             </div>
             <div className="flex-1">
@@ -84,9 +86,22 @@ export function UpgradePrompt({ platform, onUpgrade }: UpgradePromptProps) {
               </p>
               <ul className="space-y-1">
                 {config.benefits.map((benefit, index) => (
-                  <li key={index} className="flex items-center gap-2 text-xs text-gray-400">
-                    <svg className="w-3 h-3 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  <li
+                    key={index}
+                    className="flex items-center gap-2 text-xs text-gray-400"
+                  >
+                    <svg
+                      className="w-3 h-3 text-green-400"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M5 13l4 4L19 7"
+                      />
                     </svg>
                     {benefit}
                   </li>

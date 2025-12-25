@@ -7,15 +7,20 @@ export interface LeetCodeValidationResult {
 
 export class LeetCodeValidator {
   private static readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
-  private static cache = new Map<string, { result: LeetCodeValidationResult; timestamp: number }>();
+  private static cache = new Map<
+    string,
+    { result: LeetCodeValidationResult; timestamp: number }
+  >();
 
-  static async validateUsername(username: string): Promise<LeetCodeValidationResult> {
+  static async validateUsername(
+    username: string,
+  ): Promise<LeetCodeValidationResult> {
     if (!username || username.trim().length === 0) {
       return { isValid: false, error: "Username cannot be empty" };
     }
 
     const trimmedUsername = username.trim();
-    
+
     // Check cache first
     const cached = this.cache.get(trimmedUsername);
     if (cached && Date.now() - cached.timestamp < this.CACHE_DURATION) {
@@ -25,28 +30,32 @@ export class LeetCodeValidator {
     const startTime = Date.now();
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-      const response = await fetch(`${apiUrl}/validation/leetcode/${encodeURIComponent(trimmedUsername)}`, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
+      const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+      const response = await fetch(
+        `${apiUrl}/validation/leetcode/${encodeURIComponent(trimmedUsername)}`,
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+          },
         },
-      });
+      );
 
       const responseTime = Date.now() - startTime;
 
       if (!response.ok) {
-        const result = { 
-          isValid: false, 
+        const result = {
+          isValid: false,
           error: `HTTP ${response.status}: ${response.statusText}`,
-          responseTime 
+          responseTime,
         };
         this.cache.set(trimmedUsername, { result, timestamp: Date.now() });
         return result;
       }
 
       const data = await response.json();
-      
+
       // Add response time from frontend
       const result = {
         ...data,
@@ -55,27 +64,30 @@ export class LeetCodeValidator {
 
       // Cache the result
       this.cache.set(trimmedUsername, { result, timestamp: Date.now() });
-      
+
       return result;
     } catch (error: any) {
       const responseTime = Date.now() - startTime;
-      
+
       let errorMessage = "Validation failed";
       if (error.name === "AbortError") {
         errorMessage = "Request timeout";
-      } else if (error.message?.includes("fetch") || error.message?.includes("NetworkError")) {
+      } else if (
+        error.message?.includes("fetch") ||
+        error.message?.includes("NetworkError")
+      ) {
         errorMessage = "Network error - please check your connection";
       } else {
         errorMessage = error.message || "Unknown error";
       }
 
       const result = { isValid: false, error: errorMessage, responseTime };
-      
+
       // Don't cache network errors
       if (error.name !== "AbortError" && !error.message?.includes("fetch")) {
         this.cache.set(trimmedUsername, { result, timestamp: Date.now() });
       }
-      
+
       return result;
     }
   }
@@ -99,7 +111,10 @@ export class LeetCodeValidator {
     results: Array<{ username: string; result: LeetCodeValidationResult }>;
   }> {
     const startTime = Date.now();
-    const results: Array<{ username: string; result: LeetCodeValidationResult }> = [];
+    const results: Array<{
+      username: string;
+      result: LeetCodeValidationResult;
+    }> = [];
 
     for (const username of usernames) {
       const result = await this.validateUsername(username);
@@ -107,8 +122,8 @@ export class LeetCodeValidator {
     }
 
     const totalTime = Date.now() - startTime;
-    const successCount = results.filter(r => r.result.isValid).length;
-    
+    const successCount = results.filter((r) => r.result.isValid).length;
+
     return {
       totalTime,
       averageTime: totalTime / usernames.length,
