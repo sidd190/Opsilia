@@ -19,6 +19,7 @@ describe("UsernameService", () => {
       findUnique: jest.fn(),
       update: jest.fn(),
     },
+    $transaction: jest.fn(),
   };
 
   const mockValidationService = {
@@ -158,20 +159,34 @@ describe("UsernameService", () => {
         username: null,
         usernameSetAt: null,
         githubUsername: null,
+        emailVerified: true,
       };
 
-      mockPrismaService.user.findUnique
-        .mockResolvedValueOnce(mockUser) // First call for user lookup
-        .mockResolvedValueOnce(null); // Second call for availability check
-      mockValidationService.validateUsername.mockReturnValue({ valid: true });
-      mockPrismaService.user.update.mockResolvedValue({
-        ...mockUser,
-        username: "johndoe",
+      // Mock transaction client
+      const mockTx = {
+        user: {
+          findUnique: jest.fn().mockResolvedValue(null), // Availability check
+          update: jest.fn().mockResolvedValue({
+            ...mockUser,
+            username: "johndoe",
+          }),
+        },
+      };
+
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser); // User lookup
+      mockPrismaService.$transaction.mockImplementation(async (callback) => {
+        return callback(mockTx);
       });
+      mockValidationService.validateUsername.mockReturnValue({ valid: true });
 
-      await service.setUsername("user-1", "johndoe", UsernameSource.CUSTOM);
+      const result = await service.setUsername(
+        "user-1",
+        "johndoe",
+        UsernameSource.CUSTOM,
+      );
 
-      expect(mockPrismaService.user.update).toHaveBeenCalledWith({
+      expect(result).toBe("johndoe");
+      expect(mockTx.user.update).toHaveBeenCalledWith({
         where: { id: "user-1" },
         data: {
           username: "johndoe",
@@ -187,20 +202,35 @@ describe("UsernameService", () => {
         username: null,
         usernameSetAt: null,
         githubUsername: "githubuser",
+        githubId: "github-id-123",
+        emailVerified: true,
       };
 
-      mockPrismaService.user.findUnique
-        .mockResolvedValueOnce(mockUser) // First call for user lookup
-        .mockResolvedValueOnce(null); // Second call for availability check
-      mockValidationService.validateUsername.mockReturnValue({ valid: true });
-      mockPrismaService.user.update.mockResolvedValue({
-        ...mockUser,
-        username: "githubuser",
+      // Mock transaction client
+      const mockTx = {
+        user: {
+          findUnique: jest.fn().mockResolvedValue(null), // Availability check
+          update: jest.fn().mockResolvedValue({
+            ...mockUser,
+            username: "githubuser",
+          }),
+        },
+      };
+
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser); // User lookup
+      mockPrismaService.$transaction.mockImplementation(async (callback) => {
+        return callback(mockTx);
       });
+      mockValidationService.validateUsername.mockReturnValue({ valid: true });
 
-      await service.setUsername("user-1", undefined, UsernameSource.GITHUB);
+      const result = await service.setUsername(
+        "user-1",
+        undefined,
+        UsernameSource.GITHUB,
+      );
 
-      expect(mockPrismaService.user.update).toHaveBeenCalledWith({
+      expect(result).toBe("githubuser");
+      expect(mockTx.user.update).toHaveBeenCalledWith({
         where: { id: "user-1" },
         data: {
           username: "githubuser",
@@ -265,11 +295,21 @@ describe("UsernameService", () => {
         username: null,
         usernameSetAt: null,
         githubUsername: null,
+        emailVerified: true,
       };
 
-      mockPrismaService.user.findUnique
-        .mockResolvedValueOnce(mockUser) // First call for user lookup
-        .mockResolvedValueOnce({ id: "other-user" }); // Second call - username taken
+      // Mock transaction client
+      const mockTx = {
+        user: {
+          findUnique: jest.fn().mockResolvedValue({ id: "other-user" }), // Username taken
+          update: jest.fn(),
+        },
+      };
+
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser); // User lookup
+      mockPrismaService.$transaction.mockImplementation(async (callback) => {
+        return callback(mockTx);
+      });
       mockValidationService.validateUsername.mockReturnValue({ valid: true });
       mockValidationService.generateSuggestions.mockReturnValue([
         "johndoe1",

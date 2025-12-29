@@ -261,15 +261,29 @@ export default function EmailSettingsPage() {
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-foreground/70">
-                  {isGitHubConnected(user)
-                    ? "This email address is the default for GitHub notifications, such as replies to issues, pull requests, and similar activity."
-                    : user.googleId && isEmailVerified
-                      ? "This email address is verified through your Google account."
-                      : isEmailVerified
-                        ? "This email address is verified and can be used for account-related notifications."
-                        : "This email address needs to be verified."}
-                </p>
+                <>
+                  {(() => {
+                    if (isGitHubConnected(user)) {
+                      return (
+                        <p className="text-xs text-foreground/70">
+                          This email address is the default for GitHub notifications, such as replies to issues, pull requests, and similar activity.
+                        </p>
+                      );
+                    }
+                    if (isEmailVerified) {
+                      return (
+                        <p className="text-xs text-foreground/70">
+                          This email address is verified and can be used for account-related notifications.
+                        </p>
+                      );
+                    }
+                    return (
+                      <p className="text-xs text-foreground/70">
+                        This email address needs to be verified.
+                      </p>
+                    );
+                  })()}
+                </>
               )}
             </div>
           </div>

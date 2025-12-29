@@ -1,5 +1,11 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsOptional, IsString, IsEnum } from "class-validator";
+import {
+  IsOptional,
+  IsString,
+  IsEnum,
+  ValidateIf,
+  IsNotEmpty,
+} from "class-validator";
 
 export enum UsernameSourceDto {
   GITHUB = "github",
@@ -12,7 +18,10 @@ export class SetUsernameDto {
     example: "Luffy03",
     required: false,
   })
-  @IsOptional()
+  @ValidateIf((o) => o.source === UsernameSourceDto.CUSTOM || !o.source)
+  @IsNotEmpty({
+    message: "Username is required when source is 'custom'",
+  })
   @IsString()
   username?: string;
 

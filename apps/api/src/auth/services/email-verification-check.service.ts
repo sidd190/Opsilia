@@ -26,6 +26,7 @@ export class EmailVerificationCheckService {
   private async validateBaseEmailOwnership(
     existingUserId: string,
     oauthEmail: string,
+    provider: "google" | "github",
   ): Promise<{ id: string; email: string; emailVerified: boolean }> {
     const existingUser = await this.prisma.user.findUnique({
       where: { id: existingUserId },
@@ -33,7 +34,6 @@ export class EmailVerificationCheckService {
         id: true,
         email: true,
         emailVerified: true,
-        googleId: true,
         githubId: true,
       },
     });
@@ -60,7 +60,7 @@ export class EmailVerificationCheckService {
     // Check 2: Existing account email must be verified
     // SECURITY POLICY: Only GitHub OAuth users are trusted as verified
     // Google OAuth users must verify through our system (see google.strategy.ts)
-    const isGitHubOAuthUser = !!existingUser.githubId;
+    const isGitHubOAuthUser = provider === "github";
     const isEmailVerified = existingUser.emailVerified || isGitHubOAuthUser;
 
     if (!isEmailVerified) {
@@ -93,6 +93,7 @@ export class EmailVerificationCheckService {
     const existingUser = await this.validateBaseEmailOwnership(
       existingUserId,
       oauthEmail,
+      provider,
     );
 
     // Check 3: OAuth provider email verification
@@ -127,6 +128,7 @@ export class EmailVerificationCheckService {
     const existingUser = await this.validateBaseEmailOwnership(
       existingUserId,
       oauthEmail,
+      provider,
     );
 
     // Special handling for account merging:

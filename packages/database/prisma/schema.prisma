@@ -413,7 +413,10 @@ model UserActivity {
 
   createdAt DateTime @default(now())
 
-  @@unique([userId, platform, externalId]) // Prevent duplicates
+  // Note: Unique constraint for externalId is handled via partial unique index in database
+  // See migration: 20251229234015_fix_useractivity_unique_constraint
+  // This prevents duplicates when externalId IS NOT NULL
+  // For records without externalId, deduplication is handled at application level
   @@index([userId])
   @@index([platform])
   @@index([type])

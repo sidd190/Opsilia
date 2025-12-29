@@ -27,7 +27,13 @@ export default async function PublicProfilePage({ params }: PageProps) {
     return <PublicProfileView profile={profile} />;
   } catch (error) {
     // Only log unexpected errors, not 404s (which are handled by notFound())
-    if (error instanceof Error && !error.message.includes("404")) {
+    // Check for status property instead of string matching
+    if (
+      error &&
+      typeof error === "object" &&
+      "status" in error &&
+      error.status !== 404
+    ) {
       console.error("Error fetching public profile:", error);
     }
     notFound();

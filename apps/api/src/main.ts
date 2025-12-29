@@ -20,7 +20,14 @@ async function bootstrap() {
   );
 
   // Cookie parser for OAuth intent tracking
-  app.use(cookieParser());
+  // Use signed cookies to prevent tampering
+  const cookieSecret = process.env.COOKIE_SECRET;
+  if (!cookieSecret) {
+    console.warn(
+      "WARNING: COOKIE_SECRET not set. OAuth intent cookies will be unsigned and vulnerable to tampering.",
+    );
+  }
+  app.use(cookieParser(cookieSecret));
 
   // Global prefix
   app.setGlobalPrefix("api");

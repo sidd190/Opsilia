@@ -13,11 +13,11 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiQuery,
 } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { UsernameService } from "./services/username.service";
 import { SetUsernameDto, UsernameSourceDto } from "./dto/set-username.dto";
+import { CheckUsernameDto } from "./dto/check-username.dto";
 
 @ApiTags("username")
 @Controller("users/username")
@@ -43,14 +43,15 @@ export class UsernameController {
         ? ("GITHUB" as "GITHUB" | "CUSTOM")
         : ("CUSTOM" as "GITHUB" | "CUSTOM");
 
-    await this.usernameService.setUsername(userId, username, prismaSource);
+    const savedUsername = await this.usernameService.setUsername(
+      userId,
+      username,
+      prismaSource,
+    );
 
     return {
       success: true,
-      username:
-        source === UsernameSourceDto.GITHUB
-          ? req.user.githubUsername?.toLowerCase()
-          : username?.toLowerCase(),
+      username: savedUsername,
       source,
       message: "Username set successfully",
     };
@@ -58,16 +59,10 @@ export class UsernameController {
 
   @Get("check")
   @ApiOperation({ summary: "Check username availability" })
-  @ApiQuery({
-    name: "username",
-    required: true,
-    type: String,
-    description: "Username to check",
-    example: "Luffy03",
-  })
   @ApiResponse({ status: 200, description: "Availability check result" })
-  async checkAvailability(@Query("username") username: string) {
-    return this.usernameService.checkAvailability(username);
+  @ApiResponse({ status: 400, description: "Invalid username format" })
+  async checkAvailability(@Query() query: CheckUsernameDto) {
+    return this.usernameService.checkAvailability(query.username);
   }
 
   @Get("status")

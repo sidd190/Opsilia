@@ -142,12 +142,15 @@ export default function AccountSettingsPage() {
                         onClick={async () => {
                           setIsSettingUsername(true);
                           try {
-                            await usernameApi.setUsername(undefined, "github");
+                            const result = await usernameApi.setUsername(
+                              undefined,
+                              "github",
+                            );
+                            await refreshUser();
                             toast({
                               title: "Username set",
-                              description: `Your username is now: ${user.githubUsername?.toLowerCase()}`,
+                              description: `Your username is now: ${result.username}`,
                             });
-                            await refreshUser();
                           } catch (error: any) {
                             const errorMessage =
                               error.response?.data?.message ||
@@ -232,16 +235,16 @@ export default function AccountSettingsPage() {
                               return;
                             }
 
-                            await usernameApi.setUsername(
+                            const result = await usernameApi.setUsername(
                               customUsername.trim(),
                               "custom",
                             );
-                            toast({
-                              title: "Username set",
-                              description: `Your username is now: ${customUsername.trim()}`,
-                            });
                             setCustomUsername("");
                             await refreshUser();
+                            toast({
+                              title: "Username set",
+                              description: `Your username is now: ${result.username}`,
+                            });
                           } catch (error: any) {
                             const errorMessage =
                               error.response?.data?.message ||

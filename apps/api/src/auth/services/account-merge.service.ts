@@ -76,8 +76,9 @@ export class AccountMergeService {
 
     // 2. Verify user consent
     if (!confirmed) {
+      // Privacy: User ID masked in application logs (PII under GDPR/CCPA)
       this.logger.warn(
-        `Merge attempt without confirmation for user ${tokenData.existingUserId}`,
+        `Merge attempt without confirmation for user ${maskUserId(tokenData.existingUserId)}`,
       );
       throw new BadRequestException("Merge not confirmed by user");
     }
@@ -96,8 +97,9 @@ export class AccountMergeService {
     });
 
     if (!existingUser) {
+      // Privacy: User ID masked in application logs (PII under GDPR/CCPA)
       this.logger.warn(
-        `Merge failed: Existing account not found: ${tokenData.existingUserId}`,
+        `Merge failed: Existing account not found: ${maskUserId(tokenData.existingUserId)}`,
       );
       throw new NotFoundException("Existing account not found");
     }
@@ -105,8 +107,9 @@ export class AccountMergeService {
     // 4. Explicit verification checks before merge
     // Check 1: Existing account email must be verified
     if (!existingUser.emailVerified) {
+      // Privacy: User ID masked in application logs (PII under GDPR/CCPA)
       this.logger.warn(
-        `Merge blocked: Existing account email not verified. User: ${existingUser.id}`,
+        `Merge blocked: Existing account email not verified. User: ${maskUserId(existingUser.id)}`,
       );
       await this.auditService.logAccountMerge(MergeAction.MERGE_FAILED, {
         existingAccountId: existingUser.id,
@@ -129,8 +132,9 @@ export class AccountMergeService {
       existingUser.email.toLowerCase() !==
       tokenData.providerData.email.toLowerCase()
     ) {
+      // Privacy: User ID masked in application logs (PII under GDPR/CCPA)
       this.logger.warn(
-        `Merge blocked: Email mismatch. User: ${existingUser.id}, Provider: ${tokenData.newProvider}`,
+        `Merge blocked: Email mismatch. User: ${maskUserId(existingUser.id)}, Provider: ${tokenData.newProvider}`,
       );
       await this.auditService.logAccountMerge(MergeAction.MERGE_FAILED, {
         existingAccountId: existingUser.id,
@@ -180,8 +184,9 @@ export class AccountMergeService {
       throw error;
     }
 
+    // Privacy: User ID masked in application logs (PII under GDPR/CCPA)
     this.logger.log(
-      `All verification checks passed for merge: User ${existingUser.id}, ` +
+      `All verification checks passed for merge: User ${maskUserId(existingUser.id)}, ` +
         `Provider: ${tokenData.newProvider}, Provider Email Verified: ${providerEmailVerified ?? "unknown"}`,
     );
 
@@ -238,8 +243,9 @@ export class AccountMergeService {
           const providerId =
             tokenData.newProvider === "google" ? "googleId" : "githubId";
           if (fullExistingUser[providerId]) {
+            // Privacy: User ID masked in application logs (PII under GDPR/CCPA)
             this.logger.warn(
-              `Provider ${tokenData.newProvider} already linked to user ${fullExistingUser.id}`,
+              `Provider ${tokenData.newProvider} already linked to user ${maskUserId(fullExistingUser.id)}`,
             );
             throw new BadRequestException(
               `Provider ${tokenData.newProvider} is already linked to this account`,

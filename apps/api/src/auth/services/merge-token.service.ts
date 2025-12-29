@@ -67,10 +67,10 @@ export class MergeTokenService {
         JSON.stringify(tokenData),
       );
 
-      // DEBUG: Full IP logged (DEBUG level typically disabled in production)
-      // Privacy: Full IP stored in token data for security verification
+      // Privacy: User ID and IP addresses masked in application logs (PII under GDPR/CCPA)
+      // Full IPs are stored in token data for security verification
       this.logger.debug(
-        `Generated merge token for user ${maskUserId(existingUserId)}, provider ${newProvider}, IP: ${normalizedIp} (original: ${ipAddress})`,
+        `Generated merge token for user ${maskUserId(existingUserId)}, provider ${newProvider}, IP: ${maskIpAddress(normalizedIp)} (original: ${maskIpAddress(ipAddress)})`,
       );
 
       return token;

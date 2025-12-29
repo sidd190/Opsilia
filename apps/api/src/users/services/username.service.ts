@@ -7,6 +7,7 @@ import {
 import { PrismaService } from "../../database/prisma.service";
 import { UsernameValidationService } from "./username-validation.service";
 import { UsernameSource } from "@prisma/client";
+import { PrismaClientKnownRequestError } from "@prisma/client/runtime/library";
 
 @Injectable()
 export class UsernameService {
@@ -76,7 +77,7 @@ export class UsernameService {
     userId: string,
     username: string | undefined,
     source: UsernameSource,
-  ): Promise<void> {
+  ): Promise<string> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
     });
@@ -128,29 +129,62 @@ export class UsernameService {
       throw new BadRequestException(validation.error);
     }
 
-    // Check availability
-    const exists = await this.prisma.user.findUnique({
-      where: { username: finalUsername },
-    });
+    // Use transaction to ensure atomicity and prevent race conditions
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        // Check availability within transaction
+        const exists = await tx.user.findUnique({
+          where: { username: finalUsername },
+        });
 
-    if (exists && exists.id !== userId) {
-      const suggestions =
-        this.validationService.generateSuggestions(finalUsername);
-      throw new ConflictException({
-        message: "Username already taken",
-        suggestions,
+        if (exists && exists.id !== userId) {
+          const suggestions =
+            this.validationService.generateSuggestions(finalUsername);
+          throw new ConflictException({
+            message: "Username already taken",
+            suggestions,
+          });
+        }
+
+        // Set username (immutable after this) - atomic within transaction
+        await tx.user.update({
+          where: { id: userId },
+          data: {
+            username: finalUsername,
+            usernameSource: source,
+            usernameSetAt: new Date(),
+          },
+        });
       });
+    } catch (error) {
+      // Re-throw ConflictException from availability check
+      if (error instanceof ConflictException) {
+        throw error;
+      }
+
+      // Handle unique constraint violation from race condition (P2002)
+      if (
+        error instanceof PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        // Check if it's a username constraint violation
+        const meta = error.meta as { target?: string[] } | undefined;
+        if (meta?.target?.includes("username")) {
+          const suggestions =
+            this.validationService.generateSuggestions(finalUsername);
+          throw new ConflictException({
+            message: "Username already taken",
+            suggestions,
+          });
+        }
+      }
+
+      // Re-throw other errors
+      throw error;
     }
 
-    // Set username (immutable after this)
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        username: finalUsername,
-        usernameSource: source,
-        usernameSetAt: new Date(),
-      },
-    });
+    // Return the username that was actually saved
+    return finalUsername;
   }
 
   async findByUsername(username: string) {

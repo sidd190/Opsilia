@@ -43,6 +43,10 @@ export class UsernameValidationService {
     valid: boolean;
     error?: string;
   } {
+    if (!username) {
+      return { valid: false, error: "Username is required" };
+    }
+
     const lower = username.toLowerCase();
 
     // Length check
@@ -93,18 +97,40 @@ export class UsernameValidationService {
   }
 
   generateSuggestions(takenUsername: string): string[] {
+    if (!takenUsername) {
+      return [];
+    }
+
     const suggestions: string[] = [];
-    const base = takenUsername.toLowerCase();
+    let base = takenUsername.toLowerCase();
+
+    // Sanitize base: remove trailing special chars and trim to 18 chars max
+    // (leaving room for at least 2-digit suffix)
+    base = base.replace(/[-_]+$/, "").slice(0, 18);
 
     // Add numbers
     for (let i = 1; i <= 5; i++) {
-      suggestions.push(`${base}${i}`);
+      const suggestion = `${base}${i}`;
+      const validation = this.validateUsername(suggestion);
+      if (validation.valid) {
+        suggestions.push(suggestion);
+      }
+      if (suggestions.length >= 3) break;
     }
 
-    // Add random suffix
-    const random = Math.floor(Math.random() * 1000);
-    suggestions.push(`${base}${random}`);
+    // Add random suffix if we don't have 3 suggestions yet
+    let attempts = 0;
+    const maxAttempts = 20; // Prevent infinite loop
+    while (suggestions.length < 3 && attempts < maxAttempts) {
+      attempts++;
+      const random = Math.floor(Math.random() * 1000);
+      const suggestion = `${base}${random}`;
+      const validation = this.validateUsername(suggestion);
+      if (validation.valid && !suggestions.includes(suggestion)) {
+        suggestions.push(suggestion);
+      }
+    }
 
-    return suggestions.slice(0, 3);
+    return suggestions;
   }
 }
