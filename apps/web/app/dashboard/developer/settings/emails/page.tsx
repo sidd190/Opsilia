@@ -266,14 +266,17 @@ export default function EmailSettingsPage() {
                     if (isGitHubConnected(user)) {
                       return (
                         <p className="text-xs text-foreground/70">
-                          This email address is the default for GitHub notifications, such as replies to issues, pull requests, and similar activity.
+                          This email address is the default for GitHub
+                          notifications, such as replies to issues, pull
+                          requests, and similar activity.
                         </p>
                       );
                     }
                     if (isEmailVerified) {
                       return (
                         <p className="text-xs text-foreground/70">
-                          This email address is verified and can be used for account-related notifications.
+                          This email address is verified and can be used for
+                          account-related notifications.
                         </p>
                       );
                     }

@@ -23,9 +23,12 @@ async function bootstrap() {
   // Use signed cookies to prevent tampering
   const cookieSecret = process.env.COOKIE_SECRET;
   if (!cookieSecret) {
-    console.warn(
-      "WARNING: COOKIE_SECRET not set. OAuth intent cookies will be unsigned and vulnerable to tampering.",
-    );
+    const message =
+      "COOKIE_SECRET not set. OAuth intent cookies will be unsigned and vulnerable to tampering.";
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(`FATAL: ${message}`);
+    }
+    console.warn(`WARNING: ${message}`);
   }
   app.use(cookieParser(cookieSecret));
 

@@ -26,7 +26,7 @@ function isValidIPv4Octets(parts: string[]): boolean {
   for (const part of parts) {
     // Trim whitespace
     const trimmed = part.trim();
-    
+
     // Check if part is numeric (handles empty strings and non-numeric)
     const num = Number.parseInt(trimmed, 10);
     if (Number.isNaN(num)) {
@@ -77,8 +77,13 @@ function expandIPv6(ipAddress: string): string[] | null {
 
   // Handle compression
   // Count groups before and after compression
-  const beforeCompression = parts.slice(0, compressionIndex);
-  const afterCompression = parts.slice(compressionIndex + 1);
+  // Filter out empty strings that occur when :: is at start/end
+  const beforeCompression = parts
+    .slice(0, compressionIndex)
+    .filter((p) => p !== "");
+  const afterCompression = parts
+    .slice(compressionIndex + 1)
+    .filter((p) => p !== "");
 
   // Calculate how many zero groups to insert
   const totalGroups = beforeCompression.length + afterCompression.length;

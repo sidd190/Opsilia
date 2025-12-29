@@ -416,7 +416,12 @@ model UserActivity {
   // Note: Unique constraint for externalId is handled via partial unique index in database
   // See migration: 20251229234015_fix_useractivity_unique_constraint
   // This prevents duplicates when externalId IS NOT NULL
-  // For records without externalId, deduplication is handled at application level
+  // 
+  // For records without externalId, deduplication is handled at application level:
+  // - Primary location: apps/workers/src/services/activity-tracker.ts (saveActivityToDatabase)
+  // - Batch location: apps/workers/src/services/batch-database.service.ts (processBatchActivitiesOnShard)
+  // WARNING: No database-level enforcement for NULL externalId records.
+  // Application code must implement deduplication logic to prevent duplicates.
   @@index([userId])
   @@index([platform])
   @@index([type])

@@ -71,4 +71,3 @@ export class UsernameParamDto {
   @IsValidUsername()
   username: string;
 }
-

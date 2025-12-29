@@ -190,6 +190,18 @@ export class ActivityTrackerService {
     }
   }
 
+  /**
+   * Save activity to database with deduplication handling.
+   *
+   * DEDUPLICATION STRATEGY:
+   * - Activities WITH externalId: Database-level protection via partial unique index
+   *   (see migration: 20251229234015_fix_useractivity_unique_constraint)
+   * - Activities WITHOUT externalId: Currently relies on P2002 error handling
+   *   TODO: Add explicit deduplication check before insert for NULL externalId records
+   *   See USERACTIVITY_DEDUPLICATION_GUIDE.md for recommended implementation
+   *
+   * @param activity - Activity to save
+   */
   private async saveActivityToDatabase(
     activity: DetailedActivity,
   ): Promise<void> {
@@ -214,6 +226,8 @@ export class ActivityTrackerService {
       });
     } catch (error: any) {
       // Handle duplicate key errors gracefully
+      // Note: P2002 only catches duplicates for records WITH externalId (partial unique index)
+      // Records WITHOUT externalId can still be duplicated - see TODO above
       if (error.code === "P2002") {
         logger.warn(`Duplicate activity ID ${activity.id}, skipping save`);
         return;

@@ -334,8 +334,8 @@ export class AuthController {
     } catch (error) {
       this.logger.error("Google OAuth callback error", error);
 
-      // Clear the intent cookie on error
-      res.clearCookie(this.OAUTH_INTENT_COOKIE);
+      // Clear the intent cookie on error (must match original cookie options)
+      res.clearCookie(this.OAUTH_INTENT_COOKIE, this.OAUTH_COOKIE_CONFIG);
 
       // Handle account not found from login page
       if (
@@ -403,8 +403,8 @@ export class AuthController {
       if (error) {
         this.logger.warn(`GitHub OAuth error: ${error} - ${errorDescription}`);
 
-        // Clear the intent cookie on error
-        res.clearCookie(this.OAUTH_INTENT_COOKIE);
+        // Clear the intent cookie on error (must match original cookie options)
+        res.clearCookie(this.OAUTH_INTENT_COOKIE, this.OAUTH_COOKIE_CONFIG);
 
         if (error === "access_denied") {
           return res.redirect(
@@ -425,7 +425,7 @@ export class AuthController {
 
       if (!req.user) {
         this.logger.error("GitHub OAuth callback: No user data received");
-        res.clearCookie(this.OAUTH_INTENT_COOKIE);
+        res.clearCookie(this.OAUTH_INTENT_COOKIE, this.OAUTH_COOKIE_CONFIG);
         return res.redirect(
           this.buildErrorUrl(
             "no_user",
@@ -435,8 +435,11 @@ export class AuthController {
       }
 
       const ipAddress = this.extractIpAddress(req);
-      // Validate intent from cookie to prevent injection
-      const rawIntent = req.cookies?.[this.OAUTH_INTENT_COOKIE];
+      // Validate intent from signed cookie to prevent injection/tampering
+      // Signed cookies are in req.signedCookies; if tampered, they won't appear there
+      const rawIntent =
+        req.signedCookies?.[this.OAUTH_INTENT_COOKIE] ||
+        req.cookies?.[this.OAUTH_INTENT_COOKIE]; // Fallback for unsigned (dev)
       const intent = this.validateIntent(rawIntent);
 
       // Clear the intent cookie (must match original cookie options)
@@ -457,8 +460,8 @@ export class AuthController {
     } catch (error) {
       this.logger.error("GitHub OAuth callback error", error);
 
-      // Clear the intent cookie on error
-      res.clearCookie(this.OAUTH_INTENT_COOKIE);
+      // Clear the intent cookie on error (must match original cookie options)
+      res.clearCookie(this.OAUTH_INTENT_COOKIE, this.OAUTH_COOKIE_CONFIG);
 
       // Handle account not found from login page
       if (

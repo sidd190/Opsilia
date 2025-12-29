@@ -140,16 +140,18 @@ export const profileApi = {
           return null;
         }
         // Create error with status information
-        const error = new Error(`Failed to fetch profile: ${response.statusText}`);
+        const error = new Error(
+          `Failed to fetch profile: ${response.statusText}`,
+        );
         (error as any).status = response.status;
         throw error;
       }
 
-      return response.json();
+      return await response.json();
     } catch (error) {
       // Re-throw with status if it's a fetch error
       if (error instanceof Error && !("status" in error)) {
-        // Network or other fetch errors
+        // Network or other fetch errors (including JSON parsing errors)
         (error as any).status = 0; // 0 indicates network error
       }
       throw error;

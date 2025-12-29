@@ -28,4 +28,3 @@ export class CheckUsernameDto {
   })
   username: string;
 }
-
