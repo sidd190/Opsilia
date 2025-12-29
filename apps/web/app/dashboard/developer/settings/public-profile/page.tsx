@@ -8,7 +8,6 @@ import { ProfilePictureEditor } from "@/components/settings/profile-picture-edit
 import { storageApi } from "@/lib/api/storage";
 import { profileApi } from "@/lib/api/profile";
 import { useToast } from "@repo/ui";
-import { useUnsavedChanges } from "@/contexts/unsaved-changes-context";
 import type { User } from "@repo/types";
 
 // ExtendedUser interface removed - not used
@@ -27,20 +26,26 @@ const getJobSeekingStatusDisplay = (value: string | undefined): string => {
 export default function PublicProfileSettingsPage() {
   const { user, updateUser } = useAuth();
   const { toast } = useToast();
-  const { setHasUnsavedChanges } = useUnsavedChanges();
+  const [isUploadingResume, setIsUploadingResume] = useState(false);
+  const [selectedResumeFile, setSelectedResumeFile] = useState<File | null>(
+    null,
+  );
+  const isMountedRef = useRef(true);
+
   const {
     formData,
     setFormData,
     hasPublicProfileChanges,
-    hasDeveloperProfileChanges,
+    hasDeveloperProfileChanges: hasDeveloperProfileChangesBase,
     handleSave,
     handleCancel,
     isSaving,
     markResumeUploaded,
   } = useProfileSettings(user);
 
-  const [isUploadingResume, setIsUploadingResume] = useState(false);
-  const isMountedRef = useRef(true);
+  // Include selected resume file in change detection
+  const hasDeveloperProfileChanges =
+    hasDeveloperProfileChangesBase || !!selectedResumeFile;
 
   // Track component mount status
   useEffect(() => {
@@ -48,77 +53,6 @@ export default function PublicProfileSettingsPage() {
       isMountedRef.current = false;
     };
   }, []);
-
-  // Update unsaved changes context
-  useEffect(() => {
-    setHasUnsavedChanges(hasPublicProfileChanges || hasDeveloperProfileChanges);
-  }, [
-    hasPublicProfileChanges,
-    hasDeveloperProfileChanges,
-    setHasUnsavedChanges,
-  ]);
-
-  // Listen for save event from navigation warning
-  useEffect(() => {
-    const handleSaveEvent = async () => {
-      try {
-        // Save both profiles if they have changes, but suppress individual toasts
-        const saves: Promise<void>[] = [];
-
-        if (hasPublicProfileChanges) {
-          saves.push(handleSave("public", true)); // Suppress toast
-        }
-        if (hasDeveloperProfileChanges) {
-          saves.push(handleSave("developer", true)); // Suppress toast
-        }
-
-        // Wait for all saves to complete
-        if (saves.length > 0) {
-          await Promise.all(saves);
-          // Show a single success message
-          toast({
-            title: "Changes saved",
-            description: "Your changes have been saved successfully.",
-          });
-        }
-
-        // Dispatch completion event so navigation can proceed
-        window.dispatchEvent(new CustomEvent("save-unsaved-changes-complete"));
-      } catch (error) {
-        console.error("Error saving changes:", error);
-        toast({
-          title: "Error",
-          description: "Failed to save changes. Please try again.",
-          variant: "error",
-        });
-        // Still dispatch completion event even on error so UI doesn't hang
-        window.dispatchEvent(new CustomEvent("save-unsaved-changes-complete"));
-      }
-    };
-
-    const handleDiscardEvent = () => {
-      // Reset both profiles to discard unsaved changes
-      if (hasPublicProfileChanges) {
-        handleCancel("public");
-      }
-      if (hasDeveloperProfileChanges) {
-        handleCancel("developer");
-      }
-    };
-
-    window.addEventListener("save-unsaved-changes", handleSaveEvent);
-    window.addEventListener("discard-unsaved-changes", handleDiscardEvent);
-    return () => {
-      window.removeEventListener("save-unsaved-changes", handleSaveEvent);
-      window.removeEventListener("discard-unsaved-changes", handleDiscardEvent);
-    };
-  }, [
-    hasPublicProfileChanges,
-    hasDeveloperProfileChanges,
-    handleSave,
-    handleCancel,
-    toast,
-  ]);
 
   const handlePronounsChange = (value: string) => {
     if (value === "custom") {
@@ -586,6 +520,7 @@ export default function PublicProfileSettingsPage() {
                       size="sm"
                       onClick={() => {
                         setFormData({ ...formData, resumeUrl: "" });
+                        setSelectedResumeFile(null);
                       }}
                       className="h-8 px-3 text-xs border-border bg-muted/50 hover:bg-muted"
                     >
@@ -593,13 +528,44 @@ export default function PublicProfileSettingsPage() {
                     </Button>
                   </div>
                 </div>
+              ) : selectedResumeFile ? (
+                <div className="flex items-center gap-3 p-3 rounded-md border border-border bg-muted/30 dark:bg-gray-800/30">
+                  <svg
+                    className="w-5 h-5 text-muted-foreground flex-shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
+                    />
+                  </svg>
+                  <span className="flex-1 text-sm text-foreground truncate">
+                    {selectedResumeFile.name} (
+                    {(selectedResumeFile.size / 1024 / 1024).toFixed(2)} MB)
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedResumeFile(null);
+                    }}
+                    className="h-8 px-3 text-xs border-border bg-muted/50 hover:bg-muted"
+                  >
+                    Remove
+                  </Button>
+                </div>
               ) : (
                 <div className="flex items-center gap-3">
                   <input
                     type="file"
                     id="resume"
                     accept=".pdf,.doc,.docx"
-                    onChange={async (e) => {
+                    onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
 
@@ -610,96 +576,39 @@ export default function PublicProfileSettingsPage() {
                           description: "Resume must be 5MB or smaller.",
                           variant: "error",
                         });
-                        return;
-                      }
-
-                      setIsUploadingResume(true);
-                      try {
-                        const response = await storageApi.uploadDocument(
-                          file,
-                          "resumes",
-                        );
-                        const resumeUrl = response?.url;
-
-                        if (!resumeUrl) {
-                          throw new Error("Upload response missing URL");
-                        }
-
-                        // Mark that we just uploaded a resume to prevent useEffect from overwriting
-                        markResumeUploaded();
-
-                        // Update formData immediately
-                        setFormData((prev) => ({
-                          ...prev,
-                          resumeUrl: resumeUrl,
-                        }));
-
-                        // Auto-save the resume URL to the database
-                        try {
-                          await profileApi.updateProfile({
-                            resumeUrl: resumeUrl,
-                          });
-
-                          // Update user context after successful save
-                          if (user) {
-                            updateUser({
-                              developerProfile: {
-                                ...(user as any)?.developerProfile,
-                                resume: resumeUrl,
-                              },
-                            } as any);
-                          }
-
-                          toast({
-                            title: "Resume uploaded",
-                            description:
-                              "Your resume has been uploaded and saved successfully.",
-                          });
-                        } catch (saveError) {
-                          console.error(
-                            "Failed to save resume URL:",
-                            saveError,
-                          );
-                          // Still update the UI even if save fails
-                          if (user) {
-                            updateUser({
-                              developerProfile: {
-                                ...(user as any)?.developerProfile,
-                                resume: resumeUrl,
-                              },
-                            } as any);
-                          }
-                          toast({
-                            title: "Resume uploaded",
-                            description:
-                              "Your resume has been uploaded. Please save your profile to persist the change.",
-                            variant: "warning",
-                          });
-                        }
-                      } catch (error: unknown) {
-                        console.error("Resume upload error:", error);
-                        if (isMountedRef.current) {
-                          const axiosError = error as {
-                            response?: { data?: { message?: string } };
-                            message?: string;
-                          };
-                          const errorMessage =
-                            axiosError?.response?.data?.message ||
-                            axiosError?.message ||
-                            "Failed to upload resume. Please try again.";
-                          toast({
-                            title: "Upload failed",
-                            description: errorMessage,
-                            variant: "error",
-                          });
-                        }
-                      } finally {
-                        // Always reset uploading state, even if component unmounted
-                        setIsUploadingResume(false);
                         // Reset file input
                         if (e.target) {
                           e.target.value = "";
                         }
+                        return;
+                      }
+
+                      // Validate file type
+                      const validTypes = [
+                        "application/pdf",
+                        "application/msword",
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                      ];
+                      if (!validTypes.includes(file.type)) {
+                        toast({
+                          title: "Invalid file type",
+                          description:
+                            "Please upload a PDF, DOC, or DOCX file.",
+                          variant: "error",
+                        });
+                        // Reset file input
+                        if (e.target) {
+                          e.target.value = "";
+                        }
+                        return;
+                      }
+
+                      // Store file for upload when user clicks "Save changes"
+                      setSelectedResumeFile(file);
+
+                      // Reset file input
+                      if (e.target) {
+                        e.target.value = "";
                       }
                     }}
                     disabled={isUploadingResume}
@@ -814,15 +723,65 @@ export default function PublicProfileSettingsPage() {
             <div className="pt-2 flex gap-3">
               <Button
                 type="button"
-                onClick={() => handleSave("developer")}
-                disabled={isSaving}
+                onClick={async () => {
+                  // Clear selected file immediately to prevent duplicate "Save changes" button
+                  const fileToUpload = selectedResumeFile;
+                  setSelectedResumeFile(null);
+
+                  // Show loader if there's a file to upload
+                  if (fileToUpload) {
+                    setIsUploadingResume(true);
+                  }
+
+                  try {
+                    await handleSave("developer", false, fileToUpload);
+                  } catch (error) {
+                    // If save fails, restore the selected file so user can retry
+                    if (fileToUpload) {
+                      setSelectedResumeFile(fileToUpload);
+                    }
+                    // Error already handled in handleSave
+                  } finally {
+                    setIsUploadingResume(false);
+                  }
+                }}
+                disabled={isSaving || isUploadingResume}
                 className="px-4 bg-[#00AA00] text-foreground hover:bg-[#00CC00] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isSaving ? "Saving..." : "Save changes"}
+                {isSaving || isUploadingResume ? (
+                  <span className="flex items-center gap-2">
+                    <svg
+                      className="animate-spin h-4 w-4"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        className="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                      ></circle>
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                      ></path>
+                    </svg>
+                    {isUploadingResume ? "Uploading..." : "Saving..."}
+                  </span>
+                ) : (
+                  "Save changes"
+                )}
               </Button>
               <Button
                 type="button"
-                onClick={() => handleCancel("developer")}
+                onClick={() => {
+                  handleCancel("developer");
+                  setSelectedResumeFile(null);
+                }}
                 disabled={isSaving}
                 variant="outline"
                 className="text-foreground border-border hover:bg-white hover:text-black disabled:opacity-50 disabled:cursor-not-allowed"

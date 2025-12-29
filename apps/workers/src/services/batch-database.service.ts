@@ -238,6 +238,18 @@ export class BatchDatabaseService {
     }
   }
 
+  /**
+   * Process batch activities on a database shard.
+   *
+   * DEDUPLICATION NOTE:
+   * - skipDuplicates: true only prevents duplicates for records WITH externalId
+   *   (protected by partial unique index in database)
+   * - Records WITHOUT externalId can still be duplicated in batch operations
+   *   See USERACTIVITY_DEDUPLICATION_GUIDE.md for details
+   *
+   * @param shard - Prisma client for the shard
+   * @param activities - Batch of activities to insert
+   */
   private async processBatchActivitiesOnShard(
     shard: PrismaClient,
     activities: BatchActivity[],
@@ -260,7 +272,7 @@ export class BatchDatabaseService {
         externalId: activity.externalId,
         createdAt: new Date(),
       })),
-      skipDuplicates: true,
+      skipDuplicates: true, // Only works for unique constraints (externalId IS NOT NULL)
     });
   }
 

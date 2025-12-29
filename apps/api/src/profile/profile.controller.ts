@@ -14,9 +14,15 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { Public } from "../auth/decorators/public.decorator";
 import { ProfileService } from "./profile.service";
-import { CreateProfileDto, UpdateTargetRolesDto } from "./dto";
+import {
+  CreateProfileDto,
+  UpdateTargetRolesDto,
+  UsernameParamDto,
+} from "./dto";
 
 @ApiTags("profile")
 @Controller("profile")
@@ -24,6 +30,24 @@ import { CreateProfileDto, UpdateTargetRolesDto } from "./dto";
 @ApiBearerAuth()
 export class ProfileController {
   constructor(private readonly profileService: ProfileService) {}
+
+  @Get("public/:username")
+  @Public()
+  @Throttle({ default: { limit: 60, ttl: 60000 } }) // 60 requests per minute for public endpoint
+  @ApiOperation({ summary: "Get public profile by username" })
+  @ApiResponse({
+    status: 200,
+    description: "Profile retrieved successfully",
+  })
+  @ApiResponse({ status: 400, description: "Invalid username format" })
+  @ApiResponse({ status: 404, description: "Profile not found" })
+  async getPublicProfileByUsername(@Param() params: UsernameParamDto) {
+    // Username is validated by DTO (length, format, etc.)
+    // Privacy: Service method only returns public data (no email, respects privacy settings)
+    return this.profileService.getPublicProfileByUsername(
+      params.username.toLowerCase(),
+    );
+  }
 
   @Get("me")
   @ApiOperation({ summary: "Get my profile" })

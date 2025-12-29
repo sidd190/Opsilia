@@ -242,47 +242,4 @@ export const authApi = {
     }>("/auth/verification-status");
     return response.data;
   },
-
-  /**
-   * Initiate email change process
-   *
-   * @param newEmail - New email address to change to
-   * @returns Token and success message
-   * @throws Error if email invalid or already exists
-   *
-   * @example
-   * ```typescript
-   * await authApi.initiateEmailChange("newemail@example.com");
-   * ```
-   */
-  async initiateEmailChange(newEmail: string): Promise<{
-    token: string;
-    message: string;
-  }> {
-    const response = await apiClient.post<{
-      token: string;
-      message: string;
-    }>("/auth/change-email", { newEmail });
-    return response.data;
-  },
-
-  /**
-   * Confirm email change with token
-   *
-   * @param token - Email change token from verification email
-   * @returns Success message
-   * @throws Error if token invalid/expired
-   *
-   * @example
-   * ```typescript
-   * await authApi.confirmEmailChange(token);
-   * ```
-   */
-  async confirmEmailChange(token: string): Promise<{ message: string }> {
-    const response = await apiClient.post<{ message: string }>(
-      "/auth/confirm-email-change",
-      { token },
-    );
-    return response.data;
-  },
 };

@@ -18,6 +18,7 @@ export interface User {
   pronouns?: string;
   twitter?: string;
   linkedin?: string;
+  username?: string;
   emailVerified: boolean;
   isActive: boolean;
   createdAt: Date;

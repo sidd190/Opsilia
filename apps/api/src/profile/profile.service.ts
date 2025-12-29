@@ -229,6 +229,54 @@ export class ProfileService {
     return updated;
   }
 
+  async getPublicProfileByUsername(username: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { username: username.toLowerCase() },
+      include: {
+        developerProfile: true,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+
+    // Check if profile is public
+    if (user.developerProfile && !user.developerProfile.isPublicProfile) {
+      throw new NotFoundException("Profile not found"); // Don't reveal existence
+    }
+
+    // Return public data only
+    return {
+      id: user.id,
+      username: user.username,
+      name: user.name,
+      avatar: user.avatar,
+      bio: user.bio,
+      location: user.location,
+      website: user.website,
+      githubUsername: user.githubUsername,
+      leetcodeUsername: user.leetcodeUsername,
+      twitter: user.twitter,
+      linkedin: user.linkedin,
+      pronouns: user.pronouns,
+      developerProfile: {
+        title: user.developerProfile?.title,
+        experience: user.developerProfile?.experience,
+        skills: user.developerProfile?.skills || [],
+        availability: user.developerProfile?.availability,
+        portfolioUrl: user.developerProfile?.portfolioUrl,
+        resume: user.developerProfile?.showResumePublicly
+          ? user.developerProfile?.resume
+          : null,
+        jobSeekingStatus: user.developerProfile?.showJobSeekingStatus
+          ? user.developerProfile?.jobSeekingStatus
+          : null,
+        // Don't include: expectedSalary, targetRoles (private)
+      },
+    };
+  }
+
   private async indexProfile(userId: string, profile: any) {
     try {
       const user = await this.prisma.user.findUnique({

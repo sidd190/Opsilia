@@ -2,6 +2,7 @@ import {
   Injectable,
   UnauthorizedException,
   ConflictException,
+  NotFoundException,
   Logger,
 } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
@@ -188,6 +189,7 @@ export class AuthService {
   async googleLogin(
     googleUser: GoogleUser,
     ipAddress?: string,
+    intent?: string,
   ): Promise<AuthResponseDto> {
     const { email, name, googleId, picture, emailVerified } = googleUser;
 
@@ -198,6 +200,7 @@ export class AuthService {
       "google",
       ipAddress || "unknown",
       emailVerified, // Pass email verification status
+      intent,
     );
 
     // Check if merge is required
@@ -222,6 +225,7 @@ export class AuthService {
   async githubLogin(
     githubUser: GithubUser,
     ipAddress?: string,
+    intent?: string,
   ): Promise<AuthResponseDto> {
     const {
       email,
@@ -240,6 +244,7 @@ export class AuthService {
       "github",
       ipAddress || "unknown",
       emailVerified, // Pass email verification status
+      intent,
     );
 
     // Check if merge is required
@@ -354,6 +359,7 @@ export class AuthService {
     provider: "google" | "github",
     ipAddress: string,
     providerEmailVerified?: boolean,
+    intent?: string,
   ): Promise<{
     user: {
       id: string;
@@ -385,7 +391,14 @@ export class AuthService {
     });
 
     if (!user) {
-      // New user - create account
+      // If intent is "login" and user doesn't exist, reject account creation
+      if (intent === "login") {
+        throw new NotFoundException(
+          "Account not found. Please sign up first to create an account.",
+        );
+      }
+
+      // New user - create account (intent is "signup" or undefined)
       // Security: Only set emailVerified to true if explicitly verified by provider
       // Default to false if verification status is missing/undefined (defense in depth)
       const emailVerified = providerEmailVerified === true;
@@ -411,6 +424,19 @@ export class AuthService {
       this.logger.log(
         `${provider} OAuth user created with profile: ${createdUser.id}, emailVerified: ${emailVerified}`,
       );
+
+      // Send verification email if user is not verified (non-blocking)
+      // This ensures users can verify their email even if OAuth provider didn't confirm verification
+      if (!emailVerified) {
+        this.emailVerificationService
+          .sendVerificationEmail(createdUser.id, ipAddress)
+          .catch((error) => {
+            this.logger.error(
+              `Failed to send verification email to new ${provider} OAuth user ${createdUser.id}: ${error.message}`,
+            );
+          });
+      }
+
       return { user: createdUser };
     }
 
@@ -1141,27 +1167,35 @@ export class AuthService {
       );
     }
 
-    // Perform unlink in transaction
-    await this.prisma.$transaction(async (tx) => {
-      // Unlink provider
-      const updateData: any = {
-        [providerIdField]: null,
-      };
+    // Perform unlink in transaction (with increased timeout for reliability)
+    await this.prisma.$transaction(
+      async (tx) => {
+        // Unlink provider
+        const updateData: any = {
+          [providerIdField]: null,
+        };
 
-      // If unlinking GitHub, also clear GitHub-specific fields
-      if (provider === "github") {
-        updateData.githubUsername = null;
-        updateData.githubToken = null;
-        updateData.githubSyncedAt = null;
-      }
+        // If unlinking GitHub, also clear GitHub-specific fields
+        if (provider === "github") {
+          updateData.githubUsername = null;
+          updateData.githubToken = null;
+          updateData.githubSyncedAt = null;
+        }
 
-      await tx.user.update({
-        where: { id: userId },
-        data: updateData,
-      });
+        await tx.user.update({
+          where: { id: userId },
+          data: updateData,
+        });
+      },
+      {
+        timeout: 10000, // Increase timeout to 10 seconds
+      },
+    );
 
-      // Log audit event
-      await this.auditService.logAccountMerge(MergeAction.MERGE_CANCELLED, {
+    // Log audit event AFTER transaction completes (non-blocking)
+    // This prevents transaction timeouts and doesn't affect data consistency
+    this.auditService
+      .logAccountMerge(MergeAction.MERGE_CANCELLED, {
         existingAccountId: userId,
         newProvider: provider,
         existingProviders: authMethods.filter((p) => p !== provider),
@@ -1174,8 +1208,13 @@ export class AuthService {
           unlinkedProvider: provider,
           remainingProviders: authMethods.filter((p) => p !== provider),
         },
+      })
+      .catch((error) => {
+        // Don't fail the unlink operation if audit logging fails
+        this.logger.error(
+          `Failed to log provider unlink audit for user ${userId}: ${error instanceof Error ? error.message : String(error)}`,
+        );
       });
-    });
 
     this.logger.log(
       `Provider ${provider} unlinked from user ${userId}. Remaining methods: ${authMethods.filter((p) => p !== provider).join(", ")}`,

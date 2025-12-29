@@ -71,7 +71,10 @@ export function ProfileDropdown() {
                     {user?.name || "User"}
                   </div>
                   <div className="text-xs text-foreground/70 truncate">
-                    {user?.email || user?.githubUsername || "No username"}
+                    {user?.username ||
+                      user?.githubUsername ||
+                      user?.email ||
+                      "No username"}
                   </div>
                 </div>
               </div>

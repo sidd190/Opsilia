@@ -41,8 +41,6 @@ describe("AuthController", () => {
   const mockEmailVerificationService = {
     verifyEmail: jest.fn(),
     resendVerificationEmail: jest.fn(),
-    initiateEmailChange: jest.fn(),
-    confirmEmailChange: jest.fn(),
     getVerificationStatus: jest.fn(),
   };
 
@@ -426,44 +424,6 @@ describe("AuthController", () => {
         email: "test@example.com",
         canResend: false,
       });
-    });
-  });
-
-  describe("initiateEmailChange", () => {
-    it("should initiate email change and return token", async () => {
-      const req = { user: { id: "user-123" } };
-      const dto = { newEmail: "new@example.com" };
-
-      (
-        mockEmailVerificationService.initiateEmailChange as jest.Mock
-      ).mockResolvedValue({ token: "change-token" });
-
-      const result = await controller.initiateEmailChange(dto as any, req);
-
-      expect(
-        mockEmailVerificationService.initiateEmailChange,
-      ).toHaveBeenCalledWith("user-123", "new@example.com");
-      expect(result).toEqual({
-        token: "change-token",
-        message: "Verification email sent to new address",
-      });
-    });
-  });
-
-  describe("confirmEmailChange", () => {
-    it("should confirm email change successfully", async () => {
-      const dto = { token: "change-token" };
-
-      (
-        mockEmailVerificationService.confirmEmailChange as jest.Mock
-      ).mockResolvedValue(undefined);
-
-      const result = await controller.confirmEmailChange(dto);
-
-      expect(
-        mockEmailVerificationService.confirmEmailChange,
-      ).toHaveBeenCalledWith(dto.token);
-      expect(result).toEqual({ message: "Email changed successfully" });
     });
   });
 });

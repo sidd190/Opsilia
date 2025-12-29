@@ -3,4 +3,4 @@ export * from "./signup.dto";
 export * from "./auth-response.dto";
 export * from "./refresh-token.dto";
 export * from "./merge-account.dto";
-export * from "./change-email.dto";
+export * from "./verify-email.dto";

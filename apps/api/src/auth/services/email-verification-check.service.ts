@@ -18,13 +18,15 @@ export class EmailVerificationCheckService {
   /**
    * Common validation for email ownership checks
    * Validates user exists, emails match, and existing account email is verified
-   * Note: OAuth users (Google/GitHub) are considered verified even if emailVerified is false
+   * Note: Only GitHub OAuth users are considered verified automatically.
+   * Google OAuth users must verify through our system.
    *
    * @private
    */
   private async validateBaseEmailOwnership(
     existingUserId: string,
     oauthEmail: string,
+    provider: "google" | "github",
   ): Promise<{ id: string; email: string; emailVerified: boolean }> {
     const existingUser = await this.prisma.user.findUnique({
       where: { id: existingUserId },
@@ -32,7 +34,6 @@ export class EmailVerificationCheckService {
         id: true,
         email: true,
         emailVerified: true,
-        googleId: true,
         githubId: true,
       },
     });
@@ -57,13 +58,14 @@ export class EmailVerificationCheckService {
     }
 
     // Check 2: Existing account email must be verified
-    // OAuth users (Google/GitHub) are considered verified since OAuth providers require email verification
-    const isOAuthUser = !!(existingUser.googleId || existingUser.githubId);
-    const isEmailVerified = existingUser.emailVerified || isOAuthUser;
+    // SECURITY POLICY: Only GitHub OAuth users are trusted as verified
+    // Google OAuth users must verify through our system (see google.strategy.ts)
+    const isGitHubOAuthUser = provider === "github";
+    const isEmailVerified = existingUser.emailVerified || isGitHubOAuthUser;
 
     if (!isEmailVerified) {
       this.logger.warn(
-        `Email verification check failed: Existing account email not verified. User: ${existingUserId}, isOAuthUser: ${isOAuthUser}`,
+        `Email verification check failed: Existing account email not verified. User: ${existingUserId}, isGitHubOAuthUser: ${isGitHubOAuthUser}`,
       );
       throw new UnauthorizedException(
         "Your existing account email must be verified before merging accounts. " +
@@ -91,6 +93,7 @@ export class EmailVerificationCheckService {
     const existingUser = await this.validateBaseEmailOwnership(
       existingUserId,
       oauthEmail,
+      provider,
     );
 
     // Check 3: OAuth provider email verification
@@ -125,6 +128,7 @@ export class EmailVerificationCheckService {
     const existingUser = await this.validateBaseEmailOwnership(
       existingUserId,
       oauthEmail,
+      provider,
     );
 
     // Special handling for account merging:
@@ -160,15 +164,30 @@ export class EmailVerificationCheckService {
     }
 
     // For new accounts or non-OAuth providers, require explicit verification
+    // SECURITY POLICY: Google OAuth always requires our own verification
+    // GitHub OAuth is trusted (see github.strategy.ts)
     if (providerEmailVerified === false) {
-      this.logger.warn(
-        `Email verification check failed: OAuth provider email not verified. ` +
-          `User: ${existingUserId}, Provider: ${provider}`,
-      );
-      throw new UnauthorizedException(
-        `Your ${provider === "google" ? "Google" : "GitHub"} account email must be verified. ` +
-          "Please verify your email address with the provider first.",
-      );
+      if (provider === "google") {
+        // Google OAuth users must verify through our system
+        this.logger.warn(
+          `Email verification check failed: Google OAuth user must verify through our system. ` +
+            `User: ${existingUserId}`,
+        );
+        throw new UnauthorizedException(
+          "Your existing account email must be verified before merging with Google. " +
+            "Please verify your email address through our system first.",
+        );
+      } else {
+        // GitHub OAuth should not reach here (trusted), but handle for safety
+        this.logger.warn(
+          `Email verification check failed: OAuth provider email not verified. ` +
+            `User: ${existingUserId}, Provider: ${provider}`,
+        );
+        throw new UnauthorizedException(
+          `Your ${provider} account email must be verified. ` +
+            "Please verify your email address with the provider first.",
+        );
+      }
     }
 
     // If providerEmailVerified is undefined and existing account is not verified,

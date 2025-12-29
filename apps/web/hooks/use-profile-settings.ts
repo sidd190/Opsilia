@@ -176,6 +176,7 @@ export function useProfileSettings(user: User | null) {
   const handleSave = async (
     section: "public" | "developer",
     suppressToast = false,
+    selectedResumeFile?: File | null,
   ) => {
     if (!user || isSaving) return;
 
@@ -202,13 +203,37 @@ export function useProfileSettings(user: User | null) {
           });
         }
       } else if (section === "developer") {
+        let resumeUrl = formData.resumeUrl || "";
+
+        // If a new file is selected, upload it first
+        if (selectedResumeFile) {
+          try {
+            const response = await storageApi.uploadDocument(
+              selectedResumeFile,
+              "resumes",
+            );
+            resumeUrl = response?.url || "";
+
+            if (!resumeUrl) {
+              throw new Error("Upload response missing URL");
+            }
+          } catch (error) {
+            console.error("Failed to upload resume:", error);
+            toast({
+              title: "Upload failed",
+              description: "Failed to upload resume. Please try again.",
+              variant: "error",
+            });
+            throw error; // Don't proceed with save if upload fails
+          }
+        }
+
         // Check if resume URL changed and delete old file if needed
         const devProfile = (user as any)?.developerProfile || {};
         const oldResumeUrl = devProfile.resume || "";
-        const newResumeUrl = formData.resumeUrl || "";
 
         // If resume URL changed (including if it was removed), delete the old file
-        if (oldResumeUrl && oldResumeUrl !== newResumeUrl) {
+        if (oldResumeUrl && oldResumeUrl !== resumeUrl) {
           try {
             await storageApi.deleteDocument(oldResumeUrl);
           } catch (error) {
@@ -222,7 +247,7 @@ export function useProfileSettings(user: User | null) {
         const saveData = {
           title: formData.title || undefined,
           jobSeekingStatus: formData.jobSeekingStatus || undefined,
-          resumeUrl: formData.resumeUrl || undefined,
+          resumeUrl: resumeUrl || undefined,
         };
 
         const updatedProfile = await profileApi.updateProfile(saveData);
@@ -236,17 +261,16 @@ export function useProfileSettings(user: User | null) {
         // Mark that we just saved to prevent useEffect from overwriting
         justSavedRef.current = true;
 
-        // Use the data we just saved (formData) instead of relying on API response
-        // This ensures we preserve what the user actually saved
+        // Update formData with saved values (this should match what's in the database now)
         setFormData((prev) => ({
           ...prev,
           // Keep the developer profile fields as they were saved
           title: formData.title,
           jobSeekingStatus: formData.jobSeekingStatus,
-          resumeUrl: formData.resumeUrl,
+          resumeUrl: resumeUrl, // Use the uploaded URL
         }));
 
-        // Update user state with the saved data
+        // Update user state with the saved data to prevent "Save changes" from appearing again
         if (updatedProfile?.user) {
           const extendedUser = updatedProfile.user as ExtendedUser;
           const updatedUserData = {
@@ -259,9 +283,10 @@ export function useProfileSettings(user: User | null) {
             pronouns: extendedUser.pronouns,
             developerProfile: {
               ...(user as any)?.developerProfile,
-              title: formData.title,
-              jobSeekingStatus: formData.jobSeekingStatus,
-              resume: formData.resumeUrl,
+              // Update developer profile with saved data
+              title: formData.title || null,
+              jobSeekingStatus: formData.jobSeekingStatus || null,
+              resume: resumeUrl || null,
             },
           };
 

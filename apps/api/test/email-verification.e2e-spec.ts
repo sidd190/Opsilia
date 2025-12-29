@@ -35,31 +35,6 @@ describe("Email Verification (e2e)", () => {
     return null;
   };
 
-  /**
-   * Helper function to retrieve email change token by userId
-   * Prevents race conditions by filtering tokens for the specific user
-   */
-  const getEmailChangeTokenByUserId = async (
-    userId: string,
-  ): Promise<string | null> => {
-    const redisClient = redisService.getClient();
-    const keys = await redisClient.keys("email_change:*");
-    for (const key of keys) {
-      const data = await redisClient.get(key);
-      if (data) {
-        try {
-          const tokenData = JSON.parse(data);
-          if (tokenData.userId === userId) {
-            return key.replace("email_change:", "");
-          }
-        } catch {
-          // Skip invalid JSON
-        }
-      }
-    }
-    return null;
-  };
-
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -84,12 +59,8 @@ describe("Email Verification (e2e)", () => {
     // Cleanup Redis keys to prevent test pollution
     const redisClient = redisService.getClient();
     const verificationKeys = await redisClient.keys("email_verification:*");
-    const changeKeys = await redisClient.keys("email_change:*");
     if (verificationKeys.length > 0) {
       await redisClient.del(...verificationKeys);
-    }
-    if (changeKeys.length > 0) {
-      await redisClient.del(...changeKeys);
     }
 
     // Cleanup test users
@@ -375,169 +346,6 @@ describe("Email Verification (e2e)", () => {
       await request(app.getHttpServer())
         .get("/api/auth/verification-status")
         .expect(401);
-    });
-  });
-
-  describe("POST /api/auth/change-email", () => {
-    let accessToken: string;
-    let testUserId: string;
-
-    beforeEach(async () => {
-      const signupResponse = await request(app.getHttpServer())
-        .post("/api/auth/signup")
-        .send({
-          email: `e2e-change-${Date.now()}@test.com`,
-          password: "Test123!",
-          name: "Change Email User",
-          role: "DEVELOPER",
-        });
-
-      accessToken = signupResponse.body.accessToken;
-      testUserId = signupResponse.body.user.id;
-    });
-
-    it("should initiate email change", async () => {
-      const newEmail = `e2e-change-new-${Date.now()}@test.com`;
-
-      const response = await request(app.getHttpServer())
-        .post("/api/auth/change-email")
-        .set("Authorization", `Bearer ${accessToken}`)
-        .send({ newEmail })
-        .expect(200);
-
-      expect(response.body).toHaveProperty("token");
-      expect(response.body).toHaveProperty("message");
-
-      // Verify email change token was created for this specific user
-      const token = await getEmailChangeTokenByUserId(testUserId);
-      expect(token).not.toBeNull();
-    });
-
-    it("should reject invalid email format", async () => {
-      await request(app.getHttpServer())
-        .post("/api/auth/change-email")
-        .set("Authorization", `Bearer ${accessToken}`)
-        .send({ newEmail: "invalid-email" })
-        .expect(400);
-    });
-
-    it("should reject duplicate email", async () => {
-      const existingEmail = `e2e-change-existing-${Date.now()}@test.com`;
-
-      // Create another user with this email
-      await request(app.getHttpServer()).post("/api/auth/signup").send({
-        email: existingEmail,
-        password: "Test123!",
-        name: "Existing User",
-        role: "DEVELOPER",
-      });
-
-      await request(app.getHttpServer())
-        .post("/api/auth/change-email")
-        .set("Authorization", `Bearer ${accessToken}`)
-        .send({ newEmail: existingEmail })
-        .expect(400);
-    });
-
-    it("should reject same email as current", async () => {
-      const user = await prisma.user.findUnique({
-        where: { id: testUserId },
-      });
-
-      await request(app.getHttpServer())
-        .post("/api/auth/change-email")
-        .set("Authorization", `Bearer ${accessToken}`)
-        .send({ newEmail: user?.email })
-        .expect(400);
-    });
-
-    it("should reject request without authentication", async () => {
-      await request(app.getHttpServer())
-        .post("/api/auth/change-email")
-        .send({ newEmail: "new@test.com" })
-        .expect(401);
-    });
-  });
-
-  describe("POST /api/auth/confirm-email-change/:token", () => {
-    let testUserId: string;
-    let oldEmail: string;
-    let newEmail: string;
-    let changeToken: string;
-
-    beforeEach(async () => {
-      // Create user
-      oldEmail = `e2e-confirm-old-${Date.now()}@test.com`;
-      const signupResponse = await request(app.getHttpServer())
-        .post("/api/auth/signup")
-        .send({
-          email: oldEmail,
-          password: "Test123!",
-          name: "Confirm Change User",
-          role: "DEVELOPER",
-        });
-
-      testUserId = signupResponse.body.user.id;
-      newEmail = `e2e-confirm-new-${Date.now()}@test.com`;
-
-      // Create email change token manually
-      changeToken = require("crypto").randomBytes(32).toString("hex");
-      const redisClient = redisService.getClient();
-      const changeData = {
-        userId: testUserId,
-        oldEmail,
-        newEmail,
-        createdAt: Date.now(),
-      };
-      await redisClient.setex(
-        `email_change:${changeToken}`,
-        86400,
-        JSON.stringify(changeData),
-      );
-    });
-
-    it("should confirm email change with valid token", async () => {
-      const response = await request(app.getHttpServer())
-        .post(`/api/auth/confirm-email-change/${changeToken}`)
-        .expect(200);
-
-      expect(response.body).toHaveProperty("message");
-
-      // Verify email was changed
-      const user = await prisma.user.findUnique({
-        where: { id: testUserId },
-      });
-      expect(user?.email).toBe(newEmail);
-      expect(user?.emailVerified).toBe(true);
-    });
-
-    it("should reject invalid token", async () => {
-      await request(app.getHttpServer())
-        .post("/api/auth/confirm-email-change/invalid-token-12345")
-        .expect(400);
-    });
-
-    it("should reject expired token", async () => {
-      // Create expired token
-      const expiredToken = require("crypto").randomBytes(32).toString("hex");
-      const redisClient = redisService.getClient();
-      const changeData = {
-        userId: testUserId,
-        oldEmail,
-        newEmail: `e2e-expired-${Date.now()}@test.com`,
-        createdAt: Date.now() - 25 * 60 * 60 * 1000, // 25 hours ago
-      };
-      await redisClient.setex(
-        `email_change:${expiredToken}`,
-        0, // Already expired
-        JSON.stringify(changeData),
-      );
-
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      await request(app.getHttpServer())
-        .post(`/api/auth/confirm-email-change/${expiredToken}`)
-        .expect(400);
     });
   });
 
