@@ -15,6 +15,7 @@ import {
   ApiBearerAuth,
 } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { Public } from "../auth/decorators/public.decorator";
 import { ProfileService } from "./profile.service";
 import { CreateProfileDto, UpdateTargetRolesDto } from "./dto";
 
@@ -24,6 +25,18 @@ import { CreateProfileDto, UpdateTargetRolesDto } from "./dto";
 @ApiBearerAuth()
 export class ProfileController {
   constructor(private readonly profileService: ProfileService) {}
+
+  @Get("public/:username")
+  @Public()
+  @ApiOperation({ summary: "Get public profile by username" })
+  @ApiResponse({
+    status: 200,
+    description: "Profile retrieved successfully",
+  })
+  @ApiResponse({ status: 404, description: "Profile not found" })
+  async getPublicProfileByUsername(@Param("username") username: string) {
+    return this.profileService.getPublicProfileByUsername(username);
+  }
 
   @Get("me")
   @ApiOperation({ summary: "Get my profile" })

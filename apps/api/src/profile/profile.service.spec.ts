@@ -309,4 +309,174 @@ describe("ProfileService", () => {
       ).rejects.toThrow(NotFoundException);
     });
   });
+
+  describe("getPublicProfileByUsername", () => {
+    it("should return public profile data", async () => {
+      const mockUser = {
+        id: "user-1",
+        username: "johndoe",
+        name: "John Doe",
+        avatar: "https://example.com/avatar.jpg",
+        bio: "Developer",
+        location: "New York",
+        website: "https://johndoe.com",
+        githubUsername: "johndoe",
+        leetcodeUsername: "johndoe",
+        twitter: "johndoe",
+        linkedin: "johndoe",
+        pronouns: "he/him",
+        developerProfile: {
+          title: "Full Stack Developer",
+          experience: 5,
+          skills: ["JavaScript", "TypeScript"],
+          availability: "available",
+          portfolioUrl: "https://portfolio.com",
+          resume: "https://resume.com/resume.pdf",
+          showResumePublicly: true,
+          showJobSeekingStatus: true,
+          jobSeekingStatus: "ACTIVELY_SEEKING",
+          isPublicProfile: true,
+        },
+      };
+
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+
+      const result = await service.getPublicProfileByUsername("johndoe");
+
+      expect(result).toEqual({
+        id: "user-1",
+        username: "johndoe",
+        name: "John Doe",
+        avatar: "https://example.com/avatar.jpg",
+        bio: "Developer",
+        location: "New York",
+        website: "https://johndoe.com",
+        githubUsername: "johndoe",
+        leetcodeUsername: "johndoe",
+        twitter: "johndoe",
+        linkedin: "johndoe",
+        pronouns: "he/him",
+        developerProfile: {
+          title: "Full Stack Developer",
+          experience: 5,
+          skills: ["JavaScript", "TypeScript"],
+          availability: "available",
+          portfolioUrl: "https://portfolio.com",
+          resume: "https://resume.com/resume.pdf",
+          jobSeekingStatus: "ACTIVELY_SEEKING",
+        },
+      });
+    });
+
+    it("should enforce privacy settings - hide resume when not public", async () => {
+      const mockUser = {
+        id: "user-1",
+        username: "johndoe",
+        name: "John Doe",
+        developerProfile: {
+          title: "Developer",
+          experience: 5,
+          skills: ["JavaScript"],
+          showResumePublicly: false,
+          resume: "https://resume.com/resume.pdf",
+          isPublicProfile: true,
+        },
+      };
+
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+
+      const result = await service.getPublicProfileByUsername("johndoe");
+
+      expect(result.developerProfile.resume).toBeNull();
+    });
+
+    it("should enforce privacy settings - hide job status when not public", async () => {
+      const mockUser = {
+        id: "user-1",
+        username: "johndoe",
+        name: "John Doe",
+        developerProfile: {
+          title: "Developer",
+          experience: 5,
+          skills: ["JavaScript"],
+          showJobSeekingStatus: false,
+          jobSeekingStatus: "ACTIVELY_SEEKING",
+          isPublicProfile: true,
+        },
+      };
+
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+
+      const result = await service.getPublicProfileByUsername("johndoe");
+
+      expect(result.developerProfile.jobSeekingStatus).toBeNull();
+    });
+
+    it("should throw NotFoundException if user not found", async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.getPublicProfileByUsername("nonexistent"),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it("should throw NotFoundException if profile is private", async () => {
+      const mockUser = {
+        id: "user-1",
+        username: "johndoe",
+        developerProfile: {
+          isPublicProfile: false,
+        },
+      };
+
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+
+      await expect(
+        service.getPublicProfileByUsername("johndoe"),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it("should not include private data (expectedSalary, targetRoles)", async () => {
+      const mockUser = {
+        id: "user-1",
+        username: "johndoe",
+        name: "John Doe",
+        developerProfile: {
+          title: "Developer",
+          experience: 5,
+          skills: ["JavaScript"],
+          expectedSalary: 100000,
+          targetRoles: ["Senior Developer"],
+          isPublicProfile: true,
+        },
+      };
+
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+
+      const result = await service.getPublicProfileByUsername("johndoe");
+
+      expect(result.developerProfile).not.toHaveProperty("expectedSalary");
+      expect(result.developerProfile).not.toHaveProperty("targetRoles");
+    });
+
+    it("should convert username to lowercase", async () => {
+      const mockUser = {
+        id: "user-1",
+        username: "johndoe",
+        name: "John Doe",
+        developerProfile: {
+          isPublicProfile: true,
+        },
+      };
+
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+
+      await service.getPublicProfileByUsername("JohnDoe");
+
+      expect(mockPrismaService.user.findUnique).toHaveBeenCalledWith({
+        where: { username: "johndoe" },
+        include: { developerProfile: true },
+      });
+    });
+  });
 });

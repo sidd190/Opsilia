@@ -50,6 +50,11 @@ enum JobSeekingStatus {
   WORKING_SOMEWHERE
 }
 
+enum UsernameSource {
+  GITHUB // Username from GitHub account
+  CUSTOM // User chose custom username
+}
+
 model User {
   id       String   @id @default(cuid())
   email    String   @unique
@@ -81,6 +86,12 @@ model User {
   // LeetCode Integration (for developers)
   leetcodeUsername String?
   leetcodeSyncedAt DateTime?
+
+  // Username for public profile URLs (e.g., opsilia.com/username)
+  // IMMUTABLE: Once set, cannot be changed
+  username       String?         @unique // Must be unique, URL-friendly
+  usernameSource UsernameSource? // How username was set
+  usernameSetAt  DateTime? // When username was set (for immutability check)
 
   // Embeddings for AI matching
   profileEmbedding Float[] // Vector embedding
@@ -121,6 +132,7 @@ model User {
   @@index([githubId])
   @@index([leetcodeUsername])
   @@index([role])
+  @@index([username])
 }
 
 model DeveloperProfile {
@@ -167,6 +179,11 @@ model DeveloperProfile {
   // Portfolio
   resume       String? // S3 URL
   portfolioUrl String?
+
+  // Privacy settings
+  isPublicProfile      Boolean @default(true) // Allow public profile URL
+  showResumePublicly   Boolean @default(false) // Show resume on public profile
+  showJobSeekingStatus Boolean @default(false) // Show job seeking status
 
   // Premium Features
   isPremium    Boolean   @default(false)
@@ -381,21 +398,22 @@ model UserActivity {
   id          String   @id @default(cuid())
   userId      String
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  platform    String   // 'github' | 'leetcode'
-  type        String   // 'commit', 'pr', 'submission', etc.
+  platform    String // 'github' | 'leetcode'
+  type        String // 'commit', 'pr', 'submission', etc.
   title       String
   description String   @db.Text
   url         String?
   metadata    Json     @default("{}") // Flexible data storage
   timestamp   DateTime
   score       Int      @default(0)
-  category    String   // 'commits', 'pull-requests', 'problem-solving', etc.
-  difficulty  String?  // 'easy', 'medium', 'hard' for LeetCode
+  category    String // 'commits', 'pull-requests', 'problem-solving', etc.
+  difficulty  String? // 'easy', 'medium', 'hard' for LeetCode
   tags        String[] @default([])
-  externalId  String?  // Platform-specific ID for deduplication
+  externalId  String? // Platform-specific ID for deduplication
 
   createdAt DateTime @default(now())
 
+  @@unique([userId, platform, externalId]) // Prevent duplicates
   @@index([userId])
   @@index([platform])
   @@index([type])
@@ -405,7 +423,6 @@ model UserActivity {
   @@index([userId, platform])
   @@index([platform, timestamp])
   @@index([userId, category])
-  @@unique([userId, platform, externalId]) // Prevent duplicates
 }
 
 // Recruiter Features
@@ -473,32 +490,32 @@ enum MergeAction {
 }
 
 model AccountMergeAuditLog {
-  id                String      @id @default(cuid())
+  id                String @id @default(cuid())
   existingAccountId String
-  existingAccount   User        @relation("AccountMergeLogs", fields: [existingAccountId], references: [id], onDelete: Cascade)
-  
+  existingAccount   User   @relation("AccountMergeLogs", fields: [existingAccountId], references: [id], onDelete: Cascade)
+
   action            MergeAction
-  newProvider       String      // "google" | "github"
-  existingProviders String[]    // Array of existing provider names
-  
+  newProvider       String // "google" | "github"
+  existingProviders String[] // Array of existing provider names
+
   // Privacy & Security Notes:
   // - ipAddress: PII under GDPR/CCPA. Stored for security auditing, fraud detection, and attack pattern analysis.
   //   Retention: 90 days (see AuditService.cleanupOldLogs). Legitimate purpose: security and fraud prevention.
   //   Consider hashing if exact matching is not required for fraud detection.
-  ipAddress         String?
-  userAgent         String?
+  ipAddress        String?
+  userAgent        String?
   // - mergeTokenPrefix: First 8 characters of merge token for audit correlation.
   //   Tokens are single-use, expire after 15 minutes, and are also stored transiently in Redis.
   //   Storing only prefix prevents token exposure while maintaining audit trail.
-  mergeTokenPrefix  String?     // First 8 chars of merge token for audit correlation
-  
-  errorMessage      String?     @db.Text // Error message if merge failed
-  errorCode         String?     // Error code if merge failed
-  
-  metadata          Json?       // Additional metadata (flexible for future use)
-  
-  createdAt         DateTime    @default(now())
-  
+  mergeTokenPrefix String? // First 8 chars of merge token for audit correlation
+
+  errorMessage String? @db.Text // Error message if merge failed
+  errorCode    String? // Error code if merge failed
+
+  metadata Json? // Additional metadata (flexible for future use)
+
+  createdAt DateTime @default(now())
+
   @@index([existingAccountId])
   @@index([action])
   @@index([newProvider])

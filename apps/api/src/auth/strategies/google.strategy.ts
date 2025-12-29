@@ -32,22 +32,12 @@ export class GoogleStrategy extends PassportStrategy(Strategy, "google") {
   ): Promise<void> {
     const { id, name, emails, photos, _json } = profile;
 
-    // Check email verification status from Google
-    // Google provides email_verified in the _json payload
-    // SECURITY: Default to false if verification status is missing/undefined (fail closed)
-    // This ensures we don't trust unverified emails by default and prevents
-    // unverified accounts from gaining access if downstream code relies on this field
-    const emailVerified = _json?.email_verified ?? emails[0]?.verified ?? false;
+    const emailVerified = false;
 
-    if (
-      _json?.email_verified === undefined &&
-      emails[0]?.verified === undefined
-    ) {
-      // Log warning if both sources are missing (shouldn't happen in normal OAuth flow)
-      this.logger.warn(
-        `Google OAuth: email_verified field missing for email ${emails[0]?.value?.substring(0, 3)}***. Treating as unverified for security.`,
-      );
-    }
+    this.logger.log(
+      `Google OAuth: Requiring our own email verification for ${emails[0]?.value?.substring(0, 3)}***. ` +
+        `Verification email will be sent.`,
+    );
 
     const user = {
       googleId: id,

@@ -65,6 +65,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           social3: parsedUser.social3,
           social4: parsedUser.social4,
           pronouns: parsedUser.pronouns,
+          username: parsedUser.username,
           developerProfile: parsedUser.developerProfile,
         } as any;
         setUser(fullUser);
@@ -175,6 +176,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         social3: apiUser.social3 as string | undefined,
         social4: apiUser.social4 as string | undefined,
         pronouns: apiUser.pronouns as string | undefined,
+        username: apiUser.username as string | undefined,
         developerProfile: apiUser.developerProfile as any,
       } as any;
 

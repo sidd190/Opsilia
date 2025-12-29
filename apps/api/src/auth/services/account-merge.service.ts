@@ -13,6 +13,7 @@ import { AuditService } from "../../common/services/audit.service";
 import { EmailService } from "../../common/services/email.service";
 import { MergeAction } from "@prisma/client";
 import { USER_SELECT_PUBLIC } from "../constants/auth.constants";
+import { maskIpAddress, maskUserId } from "../../common/utils/ip-mask";
 
 /**
  * Service for merging OAuth accounts with existing accounts.
@@ -160,8 +161,9 @@ export class AccountMergeService {
       );
     } catch (error) {
       // If verification fails, log and throw
+      // Privacy: User ID masked in application logs (PII under GDPR/CCPA)
       this.logger.warn(
-        `Merge blocked: Email verification check failed. User: ${existingUser.id}, Provider: ${tokenData.newProvider}, Error: ${error instanceof Error ? error.message : String(error)}`,
+        `Merge blocked: Email verification check failed. User: ${maskUserId(existingUser.id)}, Provider: ${tokenData.newProvider}, Error: ${error instanceof Error ? error.message : String(error)}`,
       );
       await this.auditService.logAccountMerge(MergeAction.MERGE_FAILED, {
         existingAccountId: existingUser.id,
@@ -170,7 +172,8 @@ export class AccountMergeService {
         ipAddress,
         userAgent,
         mergeToken,
-        errorMessage: error instanceof Error ? error.message : "Email verification failed",
+        errorMessage:
+          error instanceof Error ? error.message : "Email verification failed",
         errorCode: "PROVIDER_EMAIL_NOT_VERIFIED",
       });
       // Re-throw the error from EmailVerificationCheckService (it has the proper error message)
@@ -324,14 +327,17 @@ export class AccountMergeService {
       })
       .catch((error) => {
         // CRITICAL: Log success failure - this is important for security
+        // Privacy: User ID masked in application logs (PII under GDPR/CCPA)
         this.logger.error(
           `CRITICAL: Failed to log merge success audit: ${error.message}. ` +
-            `Merge succeeded but audit log failed. User: ${mergeResult.fullExistingUser.id}`,
+            `Merge succeeded but audit log failed. User: ${maskUserId(mergeResult.fullExistingUser.id)}`,
         );
         // Also log to application logs as backup audit trail
+        // Privacy: Mask IP and user ID in application logs (PII under GDPR/CCPA)
+        // Full IPs are stored in audit logs for security purposes
         this.logger.log(
-          `[AUDIT BACKUP] MERGE_SUCCESS: Account ${mergeResult.fullExistingUser.id}, ` +
-            `Provider: ${tokenData.newProvider}, IP: ${ipAddress}, ` +
+          `[AUDIT BACKUP] MERGE_SUCCESS: Account ${maskUserId(mergeResult.fullExistingUser.id)}, ` +
+            `Provider: ${tokenData.newProvider}, IP: ${maskIpAddress(ipAddress)}, ` +
             `Timestamp: ${new Date().toISOString()}`,
         );
         // Don't throw - merge already succeeded, but this is logged as critical
@@ -341,8 +347,9 @@ export class AccountMergeService {
     // SECURITY: Token invalidation is critical - retry on failure to prevent token reuse
     await this.invalidateTokenWithRetry(mergeToken, 3);
 
+    // Privacy: User ID masked in application logs (PII under GDPR/CCPA)
     this.logger.log(
-      `Account merge successful: User ${mergeResult.fullExistingUser.id}, ` +
+      `Account merge successful: User ${maskUserId(mergeResult.fullExistingUser.id)}, ` +
         `Provider: ${tokenData.newProvider}, ` +
         `Existing providers: ${mergeResult.existingProviders.join(", ")}, ` +
         `New providers: ${[...mergeResult.existingProviders, tokenData.newProvider].join(", ")}, ` +

@@ -54,7 +54,7 @@ export function SearchModal({
         aria-label="Search"
         className="fixed top-0 left-1/2 transform -translate-x-1/2 w-full max-w-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-200"
       >
-        <div className="bg-card border-b border-border shadow-xl">
+        <div className="bg-card border-b border-border shadow-xl rounded-b-lg">
           <div className="p-4">
             <div className="relative">
               <svg

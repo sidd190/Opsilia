@@ -28,6 +28,7 @@ export const USER_SELECT_MINIMAL = {
   social3: true,
   social4: true,
   pronouns: true,
+  username: true, // Username for public profile URLs
   emailVerified: true,
   isActive: true,
   createdAt: true,

@@ -2,6 +2,7 @@ import { Injectable, Logger, UnauthorizedException } from "@nestjs/common";
 import { randomBytes } from "crypto";
 import { RedisService } from "../../redis/redis.service";
 import { CACHE_TTL, REDIS_KEYS } from "@repo/redis";
+import { maskIpAddress, maskUserId } from "../../common/utils/ip-mask";
 
 /**
  * Service for generating and verifying secure merge tokens.
@@ -66,8 +67,10 @@ export class MergeTokenService {
         JSON.stringify(tokenData),
       );
 
+      // DEBUG: Full IP logged (DEBUG level typically disabled in production)
+      // Privacy: Full IP stored in token data for security verification
       this.logger.debug(
-        `Generated merge token for user ${existingUserId}, provider ${newProvider}, IP: ${normalizedIp} (original: ${ipAddress})`,
+        `Generated merge token for user ${maskUserId(existingUserId)}, provider ${newProvider}, IP: ${normalizedIp} (original: ${ipAddress})`,
       );
 
       return token;
@@ -138,9 +141,11 @@ export class MergeTokenService {
       // Verify IP address matches (security: prevent token theft)
       // Allow localhost variations (::1, 127.0.0.1) to match in development
       if (normalizedStoredIp !== normalizedRequestIp) {
+        // Privacy: Mask IP addresses in application logs (PII under GDPR/CCPA)
+        // Full IPs are stored in audit logs for security purposes
         this.logger.warn(
           `IP mismatch for merge token: ${token.substring(0, 8)}... ` +
-            `(stored: ${tokenData.ipAddress}, request: ${ipAddress})`,
+            `(stored: ${maskIpAddress(tokenData.ipAddress)}, request: ${maskIpAddress(ipAddress)})`,
         );
         return null;
       }
@@ -157,8 +162,9 @@ export class MergeTokenService {
         return null;
       }
 
+      // Privacy: User ID masked in logs
       this.logger.debug(
-        `Checked merge token for user ${tokenData.existingUserId}, provider ${tokenData.newProvider}`,
+        `Checked merge token for user ${maskUserId(tokenData.existingUserId)}, provider ${tokenData.newProvider}`,
       );
 
       return {
@@ -254,9 +260,11 @@ export class MergeTokenService {
       // Verify IP address matches (security: prevent token theft)
       // Allow localhost variations (::1, 127.0.0.1) to match in development
       if (normalizedStoredIp !== normalizedRequestIp) {
+        // Privacy: Mask IP addresses in application logs (PII under GDPR/CCPA)
+        // Full IPs are stored in audit logs for security purposes
         this.logger.warn(
           `IP mismatch for merge token: ${token.substring(0, 8)}... ` +
-            `(stored: ${tokenData.ipAddress}, request: ${ipAddress})`,
+            `(stored: ${maskIpAddress(tokenData.ipAddress)}, request: ${maskIpAddress(ipAddress)})`,
         );
         throw new UnauthorizedException({
           code: "MERGE_TOKEN_IP_MISMATCH",

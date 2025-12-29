@@ -2,17 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/auth-context";
-import {
-  Button,
-  Input,
-  Label,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui";
+import { Button, Input, Label } from "@repo/ui";
 import { useToast } from "@repo/ui";
 import { isGitHubConnected } from "@/lib/utils/github-utils";
 import { authApi } from "@/lib/api/auth";
@@ -33,11 +23,6 @@ export default function EmailSettingsPage() {
   const [keepEmailPrivate, setKeepEmailPrivate] = useState(false);
   const [isResendingVerification, setIsResendingVerification] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
-
-  // Email change state
-  const [isChangeEmailDialogOpen, setIsChangeEmailDialogOpen] = useState(false);
-  const [changeEmailValue, setChangeEmailValue] = useState("");
-  const [isChangingEmail, setIsChangingEmail] = useState(false);
 
   // Cooldown timer effect
   useEffect(() => {
@@ -61,7 +46,10 @@ export default function EmailSettingsPage() {
   // Check if user logged in via email/password (not GitHub or Google)
   const isEmailPasswordLogin = !isGitHubConnected(user) && !user.googleId;
   const isEmailVerified = user.emailVerified ?? false;
-  const needsVerification = isEmailPasswordLogin && !isEmailVerified;
+  // SECURITY POLICY: Google OAuth users must verify through our system
+  // GitHub OAuth users are trusted (no verification needed)
+  const needsVerification =
+    !isEmailVerified && (isEmailPasswordLogin || user.googleId);
 
   // Determine verification method
   const verificationMethod = isGitHubConnected(user)
@@ -171,73 +159,6 @@ export default function EmailSettingsPage() {
     }
   };
 
-  const handleChangeEmail = async () => {
-    if (!changeEmailValue || !isValidEmail(changeEmailValue)) {
-      toast({
-        title: "Invalid email",
-        description: "Please enter a valid email address.",
-        variant: "error",
-      });
-      return;
-    }
-
-    if (changeEmailValue.toLowerCase() === user?.email?.toLowerCase()) {
-      toast({
-        title: "Same email",
-        description: "The new email must be different from your current email.",
-        variant: "error",
-      });
-      return;
-    }
-
-    setIsChangingEmail(true);
-    try {
-      await authApi.initiateEmailChange(changeEmailValue);
-
-      toast({
-        title: "Verification email sent",
-        description: `We've sent a verification email to ${changeEmailValue}. Please check your inbox and click the link to confirm the email change.`,
-      });
-
-      setIsChangeEmailDialogOpen(false);
-      setChangeEmailValue("");
-    } catch (error: unknown) {
-      console.error("Change email error:", error);
-
-      const axiosError = error as {
-        response?: { status?: number; data?: { message?: string } };
-        message?: string;
-      };
-      const errorMessage =
-        axiosError?.response?.data?.message ||
-        axiosError?.message ||
-        "Failed to initiate email change. Please try again.";
-
-      // Handle specific error cases
-      if (axiosError?.response?.status === 429) {
-        toast({
-          title: "Too many requests",
-          description: "Please wait before requesting another email change.",
-          variant: "error",
-        });
-      } else if (errorMessage.toLowerCase().includes("already exists")) {
-        toast({
-          title: "Email already in use",
-          description: "An account with this email address already exists.",
-          variant: "error",
-        });
-      } else {
-        toast({
-          title: "Error",
-          description: errorMessage,
-          variant: "error",
-        });
-      }
-    } finally {
-      setIsChangingEmail(false);
-    }
-  };
-
   return (
     <div className="space-y-6 w-full">
       <header className="pb-3 border-b border-border">
@@ -280,7 +201,7 @@ export default function EmailSettingsPage() {
                     Verified via GitHub
                   </span>
                 )}
-                {user.googleId && (
+                {user.googleId && isEmailVerified && (
                   <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-700 text-white">
                     Verified via Google
                   </span>
@@ -343,22 +264,13 @@ export default function EmailSettingsPage() {
                 <p className="text-xs text-foreground/70">
                   {isGitHubConnected(user)
                     ? "This email address is the default for GitHub notifications, such as replies to issues, pull requests, and similar activity."
-                    : user.googleId
+                    : user.googleId && isEmailVerified
                       ? "This email address is verified through your Google account."
-                      : "This email address is verified and can be used for account-related notifications."}
+                      : isEmailVerified
+                        ? "This email address is verified and can be used for account-related notifications."
+                        : "This email address needs to be verified."}
                 </p>
               )}
-            </div>
-            <div className="ml-4 flex flex-col gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsChangeEmailDialogOpen(true)}
-                className="text-xs"
-              >
-                Change email
-              </Button>
             </div>
           </div>
         </div>
@@ -448,7 +360,7 @@ export default function EmailSettingsPage() {
                   GitHub account
                 </span>
               )}
-              {user.googleId && (
+              {user.googleId && isEmailVerified && (
                 <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-700 text-white">
                   Google verified
                 </span>
@@ -552,76 +464,6 @@ export default function EmailSettingsPage() {
           </div>
         </div>
       </div>
-
-      {/* Change Email Dialog */}
-      <Dialog
-        open={isChangeEmailDialogOpen}
-        onOpenChange={setIsChangeEmailDialogOpen}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Change Email Address</DialogTitle>
-            <DialogDescription>
-              Enter your new email address. We&apos;ll send a verification email
-              to confirm the change.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="current-email">Current Email</Label>
-              <Input
-                id="current-email"
-                value={user.email || ""}
-                disabled
-                className="bg-muted/50 text-muted-foreground"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="new-email-change">New Email Address</Label>
-              <Input
-                id="new-email-change"
-                type="email"
-                value={changeEmailValue}
-                onChange={(e) => setChangeEmailValue(e.target.value)}
-                placeholder="newemail@example.com"
-                className="bg-background"
-                autoFocus
-              />
-              <p className="text-xs text-muted-foreground">
-                A verification email will be sent to the new address. The change
-                will only take effect after you verify the new email.
-              </p>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setIsChangeEmailDialogOpen(false);
-                setChangeEmailValue("");
-              }}
-              disabled={isChangingEmail}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleChangeEmail}
-              disabled={
-                isChangingEmail ||
-                !changeEmailValue ||
-                changeEmailValue === user?.email
-              }
-              loading={isChangingEmail}
-              className="bg-[#00AA00] hover:bg-[#00CC00]"
-            >
-              {isChangingEmail ? "Sending..." : "Send Verification Email"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

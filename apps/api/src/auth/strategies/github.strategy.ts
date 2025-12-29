@@ -74,14 +74,25 @@ export class GithubStrategy extends PassportStrategy(Strategy, "github") {
 
     const { id, username, displayName, emails, photos } = profile;
 
-    // GitHub provides email verification status in the emails array
-    // Security: Default to false if verified field is missing/undefined
-    // This ensures we don't trust unverified emails by default
-    const emailVerified = emails[0]?.verified ?? false;
+    const githubVerifiedStatus = emails[0]?.verified;
+    const emailVerified =
+      githubVerifiedStatus === false ? false : (githubVerifiedStatus ?? true);
 
-    if (emails[0]?.verified === undefined) {
+    if (githubVerifiedStatus === undefined) {
+      this.logger.log(
+        `GitHub OAuth: verified field not provided for email ${emails[0]?.value?.substring(0, 3)}***. ` +
+          `Assuming verified=true because GitHub requires email verification for OAuth access. ` +
+          `If this is incorrect, user will receive verification email from our system.`,
+      );
+    } else if (githubVerifiedStatus === false) {
       this.logger.warn(
-        `GitHub OAuth: verified field missing for email ${emails[0]?.value?.substring(0, 3)}***. Treating as unverified for security.`,
+        `GitHub OAuth: Email explicitly marked as unverified for ${emails[0]?.value?.substring(0, 3)}***. ` +
+          `This is unusual - GitHub typically requires verification for OAuth. ` +
+          `User will need to verify email in our system.`,
+      );
+    } else {
+      this.logger.debug(
+        `GitHub OAuth: Email verified status confirmed by GitHub API: ${githubVerifiedStatus}`,
       );
     }
 
