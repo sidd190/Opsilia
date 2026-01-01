@@ -37,4 +37,3 @@ export async function generateMetadata({
     description: `View all public projects by ${username} on Opsilia`,
   };
 }
-

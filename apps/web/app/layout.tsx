@@ -11,7 +11,8 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: "Opsilia - Developer Community & Hiring Platform",
-  description: "Connect developers with opportunities. A modern platform where developers showcase their work and employers find the perfect talent.",
+  description:
+    "Connect developers with opportunities. A modern platform where developers showcase their work and employers find the perfect talent.",
 };
 
 export default function RootLayout({

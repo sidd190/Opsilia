@@ -55,4 +55,3 @@ export function TopLoadingBar({ isLoading }: TopLoadingBarProps) {
     </div>
   );
 }
-

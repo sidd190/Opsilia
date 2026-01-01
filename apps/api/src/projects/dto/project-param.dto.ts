@@ -9,6 +9,7 @@ import {
   ValidationOptions,
   ValidationArguments,
 } from "class-validator";
+import { Transform } from "class-transformer";
 
 /**
  * DTO for project ID parameter validation
@@ -48,12 +49,11 @@ function IsValidProjectUsername(validationOptions?: ValidationOptions) {
       validator: {
         validate(value: any, args: ValidationArguments) {
           if (typeof value !== "string") return false;
-          const trimmed = value.trim();
-          if (!trimmed) return false;
-          const lower = trimmed.toLowerCase();
+          if (!value) return false;
+          const lower = value.toLowerCase();
 
           // Must be letters, numbers, hyphens, underscores only (case-insensitive)
-          if (!/^[a-z0-9_-]+$/i.test(trimmed)) {
+          if (!/^[a-z0-9_-]+$/i.test(value)) {
             return false;
           }
 
@@ -90,6 +90,7 @@ export class ProjectUsernameParamDto {
   })
   @IsString()
   @IsNotEmpty({ message: "Username is required" })
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
   @MinLength(3, { message: "Username must be at least 3 characters" })
   @MaxLength(20, { message: "Username must be no more than 20 characters" })
   @IsValidProjectUsername()
@@ -115,4 +116,3 @@ export class UsernameAndProjectIdParamDto extends ProjectUsernameParamDto {
   })
   id: string;
 }
-

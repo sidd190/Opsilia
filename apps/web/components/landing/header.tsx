@@ -133,15 +133,12 @@ function NavDropdown({ label, items, isActive = false }: NavDropdownProps) {
           "relative flex items-center gap-1 text-sm font-medium transition-colors pb-1",
           isActive
             ? "text-primary-500"
-            : "text-foreground hover:text-primary-500"
+            : "text-foreground hover:text-primary-500",
         )}
       >
         <span>{label}</span>
         <svg
-          className={cn(
-            "w-4 h-4 transition-transform",
-            isOpen && "rotate-180"
-          )}
+          className={cn("w-4 h-4 transition-transform", isOpen && "rotate-180")}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -231,11 +228,17 @@ export function LandingHeader() {
     pathname === "/signup";
 
   return (
-    <header data-landing-header className="w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
+    <header
+      data-landing-header
+      className="w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50"
+    >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 sm:h-20 items-center justify-between gap-6 lg:gap-12">
           {/* Logo */}
-          <Link href="/" className="flex items-center space-x-3 group flex-shrink-0">
+          <Link
+            href="/"
+            className="flex items-center space-x-3 group flex-shrink-0"
+          >
             <div className="w-8 h-8 sm:w-10 sm:h-10 bg-primary-500 rounded-lg flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-105">
               <svg
                 className="w-5 h-5 sm:w-6 sm:h-6 text-white"

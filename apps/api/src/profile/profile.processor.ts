@@ -1,5 +1,10 @@
 import { Processor, Worker } from "bullmq";
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from "@nestjs/common";
+import {
+  Injectable,
+  Logger,
+  OnModuleInit,
+  OnModuleDestroy,
+} from "@nestjs/common";
 import { TypesenseService } from "../typesense/typesense.service";
 import { PrismaService } from "../database/prisma.service";
 
@@ -145,4 +150,3 @@ export class ProfileIndexProcessor implements OnModuleInit, OnModuleDestroy {
     }
   }
 }
-

@@ -13,18 +13,10 @@ import {
   GitHubLogoIcon,
   StarIcon,
 } from "@radix-ui/react-icons";
-import { type Project } from "@repo/types";
+import { type PublicProject } from "@/lib/api/projects";
 
 interface PublicProjectDetailProps {
-  project: Project & {
-    user?: {
-      id: string;
-      name: string | null;
-      username: string | null;
-      avatar: string | null;
-    };
-    readme?: string | null;
-  };
+  project: PublicProject;
   username: string;
 }
 
@@ -107,9 +99,7 @@ export function PublicProjectDetail({
 
       {/* Project Title */}
       <div className="flex items-center gap-3">
-        <h1 className="text-3xl font-bold text-foreground">
-          {project.name}
-        </h1>
+        <h1 className="text-3xl font-bold text-foreground">{project.name}</h1>
         {project.featured && (
           <Badge
             variant="secondary"
@@ -364,11 +354,7 @@ export function PublicProjectDetail({
                 </h3>
                 <div className="flex flex-wrap gap-2">
                   {project.technologies.map((tech, index) => (
-                    <Badge
-                      key={index}
-                      variant="secondary"
-                      className="text-xs"
-                    >
+                    <Badge key={index} variant="secondary" className="text-xs">
                       {tech}
                     </Badge>
                   ))}
@@ -402,4 +388,3 @@ export function PublicProjectDetail({
     </div>
   );
 }
-

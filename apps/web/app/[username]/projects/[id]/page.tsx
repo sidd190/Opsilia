@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
-import { type Project } from "@repo/types";
 import { getPublicProjectByUsernameAndId } from "@/lib/api/projects";
 import { PublicProjectDetail } from "@/components/projects/public-project-detail";
 
@@ -28,18 +27,7 @@ export default async function PublicProjectPage({ params }: PageProps) {
     return (
       <div className="min-h-screen bg-background">
         <div className="container mx-auto px-4 py-8">
-          <PublicProjectDetail
-            project={project as Project & {
-              user?: {
-                id: string;
-                name: string | null;
-                username: string | null;
-                avatar: string | null;
-              };
-              readme?: string | null;
-            }}
-            username={username}
-          />
+          <PublicProjectDetail project={project} username={username} />
         </div>
       </div>
     );
@@ -91,4 +79,3 @@ export async function generateMetadata({
     };
   }
 }
-

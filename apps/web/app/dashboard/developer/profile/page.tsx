@@ -33,21 +33,21 @@ export default function DeveloperProfilePage() {
 
   // Show message if username is not set
   if (!user.username) {
-  return (
-    <div className="p-4 sm:p-6">
+    return (
+      <div className="p-4 sm:p-6">
         <div className="max-w-2xl mx-auto text-center border border-border p-8">
           <h1 className="text-4xl sm:text-5xl font-bold text-foreground mb-4">
             Set Your Username
-              </h1>
+          </h1>
           <p className="text-muted-foreground mb-6">
             Your public profile will be visible after you set your username.
-              </p>
+          </p>
           <Link href="/dashboard/developer/settings/account">
             <Button className="bg-[#00AA00] hover:bg-[#00AA00]/90 text-white">
               Set Username
             </Button>
           </Link>
-          </div>
+        </div>
       </div>
     );
   }

@@ -139,18 +139,17 @@ export function PublicProjectCard({
         <div className="text-xs text-foreground/70 mt-auto flex flex-wrap gap-x-4 gap-y-1">
           <span>
             Updated{" "}
-            {project.lastCommit || project.updatedAt || project.createdAt
-              ? format(
-                  new Date(
-                    project.lastCommit || project.updatedAt || project.createdAt,
-                  ),
-                  "MMMM d, yyyy",
-                )
-              : "Never"}
+            {(() => {
+              const dateValue =
+                project.lastCommit || project.updatedAt || project.createdAt;
+              if (!dateValue) return "Never";
+              const date = new Date(dateValue);
+              if (isNaN(date.getTime())) return "Never";
+              return format(date, "MMMM d, yyyy");
+            })()}
           </span>
         </div>
       </CardContent>
     </Card>
   );
 }
-

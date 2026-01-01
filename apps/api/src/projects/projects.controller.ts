@@ -99,7 +99,10 @@ export class ProjectsController {
     description: "Project retrieved successfully",
     type: ProjectResponseDto,
   })
-  @ApiResponse({ status: 400, description: "Invalid username or project ID format" })
+  @ApiResponse({
+    status: 400,
+    description: "Invalid username or project ID format",
+  })
   @ApiResponse({ status: 404, description: "Project not found" })
   async getPublicProjectByUsernameAndId(
     @Param() params: UsernameAndProjectIdParamDto,
@@ -161,7 +164,10 @@ export class ProjectsController {
     description: "Project updated successfully",
     type: ProjectResponseDto,
   })
-  @ApiResponse({ status: 400, description: "Invalid project ID format or input" })
+  @ApiResponse({
+    status: 400,
+    description: "Invalid project ID format or input",
+  })
   @ApiResponse({ status: 403, description: "Forbidden - not project owner" })
   @ApiResponse({ status: 404, description: "Project not found" })
   async update(

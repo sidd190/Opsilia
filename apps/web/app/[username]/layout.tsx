@@ -19,12 +19,13 @@ export default function UsernameLayout({
   const username = params?.username as string;
 
   // Check if user is viewing their own profile (from auth context)
-  const isOwnProfile = useMemo(() => 
-    !isLoading &&
-    user &&
-    username &&
-    user.username?.toLowerCase() === username.toLowerCase(),
-    [user, username, isLoading]
+  const isOwnProfile = useMemo(
+    () =>
+      !isLoading &&
+      user &&
+      username &&
+      user.username?.toLowerCase() === username.toLowerCase(),
+    [user, username, isLoading],
   );
 
   // Show dashboard header if logged in and viewing own profile
@@ -53,4 +54,3 @@ export default function UsernameLayout({
     </div>
   );
 }
-

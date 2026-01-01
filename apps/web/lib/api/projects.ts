@@ -4,6 +4,20 @@ import { type Project } from "@repo/types";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
 
 /**
+ * Public project with additional user and readme fields
+ * This matches what the API returns for public project endpoints
+ */
+export type PublicProject = Project & {
+  user?: {
+    id: string;
+    name: string | null;
+    username: string | null;
+    avatar: string | null;
+  };
+  readme?: string | null;
+};
+
+/**
  * Shared helper function for fetching public API endpoints with consistent error handling
  */
 async function fetchPublicAPI<T>(
@@ -134,8 +148,8 @@ export const projectsApi = {
 export async function getPublicProjectByUsernameAndId(
   username: string,
   projectId: string,
-): Promise<Project> {
-  return fetchPublicAPI<Project>(
+): Promise<PublicProject> {
+  return fetchPublicAPI<PublicProject>(
     `/projects/public/${encodeURIComponent(username)}/${encodeURIComponent(projectId)}`,
     "Project not found",
   );

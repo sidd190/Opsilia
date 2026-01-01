@@ -15,9 +15,10 @@ export default function Home() {
             <br />
             <span className="text-primary-500">Opportunities</span>
           </h1>
-          
+
           <p className="text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto">
-            A modern platform where developers showcase their work and employers find the perfect talent.
+            A modern platform where developers showcase their work and employers
+            find the perfect talent.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center pt-4">
@@ -27,7 +28,11 @@ export default function Home() {
               </Button>
             </Link>
             <Link href="/login">
-              <Button size="lg" variant="outline" className="w-full sm:w-auto min-w-[160px]">
+              <Button
+                size="lg"
+                variant="outline"
+                className="w-full sm:w-auto min-w-[160px]"
+              >
                 Sign In
               </Button>
             </Link>

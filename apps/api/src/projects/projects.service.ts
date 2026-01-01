@@ -124,10 +124,7 @@ export class ProjectsService {
     return result;
   }
 
-  async getPublicProjectByUsernameAndId(
-    username: string,
-    projectId: string,
-  ) {
+  async getPublicProjectByUsernameAndId(username: string, projectId: string) {
     const cacheKey = `project:public:${username.toLowerCase()}:${projectId}`;
 
     // Try cache first
@@ -170,9 +167,9 @@ export class ProjectsService {
           in: [ProjectStatus.ACTIVE, ProjectStatus.COMPLETED], // Exclude archived
         },
       },
-          select: {
-            id: true,
-            name: true,
+      select: {
+        id: true,
+        name: true,
         description: true,
         url: true,
         repoUrl: true,
@@ -209,11 +206,7 @@ export class ProjectsService {
     };
 
     // Cache for 2 minutes (120 seconds) - same as projects list
-    await this.redisService.set(
-      cacheKey,
-      JSON.stringify(result),
-      120,
-    );
+    await this.redisService.set(cacheKey, JSON.stringify(result), 120);
 
     return result;
   }
@@ -270,9 +263,9 @@ export class ProjectsService {
         skip,
         take: limit,
         orderBy: { createdAt: "desc" },
-            select: {
-              id: true,
-              name: true,
+        select: {
+          id: true,
+          name: true,
           description: true,
           url: true,
           repoUrl: true,
@@ -309,11 +302,7 @@ export class ProjectsService {
     };
 
     // Cache for 2 minutes (120 seconds)
-    await this.redisService.set(
-      cacheKey,
-      JSON.stringify(result),
-      120,
-    );
+    await this.redisService.set(cacheKey, JSON.stringify(result), 120);
 
     return result;
   }
@@ -641,18 +630,18 @@ export class ProjectsService {
 
     if (user?.username) {
       const usernameLower = user.username.toLowerCase();
-      
+
       // Invalidate projects list cache (all pages)
       const listPattern = `projects:public:${usernameLower}:*`;
       const listDeleted = await this.redisService.deleteByPattern(listPattern);
-      
+
       // Invalidate individual project caches (all projects for this user)
       // We need to get all project IDs for this user
       const projects = await this.prisma.project.findMany({
         where: { userId },
         select: { id: true },
       });
-      
+
       // Delete individual project caches
       const projectKeys = projects.map(
         (p) => `project:public:${usernameLower}:${p.id}`,
@@ -665,7 +654,7 @@ export class ProjectsService {
           if (deleted) projectDeleted++;
         }
       }
-      
+
       if (listDeleted > 0 || projectDeleted > 0) {
         this.logger.debug(
           `Invalidated ${listDeleted} list and ${projectDeleted} individual public project cache entries for user ${user.username}`,

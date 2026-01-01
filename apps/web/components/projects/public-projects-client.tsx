@@ -110,73 +110,74 @@ export function PublicProjectsClient({
     <>
       <TopLoadingBar isLoading={false} />
       <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8">
-        <div className="mb-6">
-          <Link
-            href={`/${username}`}
-            className="inline-flex items-center text-muted-foreground hover:text-foreground transition-colors mb-4"
-          >
-            ← Back to Profile
-          </Link>
-          <h1 className="text-3xl font-bold text-foreground">
-            Projects by {username}
-          </h1>
-          {result.meta.total > 0 && (
-            <p className="text-muted-foreground mt-2">
-              {result.meta.total} project{result.meta.total !== 1 ? "s" : ""}
-            </p>
+        <div className="container mx-auto px-4 py-8">
+          <div className="mb-6">
+            <Link
+              href={`/${username}`}
+              className="inline-flex items-center text-muted-foreground hover:text-foreground transition-colors mb-4"
+            >
+              ← Back to Profile
+            </Link>
+            <h1 className="text-3xl font-bold text-foreground">
+              Projects by {username}
+            </h1>
+            {result.meta.total > 0 && (
+              <p className="text-muted-foreground mt-2">
+                {result.meta.total} project{result.meta.total !== 1 ? "s" : ""}
+              </p>
+            )}
+          </div>
+
+          {result.data.length > 0 ? (
+            <>
+              <div className="divide-y divide-border">
+                {result.data.map((project) => (
+                  <PublicProjectCard
+                    key={project.id}
+                    project={project}
+                    username={username}
+                  />
+                ))}
+              </div>
+
+              {/* Pagination */}
+              {result.meta.totalPages > 1 && (
+                <div className="flex items-center justify-between mt-8 pt-6 border-t border-border">
+                  <div className="text-sm text-muted-foreground">
+                    Page {result.meta.page} of {result.meta.totalPages} (
+                    {result.meta.total} total)
+                  </div>
+
+                  <div className="flex gap-2">
+                    {currentPage > 1 && (
+                      <Link
+                        href={`/${username}/projects${
+                          currentPage - 1 > 1 ? `?page=${currentPage - 1}` : ""
+                        }`}
+                      >
+                        <Button variant="outline">Previous</Button>
+                      </Link>
+                    )}
+                    {currentPage < result.meta.totalPages && (
+                      <Link
+                        href={`/${username}/projects?page=${currentPage + 1}`}
+                      >
+                        <Button variant="outline">Next</Button>
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground">
+                No projects found for {username}
+              </p>
+            </div>
           )}
         </div>
-
-        {result.data.length > 0 ? (
-          <>
-            <div className="divide-y divide-border">
-              {result.data.map((project) => (
-                <PublicProjectCard
-                  key={project.id}
-                  project={project}
-                  username={username}
-                />
-              ))}
-            </div>
-
-            {/* Pagination */}
-            {result.meta.totalPages > 1 && (
-              <div className="flex items-center justify-between mt-8 pt-6 border-t border-border">
-                <div className="text-sm text-muted-foreground">
-                  Page {result.meta.page} of {result.meta.totalPages} (
-                  {result.meta.total} total)
-                </div>
-
-                <div className="flex gap-2">
-                  {currentPage > 1 && (
-                    <Link
-                      href={`/${username}/projects${
-                        currentPage - 1 > 1 ? `?page=${currentPage - 1}` : ""
-                      }`}
-                    >
-                      <Button variant="outline">Previous</Button>
-                    </Link>
-                  )}
-                  {currentPage < result.meta.totalPages && (
-                    <Link href={`/${username}/projects?page=${currentPage + 1}`}>
-                      <Button variant="outline">Next</Button>
-                    </Link>
-                  )}
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="text-center py-12">
-            <p className="text-muted-foreground">
-              No projects found for {username}
-            </p>
-          </div>
-        )}
       </div>
-    </div>
     </>
   );
 }
-

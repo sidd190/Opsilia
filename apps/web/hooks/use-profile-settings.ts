@@ -390,7 +390,7 @@ export function useProfileSettings(user: User | null) {
       }
     } catch (error: any) {
       console.error("Error saving profile:", error);
-      
+
       // 4. Rollback on error - restore previous state
       setFormData(previousFormData);
       updateUser(previousUser);

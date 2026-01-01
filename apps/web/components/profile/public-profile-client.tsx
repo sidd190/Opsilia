@@ -1,6 +1,9 @@
 "use client";
 
-import { usePublicProfile, usePublicProjects } from "@/lib/hooks/use-public-data";
+import {
+  usePublicProfile,
+  usePublicProjects,
+} from "@/lib/hooks/use-public-data";
 import { PublicProfileView } from "./public-profile-view";
 import { PublicProfileSkeleton } from "./public-profile-skeleton";
 import { TopLoadingBar } from "@/components/ui/top-loading-bar";
@@ -102,4 +105,3 @@ export function PublicProfileClient({ username }: PublicProfileClientProps) {
     </>
   );
 }
-

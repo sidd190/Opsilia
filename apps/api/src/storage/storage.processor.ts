@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from "@nestjs/common";
+import {
+  Injectable,
+  Logger,
+  OnModuleInit,
+  OnModuleDestroy,
+} from "@nestjs/common";
 import { Worker } from "bullmq";
 import { StorageService } from "./storage.service";
 
@@ -83,4 +88,3 @@ export class StorageDeleteProcessor implements OnModuleInit, OnModuleDestroy {
     }
   }
 }
-
