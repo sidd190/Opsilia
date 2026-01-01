@@ -158,6 +158,10 @@ model DeveloperProfile {
   lastAnalyzedAt   DateTime? // When score was last calculated
   analysisVersion  Int       @default(1) // Track analysis algorithm version
 
+  // Data Snapshot System
+  dataSnapshot     Json? // Compressed snapshot of all user data for analysis
+  snapshotCreatedAt DateTime? // When snapshot was created
+
   // GitHub Stats & Scoring
   githubStats      Json? // Detailed stats: commits, PRs, issues, reviews
   githubScore      Int       @default(0) // Calculated score for leaderboard
