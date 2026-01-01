@@ -124,6 +124,200 @@ export class ProjectsService {
     return result;
   }
 
+  async getPublicProjectByUsernameAndId(
+    username: string,
+    projectId: string,
+  ) {
+    const cacheKey = `project:public:${username.toLowerCase()}:${projectId}`;
+
+    // Try cache first
+    const cached = await this.redisService.get(cacheKey);
+    if (cached) {
+      this.logger.debug(`Cache hit: ${username} project ${projectId}`);
+      return JSON.parse(cached);
+    }
+
+    this.logger.debug(`Cache miss: ${username} project ${projectId}`);
+
+    // 1. Find user by username
+    const user = await this.prisma.user.findUnique({
+      where: { username: username.toLowerCase() },
+      select: {
+        id: true,
+        developerProfile: {
+          select: {
+            isPublicProfile: true, // Check if user's profile is public
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+
+    // 2. Check if user's profile is public (if not, don't show projects)
+    if (!user.developerProfile?.isPublicProfile) {
+      throw new NotFoundException("Profile not found"); // Don't reveal existence
+    }
+
+    // 3. Find project - must belong to user
+    const project = await this.prisma.project.findFirst({
+      where: {
+        id: projectId,
+        userId: user.id,
+        status: {
+          in: [ProjectStatus.ACTIVE, ProjectStatus.COMPLETED], // Exclude archived
+        },
+      },
+          select: {
+            id: true,
+            name: true,
+        description: true,
+        url: true,
+        repoUrl: true,
+        demoUrl: true,
+        languages: true,
+        technologies: true,
+        images: true,
+        videoUrl: true,
+        stars: true,
+        forks: true,
+        status: true,
+        featured: true,
+        sourceType: true, // Required for frontend to determine if GitHub project
+        createdAt: true,
+        updatedAt: true,
+        lastCommit: true,
+        readme: true,
+      },
+    });
+
+    if (!project) {
+      throw new NotFoundException("Project not found");
+    }
+
+    // Add user data manually (we already have username from URL)
+    const result = {
+      ...project,
+      user: {
+        id: user.id,
+        username: username.toLowerCase(),
+        name: null,
+        avatar: null,
+      },
+    };
+
+    // Cache for 2 minutes (120 seconds) - same as projects list
+    await this.redisService.set(
+      cacheKey,
+      JSON.stringify(result),
+      120,
+    );
+
+    return result;
+  }
+
+  async getPublicProjectsByUsername(
+    username: string,
+    page: number = 1,
+    limit: number = 20,
+  ) {
+    const cacheKey = `projects:public:${username.toLowerCase()}:${page}:${limit}`;
+
+    // Try cache first
+    const cached = await this.redisService.get(cacheKey);
+    if (cached) {
+      this.logger.debug(`Cache hit: ${username} page ${page}`);
+      return JSON.parse(cached);
+    }
+
+    this.logger.debug(`Cache miss: ${username} page ${page}`);
+
+    // Query database
+    const user = await this.prisma.user.findUnique({
+      where: { username: username.toLowerCase() },
+      select: {
+        id: true,
+        developerProfile: {
+          select: {
+            isPublicProfile: true,
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+
+    if (!user.developerProfile?.isPublicProfile) {
+      throw new NotFoundException("Profile not found"); // Don't reveal existence
+    }
+
+    const skip = (page - 1) * limit;
+    const where = {
+      userId: user.id,
+      status: {
+        in: [ProjectStatus.ACTIVE, ProjectStatus.COMPLETED],
+      },
+    };
+
+    // Optimize: Use select instead of include to avoid JOIN
+    const [projects, total] = await Promise.all([
+      this.prisma.project.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              name: true,
+          description: true,
+          url: true,
+          repoUrl: true,
+          languages: true,
+          technologies: true,
+          stars: true,
+          forks: true,
+          status: true,
+          featured: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+      this.prisma.project.count({ where }),
+    ]);
+
+    // Add user data manually (we already have username from URL)
+    const result = {
+      data: projects.map((project) => ({
+        ...project,
+        user: {
+          id: user.id,
+          username: username.toLowerCase(),
+          name: null,
+          avatar: null,
+        },
+      })),
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+
+    // Cache for 2 minutes (120 seconds)
+    await this.redisService.set(
+      cacheKey,
+      JSON.stringify(result),
+      120,
+    );
+
+    return result;
+  }
+
   async findOne(id: string) {
     const cacheKey = `project:${id}`;
     const cached = await this.redisService.get(cacheKey);
@@ -428,10 +622,55 @@ export class ProjectsService {
     const allPattern = `projects:list:all:*`;
     const allKeysDeleted = await this.redisService.deleteByPattern(allPattern);
 
+    // Also invalidate public projects cache
+    await this.invalidatePublicProjectsCache(userId);
+
     if (userKeysDeleted > 0 || allKeysDeleted > 0) {
       this.logger.debug(
         `Invalidated ${userKeysDeleted} user-specific and ${allKeysDeleted} all-project cache entries for user ${userId}`,
       );
+    }
+  }
+
+  private async invalidatePublicProjectsCache(userId: string) {
+    // Get username for cache invalidation
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { username: true },
+    });
+
+    if (user?.username) {
+      const usernameLower = user.username.toLowerCase();
+      
+      // Invalidate projects list cache (all pages)
+      const listPattern = `projects:public:${usernameLower}:*`;
+      const listDeleted = await this.redisService.deleteByPattern(listPattern);
+      
+      // Invalidate individual project caches (all projects for this user)
+      // We need to get all project IDs for this user
+      const projects = await this.prisma.project.findMany({
+        where: { userId },
+        select: { id: true },
+      });
+      
+      // Delete individual project caches
+      const projectKeys = projects.map(
+        (p) => `project:public:${usernameLower}:${p.id}`,
+      );
+      let projectDeleted = 0;
+      if (projectKeys.length > 0) {
+        // Delete all project keys
+        for (const key of projectKeys) {
+          const deleted = await this.redisService.del(key);
+          if (deleted) projectDeleted++;
+        }
+      }
+      
+      if (listDeleted > 0 || projectDeleted > 0) {
+        this.logger.debug(
+          `Invalidated ${listDeleted} list and ${projectDeleted} individual public project cache entries for user ${user.username}`,
+        );
+      }
     }
   }
 }

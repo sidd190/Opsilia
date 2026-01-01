@@ -6,19 +6,59 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
 import { TypesenseService } from "../typesense/typesense.service";
+import { RedisService } from "../redis/redis.service";
 import { CreateProfileDto } from "./dto";
 import { JobSeekingStatus } from "@prisma/client";
+import { Queue } from "bullmq";
 
 @Injectable()
 export class ProfileService {
   private readonly logger = new Logger(ProfileService.name);
+  private indexQueue: Queue;
+  private deleteQueue: Queue;
 
   constructor(
     private prisma: PrismaService,
     private typesense: TypesenseService,
-  ) {}
+    private redisService: RedisService,
+  ) {
+    // Initialize queue for profile indexing
+    this.indexQueue = new Queue("profile-index", {
+      connection: {
+        host: process.env.REDIS_HOST || "localhost",
+        port: parseInt(process.env.REDIS_PORT || "6379"),
+        maxRetriesPerRequest: null,
+      },
+    });
+
+    // Initialize queue for file deletion
+    this.deleteQueue = new Queue("file-delete", {
+      connection: {
+        host: process.env.REDIS_HOST || "localhost",
+        port: parseInt(process.env.REDIS_PORT || "6379"),
+        maxRetriesPerRequest: null,
+      },
+    });
+  }
 
   async getMyProfile(userId: string) {
+    const startTime = Date.now();
+    const cacheKey = `profile:${userId}`;
+
+    // Check cache
+    const cached = await this.redisService.get(cacheKey);
+    if (cached) {
+      const duration = Date.now() - startTime;
+      this.logger.log(
+        `[PERF] Profile read (cache hit) completed in ${duration}ms for user ${userId}`,
+      );
+      return JSON.parse(cached);
+    }
+
+    this.logger.debug(`Cache miss: profile ${userId}`);
+
+    // Fetch from database
+    const dbStartTime = Date.now();
     const profile = await this.prisma.developerProfile.findUnique({
       where: { userId },
       include: {
@@ -43,14 +83,45 @@ export class ProfileService {
       },
     });
 
+    const dbDuration = Date.now() - dbStartTime;
+
     if (!profile) {
       throw new NotFoundException("Profile not found");
     }
+
+    // Cache for 5 minutes (300 seconds)
+    await this.redisService.set(
+      cacheKey,
+      JSON.stringify(profile),
+      300,
+    );
+
+    const totalDuration = Date.now() - startTime;
+    this.logger.log(
+      `[PERF] Profile read (cache miss) completed in ${totalDuration}ms (DB: ${dbDuration}ms) for user ${userId}`,
+    );
 
     return profile;
   }
 
   async getProfile(userId: string) {
+    const startTime = Date.now();
+    const cacheKey = `profile:${userId}`;
+
+    // Check cache
+    const cached = await this.redisService.get(cacheKey);
+    if (cached) {
+      const duration = Date.now() - startTime;
+      this.logger.log(
+        `[PERF] Profile read (cache hit) completed in ${duration}ms for user ${userId}`,
+      );
+      return JSON.parse(cached);
+    }
+
+    this.logger.debug(`Cache miss: profile ${userId}`);
+
+    // Fetch from database
+    const dbStartTime = Date.now();
     const profile = await this.prisma.developerProfile.findUnique({
       where: { userId },
       include: {
@@ -69,171 +140,445 @@ export class ProfileService {
       },
     });
 
+    const dbDuration = Date.now() - dbStartTime;
+
     if (!profile) {
       throw new NotFoundException("Profile not found");
     }
+
+    // Cache for 5 minutes (300 seconds)
+    await this.redisService.set(
+      cacheKey,
+      JSON.stringify(profile),
+      300,
+    );
+
+    const totalDuration = Date.now() - startTime;
+    this.logger.log(
+      `[PERF] Profile read (cache miss) completed in ${totalDuration}ms (DB: ${dbDuration}ms) for user ${userId}`,
+    );
 
     return profile;
   }
 
   async createOrUpdateProfile(userId: string, dto: CreateProfileDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      include: { developerProfile: true },
+    const startTime = Date.now();
+
+    try {
+      // Use transaction to ensure atomicity (all or nothing)
+      const result = await this.prisma.$transaction(
+      async (tx) => {
+        // 1. Lock user row to prevent concurrent updates (row-level locking)
+        // This ensures that only one transaction can update the user at a time
+        await tx.$executeRaw`
+          SELECT * FROM "User" WHERE id = ${userId} FOR UPDATE
+        `;
+
+        // 2. Fetch user with profile (single query, optimized with select)
+        // After locking, fetch the current state - only fetch fields we need
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+          select: {
+            id: true,
+            role: true,
+            username: true,
+            developerProfile: {
+              select: {
+                id: true,
+                resume: true,
+              },
+            },
+          },
+        });
+
+        if (!user) {
+          throw new NotFoundException("User not found");
+        }
+
+        if (user.role !== "DEVELOPER") {
+          throw new BadRequestException("Only developers can have profiles");
+        }
+
+        // 3. Track old resume URL for deletion if it changes
+        const oldResumeUrl = user.developerProfile?.resume || null;
+        const newResumeUrl = dto.resumeUrl;
+
+        // 4. Prepare update data
+        const userUpdateData: any = {};
+        if (dto.name !== undefined) userUpdateData.name = dto.name;
+        if (dto.avatar !== undefined) userUpdateData.avatar = dto.avatar;
+        if (dto.bio !== undefined) userUpdateData.bio = dto.bio;
+        if (dto.location !== undefined) userUpdateData.location = dto.location;
+        if (dto.githubUsername !== undefined)
+          userUpdateData.githubUsername = dto.githubUsername;
+        if (dto.leetcodeUsername !== undefined)
+          userUpdateData.leetcodeUsername = dto.leetcodeUsername;
+        if (dto.twitter !== undefined) userUpdateData.twitter = dto.twitter;
+        if (dto.linkedin !== undefined) userUpdateData.linkedin = dto.linkedin;
+        if (dto.social3 !== undefined) userUpdateData.social3 = dto.social3;
+        if (dto.social4 !== undefined) userUpdateData.social4 = dto.social4;
+        if (dto.pronouns !== undefined) userUpdateData.pronouns = dto.pronouns;
+
+        const profileUpdateData: any = {};
+        if (dto.title !== undefined) profileUpdateData.title = dto.title;
+        if (dto.experience !== undefined)
+          profileUpdateData.experience = dto.experience;
+        if (dto.skills !== undefined) profileUpdateData.skills = dto.skills;
+        if (dto.availability !== undefined)
+          profileUpdateData.availability = dto.availability;
+        if (dto.expectedSalary !== undefined)
+          profileUpdateData.expectedSalary = dto.expectedSalary;
+        if (dto.targetRoles !== undefined)
+          profileUpdateData.targetRoles = dto.targetRoles;
+        if (dto.portfolioUrl !== undefined)
+          profileUpdateData.portfolioUrl = dto.portfolioUrl;
+        if (dto.jobSeekingStatus !== undefined)
+          profileUpdateData.jobSeekingStatus = dto.jobSeekingStatus;
+        if (dto.resumeUrl !== undefined) profileUpdateData.resume = dto.resumeUrl;
+
+        // 5. Lock developer profile row if it exists (to prevent concurrent updates)
+        if (user.developerProfile) {
+          await tx.$executeRaw`
+            SELECT * FROM "DeveloperProfile" WHERE "userId" = ${userId} FOR UPDATE
+          `;
+        }
+
+        // 6. Update user (if needed)
+        if (Object.keys(userUpdateData).length > 0) {
+          await tx.user.update({
+            where: { id: userId },
+            data: userUpdateData,
+          });
+        }
+
+        // 7. Update or create profile (if needed)
+        let profile;
+        if (user.developerProfile) {
+          if (Object.keys(profileUpdateData).length > 0) {
+            profile = await tx.developerProfile.update({
+              where: { userId },
+              data: profileUpdateData,
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    avatar: true,
+                    bio: true,
+                    location: true,
+                    website: true,
+                    githubUsername: true,
+                    leetcodeUsername: true,
+                    twitter: true,
+                    linkedin: true,
+                    social3: true,
+                    social4: true,
+                    pronouns: true,
+                  },
+                },
+              },
+            });
+            this.logger.log(`Profile updated for user ${userId}`);
+          } else {
+            // No profile updates, return existing profile with user data
+            profile = await tx.developerProfile.findUnique({
+              where: { userId },
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    avatar: true,
+                    bio: true,
+                    location: true,
+                    website: true,
+                    githubUsername: true,
+                    leetcodeUsername: true,
+                    twitter: true,
+                    linkedin: true,
+                    social3: true,
+                    social4: true,
+                    pronouns: true,
+                  },
+                },
+              },
+            });
+          }
+        } else {
+          // Create new profile (shouldn't happen with auto-creation, but safety net)
+          const jobSeekingStatus: JobSeekingStatus | undefined =
+            dto.jobSeekingStatus;
+          profile = await tx.developerProfile.create({
+            data: {
+              userId,
+              title: dto.title,
+              experience: dto.experience,
+              skills: dto.skills || [],
+              availability: dto.availability,
+              expectedSalary: dto.expectedSalary,
+              targetRoles: dto.targetRoles || [],
+              portfolioUrl: dto.portfolioUrl,
+              jobSeekingStatus,
+              resume: dto.resumeUrl,
+            },
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                  avatar: true,
+                  bio: true,
+                  location: true,
+                  website: true,
+                  githubUsername: true,
+                  leetcodeUsername: true,
+                  twitter: true,
+                  linkedin: true,
+                  social3: true,
+                  social4: true,
+                  pronouns: true,
+                },
+              },
+            },
+          });
+          this.logger.log(`Profile created for user ${userId}`);
+        }
+
+        // Return profile, username, and old resume URL for cache invalidation and file deletion
+        return { profile, username: user.username, oldResumeUrl };
+      },
+      {
+        isolationLevel: "ReadCommitted", // Prevent dirty reads
+        timeout: 10000, // 10 second timeout
+      },
+    );
+
+    const { profile, username, oldResumeUrl } = result;
+
+    const transactionDuration = Date.now() - startTime;
+
+    // Queue file deletion if resume URL changed (non-blocking, outside transaction)
+    if (oldResumeUrl && dto.resumeUrl && oldResumeUrl !== dto.resumeUrl) {
+      this.deleteQueue
+        .add(
+          "delete-file",
+          { url: oldResumeUrl },
+          {
+            attempts: 3,
+            backoff: {
+              type: "exponential",
+              delay: 1000,
+            },
+            removeOnComplete: {
+              age: 24 * 3600, // Keep completed jobs for 24 hours
+            },
+            removeOnFail: {
+              age: 7 * 24 * 3600, // Keep failed jobs for 7 days for debugging
+            },
+          },
+        )
+        .catch((error) => {
+          this.logger.error(
+            `Failed to queue file deletion for ${oldResumeUrl}: ${error.message}`,
+          );
+          // Don't throw - deletion failure shouldn't break profile update
+        });
+    }
+
+    // Queue indexing (non-blocking, outside transaction)
+    this.indexQueue
+      .add(
+        "index-profile",
+        { userId, profileId: profile.id },
+        {
+          attempts: 3,
+          backoff: {
+            type: "exponential",
+            delay: 2000,
+          },
+          removeOnComplete: 10, // Keep last 10 completed jobs
+          removeOnFail: 5, // Keep last 5 failed jobs
+        },
+      )
+      .catch((error) => {
+        this.logger.error(
+          `Failed to queue profile index for user ${userId}: ${error.message}`,
+        );
+        // Don't throw - indexing failure shouldn't break profile update
+      });
+
+    // Invalidate caches (outside transaction)
+    // Invalidate profile cache
+    const profileCacheKey = `profile:${userId}`;
+    this.redisService.del(profileCacheKey).catch((error) => {
+      this.logger.error(
+        `Failed to invalidate profile cache for user ${userId}`,
+        error,
+      );
     });
+    this.logger.debug(`Profile cache invalidated: ${userId}`);
 
-    if (!user) {
-      throw new NotFoundException("User not found");
-    }
-
-    if (user.role !== "DEVELOPER") {
-      throw new BadRequestException("Only developers can have profiles");
-    }
-
-    let profile;
-
-    // Update user fields
-    const userUpdateData: any = {};
-    if (dto.name !== undefined) userUpdateData.name = dto.name;
-    if (dto.avatar !== undefined) userUpdateData.avatar = dto.avatar;
-    if (dto.bio !== undefined) userUpdateData.bio = dto.bio;
-    if (dto.location !== undefined) userUpdateData.location = dto.location;
-    if (dto.githubUsername !== undefined)
-      userUpdateData.githubUsername = dto.githubUsername;
-    if (dto.leetcodeUsername !== undefined)
-      userUpdateData.leetcodeUsername = dto.leetcodeUsername;
-    if (dto.twitter !== undefined) userUpdateData.twitter = dto.twitter;
-    if (dto.linkedin !== undefined) userUpdateData.linkedin = dto.linkedin;
-    if (dto.social3 !== undefined) userUpdateData.social3 = dto.social3;
-    if (dto.social4 !== undefined) userUpdateData.social4 = dto.social4;
-    if (dto.pronouns !== undefined) userUpdateData.pronouns = dto.pronouns;
-
-    if (Object.keys(userUpdateData).length > 0) {
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: userUpdateData,
+    // Invalidate public profile cache
+    if (username) {
+      const publicCacheKey = `profile:public:${username.toLowerCase()}`;
+      this.redisService.del(publicCacheKey).catch((error) => {
+        this.logger.error(
+          `Failed to invalidate public cache for user ${username}`,
+          error,
+        );
       });
+      this.logger.debug(`Public cache invalidated: ${username}`);
     }
 
-    if (user.developerProfile) {
-      // Update existing profile
-      const profileUpdateData: any = {};
-      if (dto.title !== undefined) profileUpdateData.title = dto.title;
-      if (dto.experience !== undefined)
-        profileUpdateData.experience = dto.experience;
-      if (dto.skills !== undefined) profileUpdateData.skills = dto.skills;
-      if (dto.availability !== undefined)
-        profileUpdateData.availability = dto.availability;
-      if (dto.expectedSalary !== undefined)
-        profileUpdateData.expectedSalary = dto.expectedSalary;
-      if (dto.targetRoles !== undefined)
-        profileUpdateData.targetRoles = dto.targetRoles;
-      if (dto.portfolioUrl !== undefined)
-        profileUpdateData.portfolioUrl = dto.portfolioUrl;
-      if (dto.jobSeekingStatus !== undefined)
-        profileUpdateData.jobSeekingStatus = dto.jobSeekingStatus;
-      if (dto.resumeUrl !== undefined) profileUpdateData.resume = dto.resumeUrl;
-
-      profile = await this.prisma.developerProfile.update({
-        where: { userId },
-        data: profileUpdateData,
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              avatar: true,
-              bio: true,
-              location: true,
-              website: true,
-              githubUsername: true,
-              leetcodeUsername: true,
-              twitter: true,
-              linkedin: true,
-              social3: true,
-              social4: true,
-              pronouns: true,
-            },
-          },
-        },
-      });
-      this.logger.log(`Profile updated for user ${userId}`);
-    } else {
-      // Create new profile (shouldn't happen with auto-creation, but safety net)
-      // Explicitly type jobSeekingStatus to ensure type safety after Prisma schema change
-      const jobSeekingStatus: JobSeekingStatus | undefined =
-        dto.jobSeekingStatus;
-      profile = await this.prisma.developerProfile.create({
-        data: {
-          userId,
-          title: dto.title,
-          experience: dto.experience,
-          skills: dto.skills || [],
-          availability: dto.availability,
-          expectedSalary: dto.expectedSalary,
-          targetRoles: dto.targetRoles || [],
-          portfolioUrl: dto.portfolioUrl,
-          jobSeekingStatus,
-          resume: dto.resumeUrl,
-        },
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              avatar: true,
-              bio: true,
-              location: true,
-              website: true,
-              githubUsername: true,
-              leetcodeUsername: true,
-              twitter: true,
-              linkedin: true,
-              social3: true,
-              social4: true,
-              pronouns: true,
-            },
-          },
-        },
-      });
-      this.logger.log(`Profile created for user ${userId}`);
-    }
-
-    // Index in Typesense
-    await this.indexProfile(userId, profile);
+    const totalDuration = Date.now() - startTime;
+    this.logger.log(
+      `[PERF] Profile update completed in ${totalDuration}ms (transaction: ${transactionDuration}ms) for user ${userId}`,
+    );
 
     return profile;
+    } catch (error: any) {
+      const duration = Date.now() - startTime;
+      this.logger.error(
+        `[PERF] Profile update failed after ${duration}ms for user ${userId}: ${error.message}`,
+        error.stack,
+      );
+      throw error;
+    }
   }
 
   async updateTargetRoles(userId: string, targetRoles: string[]) {
-    const profile = await this.prisma.developerProfile.findUnique({
-      where: { userId },
-    });
+    const startTime = Date.now();
 
-    if (!profile) {
-      throw new NotFoundException("Profile not found");
+    try {
+      const profile = await this.prisma.developerProfile.findUnique({
+        where: { userId },
+      });
+
+      if (!profile) {
+        throw new NotFoundException("Profile not found");
+      }
+
+      // Get username for cache invalidation
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { username: true },
+      });
+
+      const updateStartTime = Date.now();
+      const updated = await this.prisma.developerProfile.update({
+        where: { userId },
+        data: { targetRoles },
+      });
+      const updateDuration = Date.now() - updateStartTime;
+
+      this.logger.log(`Target roles updated for user ${userId}`);
+
+      // Queue indexing (non-blocking)
+      this.indexQueue
+        .add(
+          "index-profile",
+          { userId, profileId: updated.id },
+          {
+            attempts: 3,
+            backoff: {
+              type: "exponential",
+              delay: 2000,
+            },
+            removeOnComplete: 10,
+            removeOnFail: 5,
+          },
+        )
+        .catch((error) => {
+          this.logger.error(
+            `Failed to queue profile index for user ${userId}: ${error.message}`,
+          );
+        });
+
+      // Invalidate caches
+      // Invalidate profile cache
+      const profileCacheKey = `profile:${userId}`;
+      this.redisService.del(profileCacheKey).catch((error) => {
+        this.logger.error(
+          `Failed to invalidate profile cache for user ${userId}`,
+          error,
+        );
+      });
+      this.logger.debug(`Profile cache invalidated: ${userId}`);
+
+      // Invalidate public profile cache
+      if (user?.username) {
+        const publicCacheKey = `profile:public:${user.username.toLowerCase()}`;
+        this.redisService.del(publicCacheKey).catch((error) => {
+          this.logger.error(
+            `Failed to invalidate public cache for user ${user.username}`,
+            error,
+          );
+        });
+        this.logger.debug(`Public cache invalidated: ${user.username}`);
+      }
+
+      const totalDuration = Date.now() - startTime;
+      this.logger.log(
+        `[PERF] Target roles update completed in ${totalDuration}ms (DB update: ${updateDuration}ms) for user ${userId}`,
+      );
+
+      return updated;
+    } catch (error: any) {
+      const duration = Date.now() - startTime;
+      this.logger.error(
+        `[PERF] Target roles update failed after ${duration}ms for user ${userId}: ${error.message}`,
+        error.stack,
+      );
+      throw error;
     }
-
-    const updated = await this.prisma.developerProfile.update({
-      where: { userId },
-      data: { targetRoles },
-    });
-
-    this.logger.log(`Target roles updated for user ${userId}`);
-
-    // Re-index in Typesense
-    await this.indexProfile(userId, updated);
-
-    return updated;
   }
 
   async getPublicProfileByUsername(username: string) {
+    const cacheKey = `profile:public:${username.toLowerCase()}`;
+
+    // Try cache first
+    const cached = await this.redisService.get(cacheKey);
+    if (cached) {
+      this.logger.debug(`Cache hit: ${username}`);
+      return JSON.parse(cached);
+    }
+
+    this.logger.debug(`Cache miss: ${username}`);
+
+    // Query database - Optimized: Use select instead of include to reduce data transfer
     const user = await this.prisma.user.findUnique({
       where: { username: username.toLowerCase() },
-      include: {
-        developerProfile: true,
+      select: {
+        id: true,
+        username: true,
+        name: true,
+        avatar: true,
+        bio: true,
+        location: true,
+        website: true,
+        githubUsername: true,
+        leetcodeUsername: true,
+        twitter: true,
+        linkedin: true,
+        pronouns: true,
+        developerProfile: {
+          select: {
+            title: true,
+            experience: true,
+            skills: true,
+            availability: true,
+            portfolioUrl: true,
+            showResumePublicly: true,
+            resume: true,
+            showJobSeekingStatus: true,
+            jobSeekingStatus: true,
+            isPublicProfile: true,
+            // Don't select: expectedSalary, targetRoles (private fields)
+          },
+        },
       },
     });
 
@@ -246,8 +591,8 @@ export class ProfileService {
       throw new NotFoundException("Profile not found"); // Don't reveal existence
     }
 
-    // Return public data only
-    return {
+    // Format response
+    const profile = {
       id: user.id,
       username: user.username,
       name: user.name,
@@ -275,6 +620,15 @@ export class ProfileService {
         // Don't include: expectedSalary, targetRoles (private)
       },
     };
+
+    // Cache for 5 minutes (300 seconds)
+    await this.redisService.set(
+      cacheKey,
+      JSON.stringify(profile),
+      300,
+    );
+
+    return profile;
   }
 
   private async indexProfile(userId: string, profile: any) {

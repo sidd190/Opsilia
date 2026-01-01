@@ -87,3 +87,96 @@ export const projectsApi = {
     return response.data;
   },
 };
+
+/**
+ * Get public project by username and project ID
+ */
+export async function getPublicProjectByUsernameAndId(
+  username: string,
+  projectId: string,
+): Promise<Project> {
+  const API_URL =
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+
+  try {
+    const response = await fetch(
+      `${API_URL}/projects/public/${encodeURIComponent(username)}/${encodeURIComponent(projectId)}`,
+      {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        cache: "no-store", // Don't cache for dynamic content
+      },
+    );
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        const error = new Error("Project not found");
+        (error as any).status = 404;
+        throw error;
+      }
+      const error = new Error(
+        `Failed to fetch project: ${response.statusText}`,
+      );
+      (error as any).status = response.status;
+      throw error;
+    }
+
+    return await response.json();
+  } catch (error) {
+    // Re-throw with status if it's a fetch error
+    if (error instanceof Error && !("status" in error)) {
+      // Network or other fetch errors (including JSON parsing errors)
+      (error as any).status = 0; // 0 indicates network error
+    }
+    throw error;
+  }
+}
+
+/**
+ * Get all public projects by username
+ */
+export async function getPublicProjectsByUsername(
+  username: string,
+  page: number = 1,
+  limit: number = 20,
+): Promise<ProjectsResponse> {
+  const API_URL =
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+
+  try {
+    const response = await fetch(
+      `${API_URL}/projects/public/${encodeURIComponent(username)}?page=${page}&limit=${limit}`,
+      {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+      },
+    );
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        const error = new Error("User not found");
+        (error as any).status = 404;
+        throw error;
+      }
+      const error = new Error(
+        `Failed to fetch projects: ${response.statusText}`,
+      );
+      (error as any).status = response.status;
+      throw error;
+    }
+
+    return await response.json();
+  } catch (error) {
+    // Re-throw with status if it's a fetch error
+    if (error instanceof Error && !("status" in error)) {
+      // Network or other fetch errors (including JSON parsing errors)
+      (error as any).status = 0; // 0 indicates network error
+    }
+    throw error;
+  }
+}

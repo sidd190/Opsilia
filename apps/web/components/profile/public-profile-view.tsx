@@ -1,14 +1,23 @@
 "use client";
 
+import Link from "next/link";
 import { useAuth } from "@/contexts/auth-context";
 import { PublicProfile } from "@/lib/api/profile";
 import { PublicProfileSidebar } from "./public-profile-sidebar";
+import { ProfileProjectCard } from "@/components/projects/profile-project-card";
+import { type Project } from "@repo/types";
 
 interface PublicProfileViewProps {
   profile: PublicProfile;
+  projects: Project[];
+  totalProjects: number;
 }
 
-export function PublicProfileView({ profile }: PublicProfileViewProps) {
+export function PublicProfileView({
+  profile,
+  projects,
+  totalProjects,
+}: PublicProfileViewProps) {
   const { user } = useAuth();
   const isOwnProfile = user?.id === profile.id;
 
@@ -109,6 +118,36 @@ export function PublicProfileView({ profile }: PublicProfileViewProps) {
                   </p>
                 </div>
               )}
+
+              {/* Projects */}
+              <section className="mt-8">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-semibold text-foreground">
+                    Projects
+                  </h2>
+                  {totalProjects > projects.length && (
+                    <Link
+                      href={`/${profile.username}/projects`}
+                      className="text-sm text-[#00AA00] hover:underline"
+                    >
+                      View all ({totalProjects})
+                    </Link>
+                  )}
+                </div>
+                {projects.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {projects.map((project) => (
+                      <ProfileProjectCard
+                        key={project.id}
+                        project={project}
+                        username={profile.username}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">No projects yet</p>
+                )}
+              </section>
             </div>
           </main>
         </div>

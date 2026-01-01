@@ -416,3 +416,4 @@ export class TypesenseService implements OnModuleInit {
     return this.deleteDocument("projects", projectId, "project");
   }
 }
+

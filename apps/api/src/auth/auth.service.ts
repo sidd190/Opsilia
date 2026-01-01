@@ -189,7 +189,6 @@ export class AuthService {
   async googleLogin(
     googleUser: GoogleUser,
     ipAddress?: string,
-    intent?: string,
   ): Promise<AuthResponseDto> {
     const { email, name, googleId, picture, emailVerified } = googleUser;
 
@@ -200,7 +199,6 @@ export class AuthService {
       "google",
       ipAddress || "unknown",
       emailVerified, // Pass email verification status
-      intent,
     );
 
     // Check if merge is required
@@ -225,7 +223,6 @@ export class AuthService {
   async githubLogin(
     githubUser: GithubUser,
     ipAddress?: string,
-    intent?: string,
   ): Promise<AuthResponseDto> {
     const {
       email,
@@ -244,7 +241,6 @@ export class AuthService {
       "github",
       ipAddress || "unknown",
       emailVerified, // Pass email verification status
-      intent,
     );
 
     // Check if merge is required
@@ -359,7 +355,6 @@ export class AuthService {
     provider: "google" | "github",
     ipAddress: string,
     providerEmailVerified?: boolean,
-    intent?: string,
   ): Promise<{
     user: {
       id: string;
@@ -391,14 +386,7 @@ export class AuthService {
     });
 
     if (!user) {
-      // If intent is "login" and user doesn't exist, reject account creation
-      if (intent === "login") {
-        throw new NotFoundException(
-          "Account not found. Please sign up first to create an account.",
-        );
-      }
-
-      // New user - create account (intent is "signup" or undefined)
+      // New user - create account
       // Security: Only set emailVerified to true if explicitly verified by provider
       // Default to false if verification status is missing/undefined (defense in depth)
       const emailVerified = providerEmailVerified === true;

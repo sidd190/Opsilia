@@ -11,6 +11,7 @@ import {
   Request,
   ParseIntPipe,
   DefaultValuePipe,
+  Header,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -19,6 +20,7 @@ import {
   ApiBearerAuth,
   ApiQuery,
 } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { Public } from "../auth/decorators/public.decorator";
 import { ProjectsService } from "./projects.service";
@@ -79,6 +81,57 @@ export class ProjectsController {
     @Query("userId") userId?: string,
   ) {
     return this.projectsService.findAll(userId, page, limit, status);
+  }
+
+  @Get("public/:username/:id")
+  @Public()
+  @Throttle({ default: { limit: 60, ttl: 60000 } }) // 60 requests per minute
+  @Header(
+    "Cache-Control",
+    "public, s-maxage=120, max-age=30, stale-while-revalidate=300",
+  )
+  @ApiOperation({ summary: "Get public project by username and project ID" })
+  @ApiResponse({
+    status: 200,
+    description: "Project retrieved successfully",
+    type: ProjectResponseDto,
+  })
+  @ApiResponse({ status: 404, description: "Project not found" })
+  async getPublicProjectByUsernameAndId(
+    @Param("username") username: string,
+    @Param("id") id: string,
+  ) {
+    return this.projectsService.getPublicProjectByUsernameAndId(
+      username.toLowerCase(),
+      id,
+    );
+  }
+
+  @Get("public/:username")
+  @Public()
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  @Header(
+    "Cache-Control",
+    "public, s-maxage=120, max-age=30, stale-while-revalidate=300",
+  )
+  @ApiOperation({ summary: "Get all public projects by username" })
+  @ApiQuery({ name: "page", required: false, type: Number, example: 1 })
+  @ApiQuery({ name: "limit", required: false, type: Number, example: 20 })
+  @ApiResponse({
+    status: 200,
+    description: "Projects retrieved successfully",
+  })
+  @ApiResponse({ status: 404, description: "User not found" })
+  async getPublicProjectsByUsername(
+    @Param("username") username: string,
+    @Query("page", new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query("limit", new DefaultValuePipe(20), ParseIntPipe) limit: number,
+  ) {
+    return this.projectsService.getPublicProjectsByUsername(
+      username.toLowerCase(),
+      page,
+      limit,
+    );
   }
 
   @Get(":id")

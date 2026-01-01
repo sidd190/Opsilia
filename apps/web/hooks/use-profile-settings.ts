@@ -180,7 +180,12 @@ export function useProfileSettings(user: User | null) {
   ) => {
     if (!user || isSaving) return;
 
+    // Store previous state for rollback
+    const previousFormData = { ...formData };
+    const previousUser = { ...user };
+
     setIsSaving(true);
+
     try {
       if (section === "public") {
         // Prepare public profile data
@@ -195,6 +200,24 @@ export function useProfileSettings(user: User | null) {
           pronouns: actualPronouns || undefined,
         };
 
+        // 1. Optimistic update - update UI immediately
+        const extendedUser = user as ExtendedUser;
+        const optimisticUserData = {
+          ...user,
+          name: formData.name,
+          bio: formData.bio,
+          location: formData.location,
+          twitter: formData.socialAccounts.twitter || undefined,
+          linkedin: formData.socialAccounts.linkedin || undefined,
+          social3: formData.socialAccounts.social3 || undefined,
+          social4: formData.socialAccounts.social4 || undefined,
+          pronouns: actualPronouns || undefined,
+        } as ExtendedUser;
+
+        updateUser(optimisticUserData);
+        localStorage.setItem("user", JSON.stringify(optimisticUserData));
+
+        // 2. Sync with server in background
         await profileApi.updateProfile(saveData);
         if (!suppressToast) {
           toast({
@@ -228,22 +251,31 @@ export function useProfileSettings(user: User | null) {
           }
         }
 
-        // Check if resume URL changed and delete old file if needed
+        // 1. Optimistic update - update UI immediately
         const devProfile = (user as any)?.developerProfile || {};
-        const oldResumeUrl = devProfile.resume || "";
+        const optimisticUserData = {
+          ...user,
+          developerProfile: {
+            ...devProfile,
+            title: formData.title || null,
+            jobSeekingStatus: formData.jobSeekingStatus || null,
+            resume: resumeUrl || null,
+          },
+        } as any;
 
-        // If resume URL changed (including if it was removed), delete the old file
-        if (oldResumeUrl && oldResumeUrl !== resumeUrl) {
-          try {
-            await storageApi.deleteDocument(oldResumeUrl);
-          } catch (error) {
-            // Log error but don't fail the save operation
-            console.error("Failed to delete old resume file:", error);
-            // Still proceed with saving
-          }
-        }
+        updateUser(optimisticUserData);
+        localStorage.setItem("user", JSON.stringify(optimisticUserData));
 
-        // Prepare developer profile data
+        // Update formData optimistically
+        setFormData((prev) => ({
+          ...prev,
+          title: formData.title,
+          jobSeekingStatus: formData.jobSeekingStatus,
+          resumeUrl: resumeUrl,
+        }));
+
+        // 2. Sync with server in background
+        // Note: Old file deletion is now handled by backend queue, so we don't need to do it here
         const saveData = {
           title: formData.title || undefined,
           jobSeekingStatus: formData.jobSeekingStatus || undefined,
@@ -359,6 +391,12 @@ export function useProfileSettings(user: User | null) {
       }
     } catch (error: any) {
       console.error("Error saving profile:", error);
+      
+      // 4. Rollback on error - restore previous state
+      setFormData(previousFormData);
+      updateUser(previousUser);
+      localStorage.setItem("user", JSON.stringify(previousUser));
+
       toast({
         title: "Error",
         description:
