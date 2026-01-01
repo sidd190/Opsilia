@@ -61,10 +61,20 @@ export function PublicProjectCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-1.5 px-2 py-1 border border-border rounded-md hover:border-[#58a6ff] hover:text-[#58a6ff] transition-colors"
-                aria-label="View repository on GitHub"
+                aria-label={
+                  isGitHubProject
+                    ? "View repository on GitHub"
+                    : "View repository"
+                }
               >
-                <GitHubLogoIcon className="h-5 w-5" />
-                <span className="text-xs font-medium">GitHub repo</span>
+                {isGitHubProject ? (
+                  <GitHubLogoIcon className="h-5 w-5" />
+                ) : (
+                  <ExternalLinkIcon className="h-5 w-5" />
+                )}
+                <span className="text-xs font-medium">
+                  {isGitHubProject ? "GitHub repo" : "Repository"}
+                </span>
               </a>
             )}
             {hasLiveDemo && (
@@ -129,12 +139,14 @@ export function PublicProjectCard({
         <div className="text-xs text-foreground/70 mt-auto flex flex-wrap gap-x-4 gap-y-1">
           <span>
             Updated{" "}
-            {format(
-              new Date(
-                project.lastCommit || project.updatedAt || project.createdAt,
-              ),
-              "MMMM d, yyyy",
-            )}
+            {project.lastCommit || project.updatedAt || project.createdAt
+              ? format(
+                  new Date(
+                    project.lastCommit || project.updatedAt || project.createdAt,
+                  ),
+                  "MMMM d, yyyy",
+                )
+              : "Never"}
           </span>
         </div>
       </CardContent>

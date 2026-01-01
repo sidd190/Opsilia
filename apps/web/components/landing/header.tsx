@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Button } from "@repo/ui";
 import { cn } from "@repo/ui";
 
@@ -19,8 +20,13 @@ interface NavDropdownProps {
 
 function NavDropdown({ label, items, isActive = false }: NavDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [focusedIndex, setFocusedIndex] = useState(-1);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<(HTMLAnchorElement | null)[]>([]);
 
+  // Close dropdown when clicking outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -28,6 +34,7 @@ function NavDropdown({ label, items, isActive = false }: NavDropdownProps) {
         !dropdownRef.current.contains(event.target as Node)
       ) {
         setIsOpen(false);
+        setFocusedIndex(-1);
       }
     }
 
@@ -40,10 +47,88 @@ function NavDropdown({ label, items, isActive = false }: NavDropdownProps) {
     };
   }, [isOpen]);
 
+  // Focus management: return focus to button when closing
+  useEffect(() => {
+    if (!isOpen && buttonRef.current) {
+      buttonRef.current.focus();
+    }
+  }, [isOpen]);
+
+  // Focus first item when opening
+  useEffect(() => {
+    if (isOpen && itemRefs.current[0]) {
+      setFocusedIndex(0);
+      itemRefs.current[0]?.focus();
+    }
+  }, [isOpen]);
+
+  // Keyboard navigation
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (!isOpen) {
+      // Open dropdown with Enter, Space, or Arrow Down
+      if (
+        event.key === "Enter" ||
+        event.key === " " ||
+        event.key === "ArrowDown"
+      ) {
+        event.preventDefault();
+        setIsOpen(true);
+      }
+      return;
+    }
+
+    switch (event.key) {
+      case "Escape":
+        event.preventDefault();
+        setIsOpen(false);
+        setFocusedIndex(-1);
+        buttonRef.current?.focus();
+        break;
+      case "ArrowDown":
+        event.preventDefault();
+        setFocusedIndex((prev) => {
+          const next = prev < items.length - 1 ? prev + 1 : 0;
+          itemRefs.current[next]?.focus();
+          return next;
+        });
+        break;
+      case "ArrowUp":
+        event.preventDefault();
+        setFocusedIndex((prev) => {
+          const next = prev > 0 ? prev - 1 : items.length - 1;
+          itemRefs.current[next]?.focus();
+          return next;
+        });
+        break;
+      case "Home":
+        event.preventDefault();
+        setFocusedIndex(0);
+        itemRefs.current[0]?.focus();
+        break;
+      case "End":
+        event.preventDefault();
+        const lastIndex = items.length - 1;
+        setFocusedIndex(lastIndex);
+        itemRefs.current[lastIndex]?.focus();
+        break;
+    }
+  };
+
+  const handleItemClick = () => {
+    setIsOpen(false);
+    setFocusedIndex(-1);
+  };
+
   return (
     <div ref={dropdownRef} className="relative">
       <button
+        ref={buttonRef}
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
+        onKeyDown={handleKeyDown}
+        aria-expanded={isOpen}
+        aria-haspopup="true"
+        aria-controls={`${label.toLowerCase().replace(/\s+/g, "-")}-menu`}
         className={cn(
           "relative flex items-center gap-1 text-sm font-medium transition-colors pb-1",
           isActive
@@ -60,6 +145,7 @@ function NavDropdown({ label, items, isActive = false }: NavDropdownProps) {
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
+          aria-hidden="true"
         >
           <path
             strokeLinecap="round"
@@ -74,13 +160,24 @@ function NavDropdown({ label, items, isActive = false }: NavDropdownProps) {
       </button>
 
       {isOpen && (
-        <div className="absolute top-full left-0 mt-2 w-56 bg-card border border-border rounded-lg shadow-lg z-50 py-2">
+        <div
+          ref={menuRef}
+          id={`${label.toLowerCase().replace(/\s+/g, "-")}-menu`}
+          role="menu"
+          aria-label={label}
+          className="absolute top-full left-0 mt-2 w-56 bg-card border border-border rounded-lg shadow-lg z-50 py-2"
+        >
           {items.map((item, index) => (
             <Link
               key={index}
+              ref={(el) => {
+                itemRefs.current[index] = el;
+              }}
               href={item.href}
-              onClick={() => setIsOpen(false)}
-              className="block px-4 py-2 text-sm text-foreground hover:bg-muted transition-colors"
+              onClick={handleItemClick}
+              role="menuitem"
+              tabIndex={focusedIndex === index ? 0 : -1}
+              className="block px-4 py-2 text-sm text-foreground hover:bg-muted focus:bg-muted focus:outline-none transition-colors"
             >
               <div className="font-medium">{item.label}</div>
               {item.description && (
@@ -97,6 +194,8 @@ function NavDropdown({ label, items, isActive = false }: NavDropdownProps) {
 }
 
 export function LandingHeader() {
+  const pathname = usePathname();
+
   const developersItems: DropdownItem[] = [
     { label: "Explore Projects", href: "/projects" },
     { label: "Create Profile", href: "/signup" },
@@ -124,6 +223,13 @@ export function LandingHeader() {
     { label: "API", href: "/api/docs" },
   ];
 
+  // Determine if "For Developers" should be active based on current route
+  const isDevActive =
+    pathname?.startsWith("/projects") ||
+    pathname?.startsWith("/jobs") ||
+    pathname?.startsWith("/dashboard/developer") ||
+    pathname === "/signup";
+
   return (
     <header data-landing-header className="w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
@@ -149,7 +255,7 @@ export function LandingHeader() {
             <NavDropdown
               label="For Developers"
               items={developersItems}
-              isActive={true}
+              isActive={isDevActive}
             />
             <NavDropdown label="For Companies" items={companiesItems} />
             <NavDropdown label="Leaderboards" items={leaderboardsItems} />

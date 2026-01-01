@@ -70,7 +70,7 @@ async function bootstrap() {
   SwaggerModule.setup("api/docs", app, document);
 
   const port = process.env.API_PORT || 3001;
-  const host = process.env.API_HOST || "0.0.0.0"; // Listen on all interfaces for WSL access
+  const host = process.env.API_HOST || "127.0.0.1"; // Listen on all interfaces for WSL access
   await app.listen(port, host);
   console.log(`API running on http://${host}:${port}`);
   console.log(`Swagger docs on http://${host}:${port}/api/docs`);

@@ -1,6 +1,46 @@
 import { apiClient } from "./client";
 import { type Project } from "@repo/types";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+
+/**
+ * Shared helper function for fetching public API endpoints with consistent error handling
+ */
+async function fetchPublicAPI<T>(
+  endpoint: string,
+  notFoundMessage: string,
+): Promise<T> {
+  try {
+    const response = await fetch(`${API_URL}${endpoint}`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        const error = new Error(notFoundMessage);
+        (error as any).status = 404;
+        throw error;
+      }
+      const error = new Error(`Failed to fetch: ${response.statusText}`);
+      (error as any).status = response.status;
+      throw error;
+    }
+
+    return await response.json();
+  } catch (error) {
+    // Re-throw with status if it's a fetch error
+    if (error instanceof Error && !("status" in error)) {
+      // Network or other fetch errors (including JSON parsing errors)
+      (error as any).status = 0; // 0 indicates network error
+    }
+    throw error;
+  }
+}
+
 export interface ProjectsResponse {
   data: Project[];
   meta: {
@@ -95,43 +135,10 @@ export async function getPublicProjectByUsernameAndId(
   username: string,
   projectId: string,
 ): Promise<Project> {
-  const API_URL =
-    process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-
-  try {
-    const response = await fetch(
-      `${API_URL}/projects/public/${encodeURIComponent(username)}/${encodeURIComponent(projectId)}`,
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        cache: "no-store", // Don't cache for dynamic content
-      },
-    );
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        const error = new Error("Project not found");
-        (error as any).status = 404;
-        throw error;
-      }
-      const error = new Error(
-        `Failed to fetch project: ${response.statusText}`,
-      );
-      (error as any).status = response.status;
-      throw error;
-    }
-
-    return await response.json();
-  } catch (error) {
-    // Re-throw with status if it's a fetch error
-    if (error instanceof Error && !("status" in error)) {
-      // Network or other fetch errors (including JSON parsing errors)
-      (error as any).status = 0; // 0 indicates network error
-    }
-    throw error;
-  }
+  return fetchPublicAPI<Project>(
+    `/projects/public/${encodeURIComponent(username)}/${encodeURIComponent(projectId)}`,
+    "Project not found",
+  );
 }
 
 /**
@@ -142,41 +149,8 @@ export async function getPublicProjectsByUsername(
   page: number = 1,
   limit: number = 20,
 ): Promise<ProjectsResponse> {
-  const API_URL =
-    process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-
-  try {
-    const response = await fetch(
-      `${API_URL}/projects/public/${encodeURIComponent(username)}?page=${page}&limit=${limit}`,
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        cache: "no-store",
-      },
-    );
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        const error = new Error("User not found");
-        (error as any).status = 404;
-        throw error;
-      }
-      const error = new Error(
-        `Failed to fetch projects: ${response.statusText}`,
-      );
-      (error as any).status = response.status;
-      throw error;
-    }
-
-    return await response.json();
-  } catch (error) {
-    // Re-throw with status if it's a fetch error
-    if (error instanceof Error && !("status" in error)) {
-      // Network or other fetch errors (including JSON parsing errors)
-      (error as any).status = 0; // 0 indicates network error
-    }
-    throw error;
-  }
+  return fetchPublicAPI<ProjectsResponse>(
+    `/projects/public/${encodeURIComponent(username)}?page=${page}&limit=${limit}`,
+    "User not found",
+  );
 }

@@ -19,12 +19,15 @@ export function TopLoadingBar({ isLoading }: TopLoadingBarProps) {
       return () => clearTimeout(timer);
     }
 
+    // Reset progress when loading starts
+    setProgress(0);
+
     // Simulate progress from 0 to 90% while loading
     const interval = setInterval(() => {
       setProgress((prev) => {
         if (prev >= 90) return 90; // Cap at 90% until loading completes
         // Increment by random amount for smooth animation
-        return prev + Math.random() * 15;
+        return prev + Math.random() * 10;
       });
     }, 100);
 

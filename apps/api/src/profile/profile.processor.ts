@@ -3,6 +3,23 @@ import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from "@nestjs/commo
 import { TypesenseService } from "../typesense/typesense.service";
 import { PrismaService } from "../database/prisma.service";
 
+/**
+ * Custom error class for permanent job failures.
+ * These errors indicate conditions that will never succeed on retry
+ * (e.g., user not found, profile not found).
+ * Jobs with permanent errors should not be retried.
+ */
+class PermanentJobError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PermanentJobError";
+    // Maintains proper stack trace for where our error was thrown (only available on V8)
+    if (Error.captureStackTrace) {
+      Error.captureStackTrace(this, PermanentJobError);
+    }
+  }
+}
+
 @Injectable()
 export class ProfileIndexProcessor implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ProfileIndexProcessor.name);
@@ -35,11 +52,13 @@ export class ProfileIndexProcessor implements OnModuleInit, OnModuleDestroy {
           const dbDuration = Date.now() - dbStartTime;
 
           if (!user) {
-            throw new Error(`User ${userId} not found`);
+            throw new PermanentJobError(`User ${userId} not found`);
           }
 
           if (!user.developerProfile) {
-            throw new Error(`Developer profile not found for user ${userId}`);
+            throw new PermanentJobError(
+              `Developer profile not found for user ${userId}`,
+            );
           }
 
           const profile = user.developerProfile;
@@ -79,7 +98,19 @@ export class ProfileIndexProcessor implements OnModuleInit, OnModuleDestroy {
             `[PERF] Profile index job failed after ${duration}ms for user ${userId}: ${error.message}`,
             error.stack,
           );
-          throw error; // Re-throw to trigger retry mechanism
+
+          // Don't retry permanent failures (e.g., user/profile not found)
+          if (error instanceof PermanentJobError) {
+            this.logger.warn(
+              `Permanent failure detected for user ${userId}, job will not be retried: ${error.message}`,
+            );
+            // Return without throwing to mark job as completed (not failed)
+            // This prevents BullMQ from retrying the job
+            return;
+          }
+
+          // Re-throw transient errors to trigger retry mechanism
+          throw error;
         }
       },
       {

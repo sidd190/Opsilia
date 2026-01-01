@@ -201,7 +201,6 @@ export function useProfileSettings(user: User | null) {
         };
 
         // 1. Optimistic update - update UI immediately
-        const extendedUser = user as ExtendedUser;
         const optimisticUserData = {
           ...user,
           name: formData.name,

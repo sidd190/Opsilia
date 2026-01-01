@@ -10,11 +10,22 @@ export class StorageDeleteProcessor implements OnModuleInit, OnModuleDestroy {
   constructor(private storageService: StorageService) {}
 
   onModuleInit() {
+    // Validate Redis port configuration
+    const port = parseInt(process.env.REDIS_PORT || "6379", 10);
+    if (isNaN(port) || port < 1 || port > 65535) {
+      throw new Error(
+        `Invalid REDIS_PORT: ${process.env.REDIS_PORT}. Must be a number between 1 and 65535.`,
+      );
+    }
+
     // Initialize worker to process file deletion jobs
     this.worker = new Worker(
       "file-delete",
       async (job) => {
         const { url } = job.data;
+        if (!url) {
+          throw new Error(`Invalid job data: missing url field`);
+        }
         const startTime = Date.now();
 
         this.logger.debug(`Processing file deletion job for URL: ${url}`);
@@ -41,7 +52,9 @@ export class StorageDeleteProcessor implements OnModuleInit, OnModuleDestroy {
       {
         connection: {
           host: process.env.REDIS_HOST || "localhost",
-          port: parseInt(process.env.REDIS_PORT || "6379"),
+          port,
+          // maxRetriesPerRequest: null is required for BullMQ to prevent connection issues
+          // when Redis is used in blocking operations (e.g., BLPOP, BRPOP)
           maxRetriesPerRequest: null,
         },
         concurrency: 10, // Process up to 10 deletion jobs concurrently
@@ -63,9 +76,9 @@ export class StorageDeleteProcessor implements OnModuleInit, OnModuleDestroy {
     this.logger.log("File deletion processor started");
   }
 
-  onModuleDestroy() {
+  async onModuleDestroy() {
     if (this.worker) {
-      this.worker.close();
+      await this.worker.close();
       this.logger.log("File deletion processor stopped");
     }
   }

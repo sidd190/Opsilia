@@ -11,12 +11,14 @@ interface PublicProfileViewProps {
   profile: PublicProfile;
   projects: Project[];
   totalProjects: number;
+  projectsError?: Error | unknown;
 }
 
 export function PublicProfileView({
   profile,
   projects,
   totalProjects,
+  projectsError,
 }: PublicProfileViewProps) {
   const { user } = useAuth();
   const isOwnProfile = user?.id === profile.id;
@@ -134,7 +136,15 @@ export function PublicProfileView({
                     </Link>
                   )}
                 </div>
-                {projects.length > 0 ? (
+                {projectsError ? (
+                  <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4">
+                    <p className="text-sm text-destructive">
+                      {projectsError instanceof Error
+                        ? projectsError.message
+                        : "Failed to load projects. Please try again later."}
+                    </p>
+                  </div>
+                ) : projects.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {projects.map((project) => (
                       <ProfileProjectCard

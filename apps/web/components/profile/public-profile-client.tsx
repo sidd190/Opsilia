@@ -97,6 +97,7 @@ export function PublicProfileClient({ username }: PublicProfileClientProps) {
         profile={profile}
         projects={projectsResult?.data || []}
         totalProjects={projectsResult?.meta.total || 0}
+        projectsError={projectsError}
       />
     </>
   );

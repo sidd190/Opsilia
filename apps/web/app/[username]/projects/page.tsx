@@ -16,7 +16,8 @@ export default async function PublicProjectsPage({
 }: PageProps) {
   const { username } = await params;
   const { page } = await searchParams;
-  const currentPage = parseInt(page || "1", 10);
+  const parsedPage = parseInt(page || "1", 10);
+  const currentPage = isNaN(parsedPage) || parsedPage < 1 ? 1 : parsedPage;
 
   if (!username) {
     return null;

@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   Logger,
+  OnModuleDestroy,
 } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
 import { TypesenseService } from "../typesense/typesense.service";
@@ -12,7 +13,7 @@ import { JobSeekingStatus } from "@prisma/client";
 import { Queue } from "bullmq";
 
 @Injectable()
-export class ProfileService {
+export class ProfileService implements OnModuleDestroy {
   private readonly logger = new Logger(ProfileService.name);
   private indexQueue: Queue;
   private deleteQueue: Queue;
@@ -22,28 +23,31 @@ export class ProfileService {
     private typesense: TypesenseService,
     private redisService: RedisService,
   ) {
+    const redisConnection = {
+      host: process.env.REDIS_HOST || "localhost",
+      port: parseInt(process.env.REDIS_PORT || "6379"),
+      maxRetriesPerRequest: null,
+    };
+
     // Initialize queue for profile indexing
     this.indexQueue = new Queue("profile-index", {
-      connection: {
-        host: process.env.REDIS_HOST || "localhost",
-        port: parseInt(process.env.REDIS_PORT || "6379"),
-        maxRetriesPerRequest: null,
-      },
+      connection: redisConnection,
     });
 
     // Initialize queue for file deletion
     this.deleteQueue = new Queue("file-delete", {
-      connection: {
-        host: process.env.REDIS_HOST || "localhost",
-        port: parseInt(process.env.REDIS_PORT || "6379"),
-        maxRetriesPerRequest: null,
-      },
+      connection: redisConnection,
     });
+  }
+
+  async onModuleDestroy() {
+    await this.indexQueue.close();
+    await this.deleteQueue.close();
   }
 
   async getMyProfile(userId: string) {
     const startTime = Date.now();
-    const cacheKey = `profile:${userId}`;
+    const cacheKey = `profile:my:${userId}`;
 
     // Check cache
     const cached = await this.redisService.get(cacheKey);
@@ -106,7 +110,7 @@ export class ProfileService {
 
   async getProfile(userId: string) {
     const startTime = Date.now();
-    const cacheKey = `profile:${userId}`;
+    const cacheKey = `profile:view:${userId}`;
 
     // Check cache
     const cached = await this.redisService.get(cacheKey);
@@ -411,15 +415,22 @@ export class ProfileService {
       });
 
     // Invalidate caches (outside transaction)
-    // Invalidate profile cache
-    const profileCacheKey = `profile:${userId}`;
-    this.redisService.del(profileCacheKey).catch((error) => {
+    // Invalidate both profile cache keys (my and view)
+    const myProfileCacheKey = `profile:my:${userId}`;
+    const viewProfileCacheKey = `profile:view:${userId}`;
+    this.redisService.del(myProfileCacheKey).catch((error) => {
       this.logger.error(
-        `Failed to invalidate profile cache for user ${userId}`,
+        `Failed to invalidate my profile cache for user ${userId}`,
         error,
       );
     });
-    this.logger.debug(`Profile cache invalidated: ${userId}`);
+    this.redisService.del(viewProfileCacheKey).catch((error) => {
+      this.logger.error(
+        `Failed to invalidate view profile cache for user ${userId}`,
+        error,
+      );
+    });
+    this.logger.debug(`Profile caches invalidated: ${userId}`);
 
     // Invalidate public profile cache
     if (username) {
@@ -498,15 +509,22 @@ export class ProfileService {
         });
 
       // Invalidate caches
-      // Invalidate profile cache
-      const profileCacheKey = `profile:${userId}`;
-      this.redisService.del(profileCacheKey).catch((error) => {
+      // Invalidate both profile cache keys (my and view)
+      const myProfileCacheKey = `profile:my:${userId}`;
+      const viewProfileCacheKey = `profile:view:${userId}`;
+      this.redisService.del(myProfileCacheKey).catch((error) => {
         this.logger.error(
-          `Failed to invalidate profile cache for user ${userId}`,
+          `Failed to invalidate my profile cache for user ${userId}`,
           error,
         );
       });
-      this.logger.debug(`Profile cache invalidated: ${userId}`);
+      this.redisService.del(viewProfileCacheKey).catch((error) => {
+        this.logger.error(
+          `Failed to invalidate view profile cache for user ${userId}`,
+          error,
+        );
+      });
+      this.logger.debug(`Profile caches invalidated: ${userId}`);
 
       // Invalidate public profile cache
       if (user?.username) {

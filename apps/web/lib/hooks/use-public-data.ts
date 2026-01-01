@@ -48,7 +48,6 @@ export function usePublicProjects(
     queryFn: () => getPublicProjectsByUsername(username, page, limit),
     staleTime: 2 * 60 * 1000, // 2 minutes - data is fresh
     gcTime: 5 * 60 * 1000, // 5 minutes - keep in cache
-    enabled: !!username, // Only fetch if username exists
-  });
+    enabled: !!username && username.trim().length > 0 && page > 0 && limit > 0,  });
 }
 
