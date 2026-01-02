@@ -64,6 +64,7 @@ export class TypesenseService implements OnModuleInit {
       default_sorting_field: string;
     },
     requiredFieldForSorting: string,
+    requiredFields?: string[], // Additional required fields to check
   ): Promise<void> {
     try {
       const existing = await this.client.collections(collectionName).retrieve();
@@ -73,9 +74,16 @@ export class TypesenseService implements OnModuleInit {
         (f: any) => f.name === requiredFieldForSorting && !f.optional,
       );
 
-      if (!hasRequiredField) {
+      // Check for additional required fields (like username for users collection)
+      const hasAllRequiredFields =
+        !requiredFields ||
+        requiredFields.every((fieldName) =>
+          existing.fields?.some((f: any) => f.name === fieldName),
+        );
+
+      if (!hasRequiredField || !hasAllRequiredFields) {
         this.logger.warn(
-          `Collection '${collectionName}' has incorrect schema. Deleting and recreating...`,
+          `Collection '${collectionName}' has incorrect schema. Missing fields: ${!hasRequiredField ? requiredFieldForSorting : ""} ${!hasAllRequiredFields && requiredFields ? requiredFields.join(", ") : ""}. Deleting and recreating...`,
         );
         await this.client.collections(collectionName).delete();
         throw new Error("Schema mismatch - will recreate");
@@ -122,6 +130,7 @@ export class TypesenseService implements OnModuleInit {
         fields: [
           { name: "id", type: "string" },
           { name: "name", type: "string", optional: true },
+          { name: "username", type: "string", optional: true }, // Opsilia username (required for public profiles)
           { name: "email", type: "string" },
           { name: "role", type: "string", facet: true },
           { name: "bio", type: "string", optional: true },
@@ -162,6 +171,7 @@ export class TypesenseService implements OnModuleInit {
         default_sorting_field: "combinedScore",
       },
       "combinedScore",
+      ["username"], // Check that username field exists (required for search)
     );
   }
 
@@ -216,6 +226,7 @@ export class TypesenseService implements OnModuleInit {
           { name: "id", type: "string" },
           { name: "name", type: "string" },
           { name: "description", type: "string", optional: true },
+          { name: "readme", type: "string", optional: true }, // README content for discoverability
 
           // Owner
           { name: "userId", type: "string" },
@@ -248,12 +259,14 @@ export class TypesenseService implements OnModuleInit {
         default_sorting_field: "stars",
       },
       "stars",
+      ["readme"], // Check that readme field exists (required for search)
     );
   }
 
   async indexUser(user: {
     id: string;
     name?: string;
+    username?: string; // Opsilia username (required for public profiles)
     email: string;
     role: string;
     bio?: string;
@@ -262,7 +275,7 @@ export class TypesenseService implements OnModuleInit {
     title?: string;
     experience?: number;
     availability?: string;
-    githubUsername?: string;
+    githubUsername?: string; // Display only, NOT used for search
     targetRoles?: string[];
     githubScore?: number;
     leetcodeUsername?: string;
@@ -272,6 +285,12 @@ export class TypesenseService implements OnModuleInit {
     isPremium?: boolean;
     createdAt: Date;
   }) {
+    // CRITICAL: Only index users with username set (public profiles only)
+    if (!user.username) {
+      this.logger.debug(`Skipping user ${user.id} - no username set`);
+      return;
+    }
+
     try {
       await this.client
         .collections("users")
@@ -279,6 +298,7 @@ export class TypesenseService implements OnModuleInit {
         .upsert({
           id: user.id,
           name: user.name || "",
+          username: user.username || "", // Opsilia username for search
           email: user.email,
           role: user.role,
           bio: user.bio || "",
@@ -287,7 +307,7 @@ export class TypesenseService implements OnModuleInit {
           title: user.title || "",
           experience: user.experience || 0,
           availability: user.availability || "",
-          githubUsername: user.githubUsername || "",
+          githubUsername: user.githubUsername || "", // Display only, NOT for search
           targetRoles: user.targetRoles || [],
           githubScore: user.githubScore || 0,
           leetcodeUsername: user.leetcodeUsername || "",
@@ -297,7 +317,7 @@ export class TypesenseService implements OnModuleInit {
           isPremium: user.isPremium || false,
           createdAt: this.toUnixTimestamp(user.createdAt),
         });
-      this.logger.debug(`Indexed user: ${user.id}`);
+      this.logger.debug(`Indexed user: ${user.id} (username: ${user.username})`);
     } catch (error) {
       this.logger.error(`Failed to index user ${user.id}`, error);
       throw error;
@@ -359,6 +379,7 @@ export class TypesenseService implements OnModuleInit {
     id: string;
     name: string;
     description?: string;
+    readme?: string; // README content for discoverability
     userId: string;
     userName?: string;
     url?: string;
@@ -382,6 +403,7 @@ export class TypesenseService implements OnModuleInit {
           id: project.id,
           name: project.name,
           description: project.description || "",
+          readme: project.readme || "", // README content for search
           userId: project.userId,
           userName: project.userName || "",
           url: project.url || "",

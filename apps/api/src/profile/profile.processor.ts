@@ -68,11 +68,20 @@ export class ProfileIndexProcessor implements OnModuleInit, OnModuleDestroy {
 
           const profile = user.developerProfile;
 
+          // Only index users with username set (public profiles only)
+          if (!user.username) {
+            this.logger.debug(
+              `Skipping profile index job for user ${userId} - no username set`,
+            );
+            return;
+          }
+
           // Index in Typesense
           const indexStartTime = Date.now();
           await this.typesense.indexUser({
             id: user.id,
             name: user.name,
+            username: user.username, // Opsilia username (required for public profiles)
             email: user.email,
             role: user.role,
             bio: user.bio,
@@ -81,7 +90,7 @@ export class ProfileIndexProcessor implements OnModuleInit, OnModuleDestroy {
             title: profile.title,
             experience: profile.experience,
             availability: profile.availability,
-            githubUsername: user.githubUsername,
+            githubUsername: user.githubUsername, // Display only, NOT for search
             targetRoles: profile.targetRoles || [],
             githubScore: profile.githubScore || 0,
             leetcodeUsername: user.leetcodeUsername,

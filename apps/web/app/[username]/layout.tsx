@@ -1,8 +1,6 @@
 "use client";
 
 import { useAuth } from "@/contexts/auth-context";
-import { useParams } from "next/navigation";
-import { useMemo } from "react";
 import { Header } from "@/components/dashboard/header";
 import { LandingHeader } from "@/components/landing/header";
 import { SidebarProvider } from "@/contexts/sidebar-context";
@@ -15,22 +13,20 @@ export default function UsernameLayout({
   children: React.ReactNode;
 }) {
   const { user, isLoading } = useAuth();
-  const params = useParams();
-  const username = params?.username as string;
 
-  // Check if user is viewing their own profile (from auth context)
-  const isOwnProfile = useMemo(
-    () =>
-      !isLoading &&
-      user &&
-      username &&
-      user.username?.toLowerCase() === username.toLowerCase(),
-    [user, username, isLoading],
-  );
+  // Show loading state to prevent flash of wrong header
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="text-muted-foreground">Loading...</div>
+        </div>
+      </div>
+    );
+  }
 
-  // Show dashboard header if logged in and viewing own profile
-  // Script in root layout hides landing header immediately if it's user's profile
-  if (isOwnProfile) {
+  // Show dashboard header if user is logged in (regardless of whose profile they're viewing)
+  if (user) {
     return (
       <SidebarProvider>
         <div className="min-h-screen bg-background relative">
@@ -45,8 +41,7 @@ export default function UsernameLayout({
     );
   }
 
-  // Show landing header for public profiles (not logged in or viewing someone else's profile)
-  // Script in root layout hides this immediately if it's user's own profile
+  // Show landing header only when user is NOT logged in (for public profiles)
   return (
     <div className="min-h-screen flex flex-col" data-landing-header>
       <LandingHeader />

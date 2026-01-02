@@ -43,24 +43,20 @@ export default function RootLayout({
                   }
                 }
                 
-                // Hide landing header immediately if viewing own profile
+                // Hide landing header immediately if user is logged in (on any profile page)
                 try {
                   const pathname = window.location.pathname;
                   const pathSegments = pathname.split("/").filter(Boolean);
                   const username = pathSegments[0];
                   
-                  if (username) {
+                  // If we're on a profile page (has username in path)
+                  if (username && pathSegments.length >= 1) {
                     const storedUser = localStorage.getItem("user");
                     const accessToken = localStorage.getItem("access_token");
                     
+                    // If user is logged in, hide landing header (they'll see dashboard header)
                     if (storedUser && accessToken) {
-                      const parsedUser = JSON.parse(storedUser);
-                      const storedUsername = parsedUser.username?.toLowerCase();
-                      const currentUsername = username.toLowerCase();
-                      
-                      if (storedUsername === currentUsername) {
-                        root.classList.add("hide-landing-header");
-                      }
+                      root.classList.add("hide-landing-header");
                     }
                   }
                 } catch (e) {

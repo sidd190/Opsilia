@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Input } from "@repo/ui";
 import { useSidebar } from "@/contexts/sidebar-context";
@@ -11,6 +11,25 @@ export function Header() {
   const { toggle } = useSidebar();
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  // Keyboard shortcut: press "/" to open search
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Only trigger if not typing in an input/textarea
+      if (
+        e.key === "/" &&
+        !isSearchOpen &&
+        document.activeElement?.tagName !== "INPUT" &&
+        document.activeElement?.tagName !== "TEXTAREA"
+      ) {
+        e.preventDefault();
+        setIsSearchOpen(true);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSearchOpen]);
 
   return (
     <header className="bg-[#f9fafb] dark:bg-[#010409] border-b border-border px-3 sm:px-4 md:px-6 py-3 sm:py-4 relative z-40">

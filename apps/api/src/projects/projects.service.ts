@@ -3,6 +3,8 @@ import {
   Logger,
   NotFoundException,
   ForbiddenException,
+  Inject,
+  forwardRef,
 } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
@@ -18,6 +20,7 @@ import {
 } from "./dto";
 import { ProjectStatus } from "@prisma/client";
 import { BadRequestException } from "@nestjs/common";
+import { SearchService } from "../search/search.service";
 
 @Injectable()
 export class ProjectsService {
@@ -37,6 +40,8 @@ export class ProjectsService {
     private redisService: RedisService,
     private typesenseService: TypesenseService,
     private githubService: GitHubService,
+    @Inject(forwardRef(() => SearchService))
+    private searchService?: SearchService,
   ) {}
 
   async create(userId: string, dto: CreateProjectDto) {
@@ -64,6 +69,17 @@ export class ProjectsService {
 
     await this.indexProject(project);
     await this.invalidateUserProjectsCache(userId);
+
+    // Invalidate search cache (non-blocking)
+    if (this.searchService) {
+      this.searchService
+        .invalidateProjectSearchCache(project.id)
+        .catch((error) => {
+          this.logger.error(
+            `Failed to invalidate search cache for new project ${project.id}: ${error.message}`,
+          );
+        });
+    }
 
     this.logger.log(`Project created: ${project.id} by user ${userId}`);
     return project;
@@ -365,6 +381,17 @@ export class ProjectsService {
     await this.invalidateProjectCache(id);
     await this.invalidateUserProjectsCache(userId);
 
+    // Invalidate search cache (non-blocking)
+    if (this.searchService) {
+      this.searchService
+        .invalidateProjectSearchCache(id)
+        .catch((error) => {
+          this.logger.error(
+            `Failed to invalidate search cache for project ${id}: ${error.message}`,
+          );
+        });
+    }
+
     this.logger.log(`Project updated: ${id} by user ${userId}`);
     return updatedProject;
   }
@@ -389,6 +416,17 @@ export class ProjectsService {
 
     await this.typesenseService.deleteProject(id);
     await this.invalidateProjectCache(id);
+
+    // Invalidate search cache (non-blocking)
+    if (this.searchService) {
+      this.searchService
+        .invalidateProjectSearchCache(id)
+        .catch((error) => {
+          this.logger.error(
+            `Failed to invalidate search cache for deleted project ${id}: ${error.message}`,
+          );
+        });
+    }
     await this.invalidateUserProjectsCache(project.userId);
 
     this.logger.log(`Project deleted: ${id} by user ${userId}`);
@@ -564,6 +602,7 @@ export class ProjectsService {
         id: project.id,
         name: project.name,
         description: project.description || undefined,
+        readme: project.readme || undefined, // README content for discoverability
         userId: project.userId,
         userName: user?.name || undefined,
         url: project.url || undefined,

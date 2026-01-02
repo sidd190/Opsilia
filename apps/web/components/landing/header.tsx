@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "@repo/ui";
 import { cn } from "@repo/ui";
+import { SearchModal } from "../dashboard/search-modal";
 
 interface DropdownItem {
   label: string;
@@ -192,6 +193,27 @@ function NavDropdown({ label, items, isActive = false }: NavDropdownProps) {
 
 export function LandingHeader() {
   const pathname = usePathname();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  // Keyboard shortcut: press "/" to open search
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Only trigger if not typing in an input/textarea
+      if (
+        e.key === "/" &&
+        !isSearchOpen &&
+        document.activeElement?.tagName !== "INPUT" &&
+        document.activeElement?.tagName !== "TEXTAREA"
+      ) {
+        e.preventDefault();
+        setIsSearchOpen(true);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSearchOpen]);
 
   const developersItems: DropdownItem[] = [
     { label: "Explore Projects", href: "/projects" },
@@ -267,6 +289,27 @@ export function LandingHeader() {
 
           {/* Right Side Actions */}
           <div className="flex items-center gap-4 sm:gap-5 flex-shrink-0">
+            {/* Search Button */}
+            <button
+              onClick={() => setIsSearchOpen(true)}
+              className="p-2 text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-muted"
+              aria-label="Search"
+            >
+              <svg
+                className="w-5 h-5 sm:w-6 sm:h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                />
+              </svg>
+            </button>
+
             {/* Log In Dropdown */}
             <div className="hidden lg:block">
               <NavDropdown
@@ -306,6 +349,14 @@ export function LandingHeader() {
           </div>
         </div>
       </div>
+
+      {/* Search Modal */}
+      <SearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
     </header>
   );
 }
