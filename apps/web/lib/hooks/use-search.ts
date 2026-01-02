@@ -13,8 +13,7 @@ import {
 export const searchKeys = {
   all: ["search"] as const,
   lists: () => [...searchKeys.all, "list"] as const,
-  list: (params: SearchQueryParams) =>
-    [...searchKeys.lists(), params] as const,
+  list: (params: SearchQueryParams) => [...searchKeys.lists(), params] as const,
   profiles: () => [...searchKeys.all, "profiles"] as const,
   profileList: (params: Omit<SearchQueryParams, "type">) =>
     [...searchKeys.profiles(), params] as const,
@@ -26,12 +25,12 @@ export const searchKeys = {
 /**
  * Hook to search across profiles and projects
  * Includes debouncing and error handling
- * 
+ *
  * @param query - Search query string
  * @param options - Optional search parameters (type, page, per_page)
  * @param debounceMs - Debounce delay in milliseconds (default: 300ms)
  * @returns React Query result with search data, loading, and error states
- * 
+ *
  * @example
  * ```typescript
  * const { data, isLoading, error } = useSearch("vikram", {
@@ -85,12 +84,12 @@ export function useSearch(
 /**
  * Hook to search profiles only
  * Includes debouncing and error handling
- * 
+ *
  * @param query - Search query string
  * @param options - Optional search parameters (page, per_page)
  * @param debounceMs - Debounce delay in milliseconds (default: 300ms)
  * @returns React Query result with profile search data
- * 
+ *
  * @example
  * ```typescript
  * const { data, isLoading, error } = useSearchProfiles("vikram", {
@@ -139,12 +138,12 @@ export function useSearchProfiles(
 /**
  * Hook to search projects only
  * Includes debouncing and error handling
- * 
+ *
  * @param query - Search query string
  * @param options - Optional search parameters (page, per_page)
  * @param debounceMs - Debounce delay in milliseconds (default: 300ms)
  * @returns React Query result with project search data
- * 
+ *
  * @example
  * ```typescript
  * const { data, isLoading, error } = useSearchProjects("react", {
@@ -189,4 +188,3 @@ export function useSearchProjects(
     placeholderData: (previousData) => previousData,
   });
 }
-

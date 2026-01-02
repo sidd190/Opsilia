@@ -4,7 +4,13 @@ import { Skeleton } from "@repo/ui";
 
 export function PublicProfileSkeleton() {
   return (
-    <div className="min-h-screen bg-background">
+    <div
+      className="min-h-screen bg-background"
+      role="status"
+      aria-label="Loading profile"
+      aria-busy="true"
+    >
+      <span className="sr-only">Loading profile...</span>
       <div className="p-4 sm:p-6">
         <div className="max-w-7xl mx-auto flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
           {/* Sidebar Skeleton */}

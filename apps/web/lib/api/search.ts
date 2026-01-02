@@ -1,8 +1,6 @@
 import { apiClient } from "./client";
 import { logError } from "@/lib/error-handler";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-
 /**
  * Search result metadata
  */
@@ -19,7 +17,6 @@ export interface SearchResultMetadata {
   stars?: number;
   forks?: number;
   languages?: string[];
-  userName?: string;
   repoUrl?: string;
   sourceType?: string;
   hasReadme?: boolean;
@@ -89,21 +86,66 @@ export interface SearchOptions {
  */
 export function buildSearchUrl(query: string, options?: SearchOptions): string {
   const params = new URLSearchParams({ q: query });
-  
+
   if (options?.type) params.set("type", options.type);
-  if (options?.page && options.page > 1) params.set("page", options.page.toString());
-  if (options?.per_page && options.per_page !== 20) params.set("per_page", options.per_page.toString());
-  
+  if (options?.page && options.page > 1)
+    params.set("page", options.page.toString());
+  if (options?.per_page && options.per_page !== 20)
+    params.set("per_page", options.per_page.toString());
+
   return `/search?${params.toString()}`;
 }
 
 /**
+ * Generic search helper to reduce duplication across search functions
+ *
+ * @param endpoint - The search endpoint path
+ * @param params - Search query parameters
+ * @param errorContext - Context string for error logging
+ * @param includeType - Whether to include the type parameter in the query string
+ * @returns Search response with results, pagination, and metadata
+ * @throws Error if search fails
+ */
+async function executeSearch(
+  endpoint: string,
+  params: SearchQueryParams,
+  errorContext: string,
+  includeType: boolean = false,
+): Promise<SearchResponse> {
+  try {
+    const queryParams = new URLSearchParams({ q: params.q });
+
+    if (includeType && params.type) {
+      queryParams.append("type", params.type);
+    }
+    if (params.page) {
+      queryParams.append("page", params.page.toString());
+    }
+    if (params.per_page) {
+      queryParams.append("per_page", params.per_page.toString());
+    }
+
+    const response = await apiClient.get<SearchResponse>(
+      `${endpoint}?${queryParams.toString()}`,
+    );
+    return response.data;
+  } catch (error) {
+    logError(errorContext, error, {
+      query: params.q,
+      type: params.type,
+      page: params.page,
+    });
+    throw error;
+  }
+}
+
+/**
  * Search across profiles and projects
- * 
+ *
  * @param params - Search query parameters
  * @returns Search response with results, pagination, and metadata
  * @throws Error if search fails
- * 
+ *
  * @example
  * ```typescript
  * const results = await searchAll({
@@ -117,36 +159,16 @@ export function buildSearchUrl(query: string, options?: SearchOptions): string {
 export async function searchAll(
   params: SearchQueryParams,
 ): Promise<SearchResponse> {
-  try {
-    const queryParams = new URLSearchParams({
-      q: params.q,
-    });
-
-    if (params.type) queryParams.append("type", params.type);
-    if (params.page) queryParams.append("page", params.page.toString());
-    if (params.per_page) queryParams.append("per_page", params.per_page.toString());
-
-    const response = await apiClient.get<SearchResponse>(
-      `/search?${queryParams.toString()}`,
-    );
-    return response.data;
-  } catch (error) {
-    logError("Search API Error", error, {
-      query: params.q,
-      type: params.type,
-      page: params.page,
-    });
-    throw error;
-  }
+  return executeSearch("/search", params, "Search API Error", true);
 }
 
 /**
  * Search profiles only
- * 
+ *
  * @param params - Search query parameters (type is automatically set to "profiles")
  * @returns Search response with profile results
  * @throws Error if search fails
- * 
+ *
  * @example
  * ```typescript
  * const results = await searchProfiles({
@@ -159,34 +181,21 @@ export async function searchAll(
 export async function searchProfiles(
   params: SearchQueryParams,
 ): Promise<SearchResponse> {
-  try {
-    const queryParams = new URLSearchParams({
-      q: params.q,
-    });
-
-    if (params.page) queryParams.append("page", params.page.toString());
-    if (params.per_page) queryParams.append("per_page", params.per_page.toString());
-
-    const response = await apiClient.get<SearchResponse>(
-      `/search/profiles?${queryParams.toString()}`,
-    );
-    return response.data;
-  } catch (error) {
-    logError("Search Profiles API Error", error, {
-      query: params.q,
-      page: params.page,
-    });
-    throw error;
-  }
+  return executeSearch(
+    "/search/profiles",
+    params,
+    "Search Profiles API Error",
+    false,
+  );
 }
 
 /**
  * Search projects only
- * 
+ *
  * @param params - Search query parameters (type is automatically set to "projects")
  * @returns Search response with project results
  * @throws Error if search fails
- * 
+ *
  * @example
  * ```typescript
  * const results = await searchProjects({
@@ -199,35 +208,22 @@ export async function searchProfiles(
 export async function searchProjects(
   params: SearchQueryParams,
 ): Promise<SearchResponse> {
-  try {
-    const queryParams = new URLSearchParams({
-      q: params.q,
-    });
-
-    if (params.page) queryParams.append("page", params.page.toString());
-    if (params.per_page) queryParams.append("per_page", params.per_page.toString());
-
-    const response = await apiClient.get<SearchResponse>(
-      `/search/projects?${queryParams.toString()}`,
-    );
-    return response.data;
-  } catch (error) {
-    logError("Search Projects API Error", error, {
-      query: params.q,
-      page: params.page,
-    });
-    throw error;
-  }
+  return executeSearch(
+    "/search/projects",
+    params,
+    "Search Projects API Error",
+    false,
+  );
 }
 
 /**
  * Main search function (alternative API matching GitHub's structure)
- * 
+ *
  * @param query - Search query string
  * @param options - Optional search parameters
  * @returns Search response with results
  * @throws Error if search fails
- * 
+ *
  * @example
  * ```typescript
  * const results = await search("vikram", {
@@ -246,4 +242,3 @@ export async function search(
     ...options,
   });
 }
-

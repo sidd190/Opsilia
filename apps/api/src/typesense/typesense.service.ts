@@ -8,6 +8,22 @@ export class TypesenseService implements OnModuleInit {
   private client: Typesense.Client;
 
   constructor(private configService: ConfigService) {
+    // Validate API key - fail fast in production if missing
+    const apiKey = this.configService.get<string>("TYPESENSE_API_KEY");
+    const nodeEnv = this.configService.get<string>("NODE_ENV") || "development";
+
+    if (!apiKey) {
+      if (nodeEnv === "production") {
+        throw new Error(
+          "TYPESENSE_API_KEY must be set in production environment",
+        );
+      }
+      // In development, log a warning and use fallback
+      this.logger.warn(
+        "TYPESENSE_API_KEY not set, using development fallback key. This should not be used in production.",
+      );
+    }
+
     this.client = new Typesense.Client({
       nodes: [
         {
@@ -20,9 +36,7 @@ export class TypesenseService implements OnModuleInit {
             this.configService.get<string>("TYPESENSE_PROTOCOL") || "http",
         },
       ],
-      apiKey:
-        this.configService.get<string>("TYPESENSE_API_KEY") ||
-        "opsilia_typesense_dev_key",
+      apiKey: apiKey || "opsilia_typesense_dev_key",
       connectionTimeoutSeconds: 2,
     });
   }
@@ -55,6 +69,10 @@ export class TypesenseService implements OnModuleInit {
 
   /**
    * Generic method to create or validate a Typesense collection
+   *
+   * Note: Typesense does not support schema updates. Adding new fields requires
+   * recreating the collection, which causes data loss. In production, schema
+   * mismatches will cause the service to fail rather than delete data.
    */
   private async createCollectionIfNotExists(
     collectionName: string,
@@ -66,6 +84,9 @@ export class TypesenseService implements OnModuleInit {
     requiredFieldForSorting: string,
     requiredFields?: string[], // Additional required fields to check
   ): Promise<void> {
+    const nodeEnv = this.configService.get<string>("NODE_ENV") || "development";
+    const isProduction = nodeEnv === "production";
+
     try {
       const existing = await this.client.collections(collectionName).retrieve();
       this.logger.log(`Collection '${collectionName}' already exists`);
@@ -82,8 +103,37 @@ export class TypesenseService implements OnModuleInit {
         );
 
       if (!hasRequiredField || !hasAllRequiredFields) {
+        const missingFields: string[] = [];
+        if (!hasRequiredField) {
+          missingFields.push(requiredFieldForSorting);
+        }
+        if (!hasAllRequiredFields && requiredFields) {
+          missingFields.push(
+            ...requiredFields.filter(
+              (fieldName) =>
+                !existing.fields?.some((f: any) => f.name === fieldName),
+            ),
+          );
+        }
+
+        const errorMessage = `Collection '${collectionName}' has schema mismatch. Missing required fields: ${missingFields.join(", ")}.`;
+
+        if (isProduction) {
+          // In production, fail rather than delete data
+          this.logger.error(
+            `${errorMessage} Schema changes require manual migration. Service will not start to prevent data loss.`,
+          );
+          throw new Error(
+            `Schema mismatch in production: ${collectionName}. Missing fields: ${missingFields.join(", ")}. Manual migration required.`,
+          );
+        }
+
+        // In development, warn and delete (with clear data loss warning)
+        this.logger.error(
+          `⚠️  DATA LOSS WARNING: ${errorMessage} Deleting and recreating collection will cause ALL indexed documents to be lost.`,
+        );
         this.logger.warn(
-          `Collection '${collectionName}' has incorrect schema. Missing fields: ${!hasRequiredField ? requiredFieldForSorting : ""} ${!hasAllRequiredFields && requiredFields ? requiredFields.join(", ") : ""}. Deleting and recreating...`,
+          `Deleting collection '${collectionName}' to recreate with correct schema. All indexed data will be lost.`,
         );
         await this.client.collections(collectionName).delete();
         throw new Error("Schema mismatch - will recreate");
@@ -131,7 +181,11 @@ export class TypesenseService implements OnModuleInit {
           { name: "id", type: "string" },
           { name: "name", type: "string", optional: true },
           { name: "username", type: "string", optional: true }, // Opsilia username (required for public profiles)
-          { name: "email", type: "string" },
+          {
+            name: "email",
+            type: "string",
+            index: false,
+          }, // Stored but NOT indexed/searchable to prevent email exposure in search results (privacy protection)
           { name: "role", type: "string", facet: true },
           { name: "bio", type: "string", optional: true },
           { name: "location", type: "string", optional: true, facet: true },
@@ -317,7 +371,9 @@ export class TypesenseService implements OnModuleInit {
           isPremium: user.isPremium || false,
           createdAt: this.toUnixTimestamp(user.createdAt),
         });
-      this.logger.debug(`Indexed user: ${user.id} (username: ${user.username})`);
+      this.logger.debug(
+        `Indexed user: ${user.id} (username: ${user.username})`,
+      );
     } catch (error) {
       this.logger.error(`Failed to index user ${user.id}`, error);
       throw error;

@@ -12,13 +12,13 @@ import { searchKeys } from "./use-search";
 /**
  * Hook for search results page with pagination
  * Does not include debouncing (for immediate results on page load)
- * 
+ *
  * @param query - Search query string
  * @param type - Result type filter (profiles, projects, or undefined for all)
  * @param page - Page number (default: 1)
  * @param perPage - Results per page (default: 20)
  * @returns React Query result with search data, loading, error, and pagination info
- * 
+ *
  * @example
  * ```typescript
  * const { data, isLoading, error } = useSearchResults(
@@ -74,7 +74,12 @@ export function useSearchResults(
       };
     }
 
-    const { page: currentPage, per_page, total, total_pages } = queryResult.data;
+    const {
+      page: currentPage,
+      per_page,
+      total,
+      total_pages,
+    } = queryResult.data;
 
     return {
       page: currentPage,
@@ -95,7 +100,7 @@ export function useSearchResults(
 /**
  * Hook to fetch separate counts for profiles and projects
  * Used for filter sidebar counts when type is "all"
- * 
+ *
  * @param query - Search query string
  * @returns Object with profiles and projects query results
  */
@@ -131,4 +136,3 @@ export function useSearchCounts(query: string) {
     },
   };
 }
-

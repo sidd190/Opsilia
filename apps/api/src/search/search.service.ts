@@ -1,8 +1,20 @@
-import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+} from "@nestjs/common";
+import { EventEmitter2, OnEvent } from "@nestjs/event-emitter";
 import { TypesenseService } from "../typesense/typesense.service";
 import { QueryParserService, ParsedQuery } from "./query-parser.service";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
+import {
+  ProjectCreatedEvent,
+  ProjectUpdatedEvent,
+  ProjectDeletedEvent,
+} from "../projects/events/project.events";
+import { sanitizeHighlightHtml } from "./utils/html-sanitizer";
 
 interface SearchResult {
   id: string;
@@ -33,7 +45,6 @@ interface SearchResult {
     stars?: number;
     forks?: number;
     languages?: string[];
-    userName?: string;
     repoUrl?: string;
     sourceType?: string;
     hasReadme?: boolean;
@@ -77,7 +88,7 @@ interface ProjectDocument {
 }
 
 @Injectable()
-export class SearchService {
+export class SearchService implements OnModuleInit {
   private readonly logger = new Logger(SearchService.name);
 
   constructor(
@@ -85,7 +96,59 @@ export class SearchService {
     private readonly queryParser: QueryParserService,
     private readonly prisma: PrismaService,
     private readonly redisService: RedisService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
+
+  onModuleInit() {
+    this.logger.log(
+      "SearchService initialized and listening for project events",
+    );
+  }
+
+  /**
+   * Listen to project created events and invalidate search cache
+   */
+  @OnEvent("project.created")
+  async handleProjectCreated(event: ProjectCreatedEvent) {
+    this.logger.debug(
+      `Project created event received: ${event.projectId} by user ${event.userId}`,
+    );
+    await this.invalidateProjectSearchCache(event.projectId).catch((error) => {
+      this.logger.error(
+        `Failed to invalidate search cache for new project ${event.projectId}: ${error.message}`,
+      );
+    });
+  }
+
+  /**
+   * Listen to project updated events and invalidate search cache
+   */
+  @OnEvent("project.updated")
+  async handleProjectUpdated(event: ProjectUpdatedEvent) {
+    this.logger.debug(
+      `Project updated event received: ${event.projectId} by user ${event.userId}`,
+    );
+    await this.invalidateProjectSearchCache(event.projectId).catch((error) => {
+      this.logger.error(
+        `Failed to invalidate search cache for project ${event.projectId}: ${error.message}`,
+      );
+    });
+  }
+
+  /**
+   * Listen to project deleted events and invalidate search cache
+   */
+  @OnEvent("project.deleted")
+  async handleProjectDeleted(event: ProjectDeletedEvent) {
+    this.logger.debug(
+      `Project deleted event received: ${event.projectId} by user ${event.userId}`,
+    );
+    await this.invalidateProjectSearchCache(event.projectId).catch((error) => {
+      this.logger.error(
+        `Failed to invalidate search cache for deleted project ${event.projectId}: ${error.message}`,
+      );
+    });
+  }
 
   async searchAll(
     query: string,
@@ -124,30 +187,50 @@ export class SearchService {
 
     // Direct project lookup by name (search projects only)
     if (parsed.filters.type === "project" && parsed.filters.projectName) {
-      return this.searchProjects(parsed.filters.projectName, filters, page, perPage).then(
-        (results) => ({
-          ...results,
-          total_pages: Math.ceil(results.total / perPage),
-          query_time_ms: Date.now() - startTime,
-        }),
-      );
+      return this.searchProjects(
+        parsed.filters.projectName,
+        filters,
+        page,
+        perPage,
+      ).then((results) => ({
+        ...results,
+        total_pages: Math.ceil(results.total / perPage),
+        query_time_ms: Date.now() - startTime,
+      }));
     }
 
     // Filter by type if specified
     const searchType = filters.type || parsed.filters.type || "all";
 
-    // Multi-collection search
+    // Over-fetch to ensure correct pagination across collections
+    // For page N with perPage M, we need to fetch N*M items from each collection
+    // to ensure we have enough results after merging and sorting globally
+    const overFetchPerPage = page * perPage;
+
+    // Multi-collection search with over-fetching
     const [profiles, projects] = await Promise.all([
       searchType === "all" || searchType === "profiles"
-        ? this.searchProfiles(parsed.baseQuery, filters, page, perPage)
-        : { results: [], total: 0, page, per_page: perPage, query_time_ms: 0 },
+        ? this.searchProfiles(parsed.baseQuery, filters, 1, overFetchPerPage)
+        : {
+            results: [],
+            total: 0,
+            page: 1,
+            per_page: overFetchPerPage,
+            query_time_ms: 0,
+          },
       searchType === "all" || searchType === "projects"
-        ? this.searchProjects(parsed.baseQuery, filters, page, perPage)
-        : { results: [], total: 0, page, per_page: perPage, query_time_ms: 0 },
+        ? this.searchProjects(parsed.baseQuery, filters, 1, overFetchPerPage)
+        : {
+            results: [],
+            total: 0,
+            page: 1,
+            per_page: overFetchPerPage,
+            query_time_ms: 0,
+          },
     ]);
 
     this.logger.debug(
-      `Search aggregation: profiles=${profiles.results.length}/${profiles.total}, projects=${projects.results.length}/${projects.total} for query "${query}"`,
+      `Search aggregation: profiles=${profiles.results.length}/${profiles.total}, projects=${projects.results.length}/${projects.total} for query "${query}" (over-fetched ${overFetchPerPage} per collection for page ${page})`,
     );
 
     const aggregated = this.aggregateResults(profiles, projects, page, perPage);
@@ -220,10 +303,14 @@ export class SearchService {
         const titleOriginal = doc.title || "";
 
         // Extract highlighted versions (Typesense returns HTML with <mark> tags)
-        const nameHighlighted = this.extractHighlight(highlights, "name") || nameOriginal;
-        const usernameHighlighted = this.extractHighlight(highlights, "username") || usernameOriginal;
-        const bioHighlighted = this.extractHighlight(highlights, "bio") || bioOriginal;
-        const titleHighlighted = this.extractHighlight(highlights, "title") || titleOriginal;
+        const nameHighlighted =
+          this.extractHighlight(highlights, "name") || nameOriginal;
+        const usernameHighlighted =
+          this.extractHighlight(highlights, "username") || usernameOriginal;
+        const bioHighlighted =
+          this.extractHighlight(highlights, "bio") || bioOriginal;
+        const titleHighlighted =
+          this.extractHighlight(highlights, "title") || titleOriginal;
 
         // Determine title (use name if available, otherwise username)
         const title = nameOriginal || usernameOriginal;
@@ -232,7 +319,8 @@ export class SearchService {
         // Extract relevance score from Typesense hit
         const textMatch = (hit as any).text_match || 0;
         const textMatchInfo = (hit as any).text_match_info || null;
-        const relevanceScore = textMatchInfo?.best_field_score || textMatch || 0;
+        const relevanceScore =
+          textMatchInfo?.best_field_score || textMatch || 0;
 
         results.push({
           id: doc.id,
@@ -245,7 +333,7 @@ export class SearchService {
           relevanceScore, // Preserve Typesense relevance score for aggregation
           highlights: highlights.map((h: any) => ({
             field: h.field,
-            snippet: h.snippet,
+            snippet: sanitizeHighlightHtml(h.snippet || ""), // Sanitize snippet to prevent XSS
             matched_tokens: h.matched_tokens || [],
           })),
           metadata: {
@@ -308,7 +396,7 @@ export class SearchService {
       const searchParams: any = {
         q: query,
         query_by: "name,description,readme,userName",
-        query_by_weights: "4,2,1,3", // name=4, description=2, readme=1, userName=3
+        query_by_weights: "4,2,1,3", // name=4, description=2, readme=1, userName=3 (Typesense field name, not our DTO field)
         highlight_fields: "name,description,readme", // CRITICAL: README for discoverability
         highlight_affix_num_tokens: 4, // Context tokens around highlights
         highlight_full_fields: "name", // Always highlight full project name
@@ -332,6 +420,22 @@ export class SearchService {
         `Processing ${searchResults.hits?.length || 0} project hits from Typesense`,
       );
 
+      // Collect all unique userIds from hits to batch fetch usernames
+      const userIds = [
+        ...new Set(
+          (searchResults.hits || [])
+            .map((hit) => (hit.document as ProjectDocument).userId)
+            .filter(Boolean),
+        ),
+      ];
+
+      // Batch fetch all users in a single query to avoid N+1 problem
+      const users = await this.prisma.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, username: true },
+      });
+      const userMap = new Map(users.map((u) => [u.id, u.username]));
+
       for (const hit of searchResults.hits || []) {
         const doc = hit.document as ProjectDocument;
         const highlights = hit.highlights || [];
@@ -342,18 +446,17 @@ export class SearchService {
         const readmeOriginal = doc.readme || "";
 
         // Extract highlighted versions (Typesense returns HTML with <mark> tags)
-        const nameHighlighted = this.extractHighlight(highlights, "name") || nameOriginal;
+        const nameHighlighted =
+          this.extractHighlight(highlights, "name") || nameOriginal;
         const descriptionHighlighted =
-          this.extractHighlight(highlights, "description") || descriptionOriginal;
-        const readmeHighlighted = this.extractHighlight(highlights, "readme") || "";
+          this.extractHighlight(highlights, "description") ||
+          descriptionOriginal;
+        const readmeHighlighted =
+          this.extractHighlight(highlights, "readme") || "";
 
-        // Get username from database for navigation URL
-        const user = await this.prisma.user.findUnique({
-          where: { id: doc.userId },
-          select: { username: true },
-        });
-
-        if (!user || !user.username) {
+        // Get username from batched lookup
+        const username = userMap.get(doc.userId);
+        if (!username) {
           this.logger.debug(
             `Skipping project ${doc.id} (${nameOriginal}) - user ${doc.userId} has no username`,
           );
@@ -361,7 +464,7 @@ export class SearchService {
         }
 
         this.logger.debug(
-          `Processing project ${doc.id} (${nameOriginal}) for user ${user.username}`,
+          `Processing project ${doc.id} (${nameOriginal}) for user ${username}`,
         );
 
         // Process README snippet if README matches search OR if project has README and matches
@@ -382,7 +485,8 @@ export class SearchService {
         // Extract relevance score from Typesense hit
         const textMatch = (hit as any).text_match || 0;
         const textMatchInfo = (hit as any).text_match_info || null;
-        const relevanceScore = textMatchInfo?.best_field_score || textMatch || 0;
+        const relevanceScore =
+          textMatchInfo?.best_field_score || textMatch || 0;
 
         results.push({
           id: doc.id,
@@ -393,11 +497,11 @@ export class SearchService {
           descriptionHighlighted: descriptionHighlighted || undefined, // Highlighted version
           readmeSnippet: readmeSnippet, // Plain text README snippet (when README matches)
           readmeSnippetHighlighted: readmeSnippetHighlighted, // HTML README snippet with highlights
-          url: `/${user.username}/projects/${doc.id}`,
+          url: `/${username}/projects/${doc.id}`,
           relevanceScore, // Preserve Typesense relevance score for aggregation
           highlights: highlights.map((h: any) => ({
             field: h.field,
-            snippet: h.snippet,
+            snippet: sanitizeHighlightHtml(h.snippet || ""), // Sanitize snippet to prevent XSS
             matched_tokens: h.matched_tokens || [],
           })),
           metadata: {
@@ -406,7 +510,7 @@ export class SearchService {
             stars: doc.stars || 0,
             forks: doc.forks || 0,
             languages: doc.languages || [],
-            userName: user.username,
+            username: username, // Project owner's username (consistent with profile results)
             repoUrl: doc.repoUrl || undefined,
             sourceType: doc.sourceType || undefined,
             hasReadme: !!readmeOriginal,
@@ -433,7 +537,9 @@ export class SearchService {
     }
   }
 
-  private async directProfileLookup(username: string): Promise<SearchResult | null> {
+  private async directProfileLookup(
+    username: string,
+  ): Promise<SearchResult | null> {
     try {
       const user = await this.prisma.user.findUnique({
         where: { username: username.toLowerCase() },
@@ -468,7 +574,8 @@ export class SearchService {
           username: user.username,
           avatar: user.avatar || undefined,
           location: user.location || undefined,
-          hireabilityScore: user.developerProfile?.hireabilityScore || undefined,
+          hireabilityScore:
+            user.developerProfile?.hireabilityScore || undefined,
           skills: user.developerProfile?.skills || [],
           title: user.developerProfile?.title || undefined,
         },
@@ -479,7 +586,9 @@ export class SearchService {
     }
   }
 
-  private async directProjectLookup(projectId: string): Promise<SearchResult | null> {
+  private async directProjectLookup(
+    projectId: string,
+  ): Promise<SearchResult | null> {
     try {
       const project = await this.prisma.project.findUnique({
         where: { id: projectId },
@@ -517,7 +626,7 @@ export class SearchService {
           stars: project.stars || 0,
           forks: project.forks || 0,
           languages: project.languages || [],
-          userName: project.user.username,
+          username: project.user.username, // Project owner's username (consistent with profile results)
           repoUrl: project.repoUrl || undefined,
           sourceType: project.sourceType || undefined,
           hasReadme: !!project.readme,
@@ -535,6 +644,7 @@ export class SearchService {
    * - Handles empty results gracefully
    * - Calculates total count across all types
    * - Results are interleaved by relevance (not grouped by type)
+   * - Correctly paginates after global sorting (requires over-fetching from each collection)
    */
   private aggregateResults(
     profiles: { results: SearchResult[]; total: number },
@@ -555,7 +665,10 @@ export class SearchService {
     }
 
     // Merge results from both collections
-    const allResults: SearchResult[] = [...profiles.results, ...projects.results];
+    const allResults: SearchResult[] = [
+      ...profiles.results,
+      ...projects.results,
+    ];
 
     this.logger.debug(
       `Aggregated ${allResults.length} total results (${profiles.results.length} profiles + ${projects.results.length} projects)`,
@@ -573,19 +686,15 @@ export class SearchService {
     const total = profiles.total + projects.total;
     const totalPages = Math.ceil(total / perPage);
 
-    // Apply pagination to aggregated results
-    // Note: Typesense already paginated each collection separately,
-    // but we're re-aggregating here, so we need to handle pagination at this level
-    // For now, we return all aggregated results (pagination is handled per collection)
-    // In a future enhancement, we could implement cross-collection pagination
-
-    // Apply pagination to merged results
+    // Apply pagination to merged and sorted results
+    // Note: We over-fetch from each collection (page * perPage items) to ensure
+    // we have enough results after global sorting to correctly paginate
     const startIndex = (page - 1) * perPage;
     const endIndex = startIndex + perPage;
     const paginatedResults = allResults.slice(startIndex, endIndex);
 
     this.logger.debug(
-      `Pagination: page ${page}, perPage ${perPage}, showing ${paginatedResults.length} of ${allResults.length} results`,
+      `Pagination: page ${page}, perPage ${perPage}, showing ${paginatedResults.length} of ${allResults.length} merged results (total available: ${total})`,
     );
 
     return {
@@ -602,6 +711,7 @@ export class SearchService {
    * Extract highlighted snippet for a specific field
    * Typesense returns highlights with <mark> tags by default
    * Handles multiple highlight matches per field
+   * Sanitizes HTML to only allow <mark> tags to prevent XSS
    */
   private extractHighlight(highlights: any[], field: string): string | null {
     const fieldHighlights = highlights.filter((h: any) => h.field === field);
@@ -611,24 +721,35 @@ export class SearchService {
 
     // If multiple highlights for same field, combine them
     if (fieldHighlights.length > 1) {
-      // Combine snippets, removing duplicates
-      const snippets = fieldHighlights.map((h: any) => h.snippet).filter(Boolean);
+      // Combine snippets, removing duplicates, and sanitize each
+      const snippets = fieldHighlights
+        .map((h: any) => h.snippet)
+        .filter(Boolean)
+        .map((snippet: string) => sanitizeHighlightHtml(snippet));
       return snippets.join(" ... ");
     }
 
-    // Single highlight
-    return fieldHighlights[0]?.snippet || null;
+    // Single highlight - sanitize before returning
+    const rawSnippet = fieldHighlights[0]?.snippet;
+    return rawSnippet ? sanitizeHighlightHtml(rawSnippet) : null;
   }
 
   /**
    * Extract and format README snippet from highlighted text
    * Preserves <mark> tags for highlighting
+   * Sanitizes HTML to only allow <mark> tags to prevent XSS
    */
-  private extractReadmeSnippet(highlightedText: string, maxLength: number): string {
+  private extractReadmeSnippet(
+    highlightedText: string,
+    maxLength: number,
+  ): string {
     if (!highlightedText) return "";
 
+    // Sanitize HTML first to only allow <mark> tags
+    const sanitized = sanitizeHighlightHtml(highlightedText);
+
     // Remove HTML tags except <mark> tags (for highlighting)
-    const cleaned = highlightedText.replace(/<(?!mark\b)[^>]*>/gi, "");
+    const cleaned = sanitized.replace(/<(?!mark\b)[^>]*>/gi, "");
 
     if (cleaned.length <= maxLength) {
       return cleaned.trim();
@@ -668,7 +789,6 @@ export class SearchService {
     if (text.length <= maxLength) return text;
     return text.substring(0, maxLength).trim() + "...";
   }
-
 
   /**
    * Invalidate all search cache entries

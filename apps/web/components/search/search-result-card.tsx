@@ -25,4 +25,3 @@ export function SearchResultCard({ result }: SearchResultCardProps) {
   // Fallback (should not happen)
   return null;
 }
-

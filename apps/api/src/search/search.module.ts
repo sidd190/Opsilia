@@ -13,4 +13,3 @@ import { RedisModule } from "../redis/redis.module";
   exports: [SearchService, QueryParserService],
 })
 export class SearchModule {}
-

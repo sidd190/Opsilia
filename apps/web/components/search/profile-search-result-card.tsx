@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@repo/ui";
 import { type SearchResult } from "@/lib/api/search";
+import { sanitizeHighlightHtml } from "@/lib/utils/html-sanitizer";
 
 interface ProfileSearchResultCardProps {
   result: SearchResult;
@@ -13,7 +14,8 @@ export function ProfileSearchResultCard({
 }: ProfileSearchResultCardProps) {
   const username = result.metadata.username || "";
   const name = result.metadata.name || result.title;
-  const nameHighlighted = result.metadata.nameHighlighted || result.titleHighlighted;
+  const nameHighlighted =
+    result.metadata.nameHighlighted || result.titleHighlighted;
   const usernameHighlighted = result.metadata.usernameHighlighted;
   const bio = result.description || "";
   const bioHighlighted = result.descriptionHighlighted;
@@ -23,10 +25,15 @@ export function ProfileSearchResultCard({
   const title = result.metadata.title;
   const skills = result.metadata.skills || [];
 
-  // Render highlighted text
-  const renderHighlightedText = (text: string | undefined, fallback: string) => {
+  // Render highlighted text with sanitization to prevent XSS
+  const renderHighlightedText = (
+    text: string | undefined,
+    fallback: string,
+  ) => {
     if (!text) return fallback;
-    return <span dangerouslySetInnerHTML={{ __html: text }} />;
+    // Sanitize HTML to only allow <mark> tags before rendering
+    const sanitized = sanitizeHighlightHtml(text);
+    return <span dangerouslySetInnerHTML={{ __html: sanitized }} />;
   };
 
   return (
@@ -119,4 +126,3 @@ export function ProfileSearchResultCard({
     </Link>
   );
 }
-

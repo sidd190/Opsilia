@@ -3,7 +3,12 @@
 import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { searchAll, searchProfiles, searchProjects, type SearchResult } from "@/lib/api/search";
+import {
+  searchAll,
+  searchProfiles,
+  searchProjects,
+  type SearchResult,
+} from "@/lib/api/search";
 import { Button } from "@repo/ui";
 import { Skeleton } from "@repo/ui";
 import { TopLoadingBar } from "@/components/ui/top-loading-bar";
@@ -104,8 +109,17 @@ export function SearchResultsClient({
         results.length === 1 &&
         results[0]?.type === "profile"
       ) {
-        // Redirect to profile page
-        router.push(results[0].url);
+        // Redirect to profile page - validate URL to prevent open redirect vulnerability
+        const url = results[0].url;
+        // Only redirect to internal paths (relative paths starting with '/')
+        // This prevents open redirect attacks if the API ever returns external URLs
+        if (url && url.startsWith("/") && !url.startsWith("//")) {
+          router.push(url);
+        } else {
+          console.warn(
+            `Invalid redirect URL detected: ${url}. Only internal paths are allowed.`,
+          );
+        }
       }
     }
   }, [query, results, router]);
@@ -118,10 +132,10 @@ export function SearchResultsClient({
     const params = new URLSearchParams();
     params.set("q", query);
 
-    if (updates.type === null) {
-      params.delete("type");
-    } else if (updates.type) {
-      params.set("type", updates.type);
+    // Determine the effective type: use updates.type if provided, otherwise preserve current
+    const effectiveType = updates.type === null ? null : (updates.type ?? type);
+    if (effectiveType) {
+      params.set("type", effectiveType);
     }
 
     if (updates.page !== undefined) {
@@ -130,11 +144,13 @@ export function SearchResultsClient({
       } else {
         params.set("page", updates.page.toString());
       }
+    } else if (page > 1) {
+      // Preserve current page when only type changes (if not resetting to page 1)
+      params.set("page", page.toString());
     }
 
     router.push(`/search?${params.toString()}`, { scroll: false });
   };
-
 
   const handlePageChange = (newPage: number) => {
     updateURL({ page: newPage });
@@ -158,7 +174,10 @@ export function SearchResultsClient({
             {/* Profile Sidebar - Left */}
             {userProfile && (
               <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0">
-                <PublicProfileSidebar profile={userProfile} showEditButton={false} />
+                <PublicProfileSidebar
+                  profile={userProfile}
+                  showEditButton={false}
+                />
               </aside>
             )}
 
@@ -184,7 +203,10 @@ export function SearchResultsClient({
               {isLoading && (
                 <div className="space-y-4">
                   {[1, 2, 3, 4, 5].map((i) => (
-                    <div key={i} className="border border-border rounded-lg p-4">
+                    <div
+                      key={i}
+                      className="border border-border rounded-lg p-4"
+                    >
                       <Skeleton className="h-6 w-3/4 mb-2" />
                       <Skeleton className="h-4 w-full mb-2" />
                       <Skeleton className="h-4 w-5/6" />
@@ -225,7 +247,10 @@ export function SearchResultsClient({
                 <>
                   <div className="space-y-3 mb-6">
                     {results.map((result) => (
-                      <SearchResultCard key={`${result.type}-${result.id}`} result={result} />
+                      <SearchResultCard
+                        key={`${result.type}-${result.id}`}
+                        result={result}
+                      />
                     ))}
                   </div>
 
@@ -235,7 +260,8 @@ export function SearchResultsClient({
                       {/* Result count and page info */}
                       <div className="text-sm text-muted-foreground">
                         <span className="font-medium">
-                          {formatResultCount(total)} result{total !== 1 ? "s" : ""}
+                          {formatResultCount(total)} result
+                          {total !== 1 ? "s" : ""}
                         </span>
                         {queryTime > 0 && (
                           <span className="ml-2">({queryTime} ms)</span>
@@ -286,7 +312,11 @@ export function SearchResultsClient({
                               } else if (page >= totalPages - 2) {
                                 // Near the end
                                 pages.push("ellipsis-start");
-                                for (let i = totalPages - 3; i <= totalPages; i++) {
+                                for (
+                                  let i = totalPages - 3;
+                                  i <= totalPages;
+                                  i++
+                                ) {
                                   pages.push(i);
                                 }
                               } else {
@@ -301,7 +331,10 @@ export function SearchResultsClient({
                             }
 
                             return pages.map((pageNum, index) => {
-                              if (pageNum === "ellipsis-start" || pageNum === "ellipsis-end") {
+                              if (
+                                pageNum === "ellipsis-start" ||
+                                pageNum === "ellipsis-end"
+                              ) {
                                 return (
                                   <span
                                     key={`ellipsis-${index}`}
@@ -370,4 +403,3 @@ export function SearchResultsClient({
     </>
   );
 }
-

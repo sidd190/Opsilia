@@ -84,7 +84,10 @@ export default function DeveloperProjectsPage() {
       <div className="max-w-7xl mx-auto flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
         {userProfile && (
           <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0">
-            <PublicProfileSidebar profile={userProfile} showEditButton={false} />
+            <PublicProfileSidebar
+              profile={userProfile}
+              showEditButton={false}
+            />
           </aside>
         )}
 

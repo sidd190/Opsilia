@@ -126,7 +126,8 @@ export function formatQueryForDisplay(query: string): {
   parts: Array<{ text: string; type: "qualifier" | "value" | "text" }>;
 } {
   const parsed = parseQuery(query);
-  const parts: Array<{ text: string; type: "qualifier" | "value" | "text" }> = [];
+  const parts: Array<{ text: string; type: "qualifier" | "value" | "text" }> =
+    [];
 
   if (parsed.filters.type === "profile" && parsed.filters.username) {
     parts.push({ text: "profile:", type: "qualifier" });
@@ -143,4 +144,3 @@ export function formatQueryForDisplay(query: string): {
 
   return { parts };
 }
-

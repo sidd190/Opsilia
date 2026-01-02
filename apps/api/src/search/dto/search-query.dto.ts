@@ -22,7 +22,9 @@ export class SearchQueryDto {
   @IsString()
   @IsNotEmpty({ message: "Search query is required" })
   @MinLength(1, { message: "Search query must be at least 1 character" })
-  @MaxLength(200, { message: "Search query must be no more than 200 characters" })
+  @MaxLength(200, {
+    message: "Search query must be no more than 200 characters",
+  })
   q: string;
 
   @ApiProperty({
@@ -65,4 +67,3 @@ export class SearchQueryDto {
   @Max(100, { message: "Per page must be no more than 100" })
   per_page?: number = 20;
 }
-

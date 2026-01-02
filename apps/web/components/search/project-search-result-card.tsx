@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type SearchResult } from "@/lib/api/search";
 import { Badge } from "@repo/ui";
+import { sanitizeHighlightHtml } from "@/lib/utils/html-sanitizer";
 
 interface ProjectSearchResultCardProps {
   result: SearchResult;
@@ -12,22 +13,27 @@ export function ProjectSearchResultCard({
   result,
 }: ProjectSearchResultCardProps) {
   const projectName = result.metadata.name || result.title;
-  const projectNameHighlighted = result.metadata.nameHighlighted || result.titleHighlighted;
+  const projectNameHighlighted =
+    result.metadata.nameHighlighted || result.titleHighlighted;
   const description = result.description || "";
   const descriptionHighlighted = result.descriptionHighlighted;
   const readmeSnippet = result.readmeSnippet || "";
   const readmeSnippetHighlighted = result.readmeSnippetHighlighted;
-  const userName = result.metadata.userName || "";
+  const username = result.metadata.username || "";
   const stars = result.metadata.stars ?? 0;
   const forks = result.metadata.forks ?? 0;
   const languages = result.metadata.languages || [];
-  const hasReadme = result.metadata.hasReadme || false;
   const hasReadmeMatch = !!readmeSnippetHighlighted; // Only show highlighted README if it matched search
 
-  // Render highlighted text
-  const renderHighlightedText = (text: string | undefined, fallback: string) => {
+  // Render highlighted text with sanitization to prevent XSS
+  const renderHighlightedText = (
+    text: string | undefined,
+    fallback: string,
+  ) => {
     if (!text) return fallback;
-    return <span dangerouslySetInnerHTML={{ __html: text }} />;
+    // Sanitize HTML to only allow <mark> tags before rendering
+    const sanitized = sanitizeHighlightHtml(text);
+    return <span dangerouslySetInnerHTML={{ __html: sanitized }} />;
   };
 
   return (
@@ -58,9 +64,9 @@ export function ProjectSearchResultCard({
           {/* Title with owner (GitHub style: owner/repo) */}
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <h3 className="text-base font-semibold text-foreground leading-tight">
-              {userName ? (
+              {username ? (
                 <>
-                  <span className="text-muted-foreground">{userName}/</span>
+                  <span className="text-muted-foreground">{username}/</span>
                   <span className="text-[#58a6ff] group-hover:underline">
                     {renderHighlightedText(projectNameHighlighted, projectName)}
                   </span>
@@ -159,4 +165,3 @@ export function ProjectSearchResultCard({
     </Link>
   );
 }
-

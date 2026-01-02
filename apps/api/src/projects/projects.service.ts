@@ -3,9 +3,8 @@ import {
   Logger,
   NotFoundException,
   ForbiddenException,
-  Inject,
-  forwardRef,
 } from "@nestjs/common";
+import { EventEmitter2 } from "@nestjs/event-emitter";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { TypesenseService } from "../typesense/typesense.service";
@@ -20,7 +19,11 @@ import {
 } from "./dto";
 import { ProjectStatus } from "@prisma/client";
 import { BadRequestException } from "@nestjs/common";
-import { SearchService } from "../search/search.service";
+import {
+  ProjectCreatedEvent,
+  ProjectUpdatedEvent,
+  ProjectDeletedEvent,
+} from "./events/project.events";
 
 @Injectable()
 export class ProjectsService {
@@ -40,8 +43,7 @@ export class ProjectsService {
     private redisService: RedisService,
     private typesenseService: TypesenseService,
     private githubService: GitHubService,
-    @Inject(forwardRef(() => SearchService))
-    private searchService?: SearchService,
+    private eventEmitter: EventEmitter2,
   ) {}
 
   async create(userId: string, dto: CreateProjectDto) {
@@ -70,16 +72,11 @@ export class ProjectsService {
     await this.indexProject(project);
     await this.invalidateUserProjectsCache(userId);
 
-    // Invalidate search cache (non-blocking)
-    if (this.searchService) {
-      this.searchService
-        .invalidateProjectSearchCache(project.id)
-        .catch((error) => {
-          this.logger.error(
-            `Failed to invalidate search cache for new project ${project.id}: ${error.message}`,
-          );
-        });
-    }
+    // Emit event for search cache invalidation (non-blocking, decoupled)
+    this.eventEmitter.emit(
+      "project.created",
+      new ProjectCreatedEvent(project.id, userId),
+    );
 
     this.logger.log(`Project created: ${project.id} by user ${userId}`);
     return project;
@@ -381,16 +378,11 @@ export class ProjectsService {
     await this.invalidateProjectCache(id);
     await this.invalidateUserProjectsCache(userId);
 
-    // Invalidate search cache (non-blocking)
-    if (this.searchService) {
-      this.searchService
-        .invalidateProjectSearchCache(id)
-        .catch((error) => {
-          this.logger.error(
-            `Failed to invalidate search cache for project ${id}: ${error.message}`,
-          );
-        });
-    }
+    // Emit event for search cache invalidation (non-blocking, decoupled)
+    this.eventEmitter.emit(
+      "project.updated",
+      new ProjectUpdatedEvent(id, userId),
+    );
 
     this.logger.log(`Project updated: ${id} by user ${userId}`);
     return updatedProject;
@@ -417,16 +409,12 @@ export class ProjectsService {
     await this.typesenseService.deleteProject(id);
     await this.invalidateProjectCache(id);
 
-    // Invalidate search cache (non-blocking)
-    if (this.searchService) {
-      this.searchService
-        .invalidateProjectSearchCache(id)
-        .catch((error) => {
-          this.logger.error(
-            `Failed to invalidate search cache for deleted project ${id}: ${error.message}`,
-          );
-        });
-    }
+    // Emit event for search cache invalidation (non-blocking, decoupled)
+    this.eventEmitter.emit(
+      "project.deleted",
+      new ProjectDeletedEvent(id, project.userId),
+    );
+
     await this.invalidateUserProjectsCache(project.userId);
 
     this.logger.log(`Project deleted: ${id} by user ${userId}`);

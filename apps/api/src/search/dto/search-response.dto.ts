@@ -38,9 +38,6 @@ export class SearchResultMetadataDto {
   languages?: string[];
 
   @ApiProperty({ required: false })
-  userName?: string;
-
-  @ApiProperty({ required: false })
   repoUrl?: string;
 
   @ApiProperty({ required: false })
@@ -115,4 +112,3 @@ export class SearchResponseDto {
   @ApiProperty()
   query_time_ms: number;
 }
-

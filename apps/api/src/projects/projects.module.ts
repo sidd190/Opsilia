@@ -1,11 +1,10 @@
-import { Module, forwardRef } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 import { ProjectsController } from "./projects.controller";
 import { ProjectsService } from "./projects.service";
 import { PrismaModule } from "../database/prisma.module";
 import { RedisModule } from "../redis/redis.module";
 import { TypesenseModule } from "../typesense/typesense.module";
 import { GitHubModule } from "../github/github.module";
-import { SearchModule } from "../search/search.module";
 
 @Module({
   imports: [
@@ -13,7 +12,7 @@ import { SearchModule } from "../search/search.module";
     RedisModule,
     TypesenseModule,
     GitHubModule,
-    forwardRef(() => SearchModule), // Forward ref to avoid circular dependency
+    // SearchModule removed - no longer needed due to event-based architecture
   ],
   controllers: [ProjectsController],
   providers: [ProjectsService],

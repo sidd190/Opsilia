@@ -35,7 +35,9 @@ function useRecentSearches() {
 
     setRecentSearches((prev) => {
       const trimmed = query.trim();
-      const filtered = prev.filter((q) => q.toLowerCase() !== trimmed.toLowerCase());
+      const filtered = prev.filter(
+        (q) => q.toLowerCase() !== trimmed.toLowerCase(),
+      );
       const updated = [trimmed, ...filtered].slice(0, MAX_RECENT_SEARCHES);
 
       try {
@@ -71,11 +73,14 @@ export function SearchModal({
   const resultsRef = useRef<HTMLDivElement>(null);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [showRecentSearches, setShowRecentSearches] = useState(false);
-  const { recentSearches, addRecentSearch, clearRecentSearches } = useRecentSearches();
+  const { recentSearches, addRecentSearch, clearRecentSearches } =
+    useRecentSearches();
 
   // Show recent searches when input is focused and empty
   useEffect(() => {
-    setShowRecentSearches(isOpen && searchQuery.length === 0 && recentSearches.length > 0);
+    setShowRecentSearches(
+      isOpen && searchQuery.length === 0 && recentSearches.length > 0,
+    );
   }, [isOpen, searchQuery, recentSearches.length]);
 
   // Focus input when modal opens
@@ -97,7 +102,10 @@ export function SearchModal({
       }
 
       // Don't handle arrow keys if user is typing
-      if (e.target === inputRef.current && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      if (
+        e.target === inputRef.current &&
+        (e.key === "ArrowDown" || e.key === "ArrowUp")
+      ) {
         e.preventDefault();
       }
 
@@ -109,7 +117,11 @@ export function SearchModal({
           e.preventDefault();
           setSelectedIndex((prev) => {
             const next = prev < totalItems - 1 ? prev + 1 : prev;
-            if (showRecentSearches && next >= 0 && next < recentSearches.length) {
+            if (
+              showRecentSearches &&
+              next >= 0 &&
+              next < recentSearches.length
+            ) {
               const query = recentSearches[next];
               if (query) {
                 onSearchChange(query);
@@ -121,7 +133,11 @@ export function SearchModal({
           e.preventDefault();
           setSelectedIndex((prev) => {
             const next = prev > 0 ? prev - 1 : -1;
-            if (showRecentSearches && next >= 0 && next < recentSearches.length) {
+            if (
+              showRecentSearches &&
+              next >= 0 &&
+              next < recentSearches.length
+            ) {
               const query = recentSearches[next];
               if (query) {
                 onSearchChange(query);
@@ -131,7 +147,11 @@ export function SearchModal({
           });
         } else if (e.key === "Enter") {
           e.preventDefault();
-          if (showRecentSearches && selectedIndex >= 0 && selectedIndex < recentSearches.length) {
+          if (
+            showRecentSearches &&
+            selectedIndex >= 0 &&
+            selectedIndex < recentSearches.length
+          ) {
             // Use recent search
             const query = recentSearches[selectedIndex];
             if (query) {
@@ -180,9 +200,14 @@ export function SearchModal({
   // Scroll selected item into view
   useEffect(() => {
     if (selectedIndex >= 0 && resultsRef.current) {
-      const selectedElement = resultsRef.current.children[selectedIndex] as HTMLElement;
+      const selectedElement = resultsRef.current.children[
+        selectedIndex
+      ] as HTMLElement;
       if (selectedElement) {
-        selectedElement.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        selectedElement.scrollIntoView({
+          block: "nearest",
+          behavior: "smooth",
+        });
       }
     }
   }, [selectedIndex]);

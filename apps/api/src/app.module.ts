@@ -1,6 +1,7 @@
 import { Module, NestModule, MiddlewareConsumer } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { ThrottlerModule } from "@nestjs/throttler";
+import { EventEmitterModule } from "@nestjs/event-emitter";
 import { APP_GUARD } from "@nestjs/core";
 import { PrismaModule } from "./database/prisma.module";
 import { RedisModule } from "./redis/redis.module";
@@ -26,6 +27,18 @@ import { SessionService } from "./common/services/session.service";
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: "../../.env",
+    }),
+    EventEmitterModule.forRoot({
+      // Use wildcard to allow any event name
+      wildcard: false,
+      // Delimiter for namespaced events (e.g., 'project.created')
+      delimiter: ".",
+      // Maximum number of listeners per event
+      maxListeners: 10,
+      // Show warnings when listener count exceeds maxListeners
+      verboseMemoryLeak: true,
+      // Ignore errors thrown by event listeners
+      ignoreErrors: false,
     }),
     ThrottlerModule.forRoot([
       {

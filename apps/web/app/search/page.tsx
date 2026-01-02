@@ -32,11 +32,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
 
   // Validate per_page (1-100)
   const normalizedPerPage =
-    isNaN(perPage) || perPage < 1
-      ? 20
-      : perPage > 100
-        ? 100
-        : perPage;
+    isNaN(perPage) || perPage < 1 ? 20 : perPage > 100 ? 100 : perPage;
 
   return (
     <SearchResultsClient
@@ -68,4 +64,3 @@ export async function generateMetadata({
     description: `Search results for "${query}" on Opsilia`,
   };
 }
-

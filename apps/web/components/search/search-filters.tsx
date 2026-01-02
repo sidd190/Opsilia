@@ -6,9 +6,7 @@ interface SearchFiltersProps {
   totalProfiles?: number;
   totalProjects?: number;
   totalAll?: number;
-  onFilterChange: (updates: {
-    type?: "profiles" | "projects" | null;
-  }) => void;
+  onFilterChange: (updates: { type?: "profiles" | "projects" | null }) => void;
 }
 
 export function SearchFilters({
@@ -92,4 +90,3 @@ export function SearchFilters({
     </div>
   );
 }
-

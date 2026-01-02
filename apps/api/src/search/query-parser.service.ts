@@ -42,6 +42,18 @@ export class QueryParserService {
       };
     }
 
+    // Check for project:id syntax (MUST come before project:name to avoid regex precedence issue)
+    const projectIdMatch = trimmedQuery.match(/^project:id:(\S+)$/i);
+    if (projectIdMatch) {
+      return {
+        baseQuery: "",
+        filters: {
+          type: "project",
+          projectId: projectIdMatch[1].trim(),
+        },
+      };
+    }
+
     // Check for project:name syntax
     const projectNameMatch = trimmedQuery.match(/^project:(\S+)$/i);
     if (projectNameMatch) {
@@ -50,18 +62,6 @@ export class QueryParserService {
         filters: {
           type: "project",
           projectName: projectNameMatch[1].trim(),
-        },
-      };
-    }
-
-    // Check for project:id syntax
-    const projectIdMatch = trimmedQuery.match(/^project:id:(\S+)$/i);
-    if (projectIdMatch) {
-      return {
-        baseQuery: "",
-        filters: {
-          type: "project",
-          projectId: projectIdMatch[1].trim(),
         },
       };
     }
@@ -87,4 +87,3 @@ export class QueryParserService {
     );
   }
 }
-

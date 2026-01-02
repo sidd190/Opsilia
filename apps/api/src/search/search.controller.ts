@@ -34,7 +34,10 @@ export class SearchController {
 
   @Get()
   @Throttle({ default: { limit: 60, ttl: 60000 } }) // 60 requests per minute for public
-  @Header("Cache-Control", "public, s-maxage=300, max-age=60, stale-while-revalidate=600")
+  @Header(
+    "Cache-Control",
+    "public, s-maxage=300, max-age=60, stale-while-revalidate=600",
+  )
   @ApiOperation({ summary: "Search across profiles and projects" })
   @ApiResponse({
     status: 200,
@@ -53,13 +56,20 @@ export class SearchController {
     );
 
     // Try cache first
-    const cached = await this.redisService.get(cacheKey);
-    if (cached) {
-      this.logger.debug(`Cache HIT for search: ${cacheKey}`);
-      return JSON.parse(cached);
+    try {
+      const cached = await this.redisService.get(cacheKey);
+      if (cached) {
+        this.logger.debug(`Cache HIT for search`);
+        return JSON.parse(cached);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Cache read failed for ${cacheKey}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      // Continue to search on cache error
     }
 
-    this.logger.debug(`Cache MISS for search: ${cacheKey}`);
+    this.logger.debug(`Cache MISS for search`);
 
     // Perform search
     const results = await this.searchService.searchAll(
@@ -71,16 +81,26 @@ export class SearchController {
       query.per_page || 20,
     );
 
-    // Cache results for 5 minutes (300 seconds)
-    await this.redisService.set(cacheKey, JSON.stringify(results), 300);
-    this.logger.debug(`Cached search results: ${cacheKey} (TTL: 300s)`);
+    // Cache results for 5 minutes (300 seconds) - non-blocking
+    try {
+      await this.redisService.set(cacheKey, JSON.stringify(results), 300);
+      this.logger.debug(`Cached search results (TTL: 300s)`);
+    } catch (error) {
+      this.logger.warn(
+        `Cache write failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      // Continue without caching - search results are still returned
+    }
 
     return results;
   }
 
   @Get("profiles")
   @Throttle({ default: { limit: 60, ttl: 60000 } }) // 60 requests per minute
-  @Header("Cache-Control", "public, s-maxage=300, max-age=60, stale-while-revalidate=600")
+  @Header(
+    "Cache-Control",
+    "public, s-maxage=300, max-age=60, stale-while-revalidate=600",
+  )
   @ApiOperation({ summary: "Search profiles only" })
   @ApiResponse({
     status: 200,
@@ -89,7 +109,9 @@ export class SearchController {
   })
   @ApiBadRequestResponse({ description: "Invalid query parameters" })
   @UsePipes(new ValidationPipe({ transform: true }))
-  async searchProfiles(@Query() query: SearchQueryDto): Promise<SearchResponseDto> {
+  async searchProfiles(
+    @Query() query: SearchQueryDto,
+  ): Promise<SearchResponseDto> {
     // Build cache key
     const cacheKey = this.buildCacheKey(
       query.q,
@@ -99,10 +121,17 @@ export class SearchController {
     );
 
     // Try cache first
-    const cached = await this.redisService.get(cacheKey);
-    if (cached) {
-      this.logger.debug(`Cache HIT for profile search: ${cacheKey}`);
-      return JSON.parse(cached);
+    try {
+      const cached = await this.redisService.get(cacheKey);
+      if (cached) {
+        this.logger.debug(`Cache HIT for profile search: ${cacheKey}`);
+        return JSON.parse(cached);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Cache read failed for ${cacheKey}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      // Continue to search on cache error
     }
 
     this.logger.debug(`Cache MISS for profile search: ${cacheKey}`);
@@ -120,20 +149,29 @@ export class SearchController {
       total: results.total,
       page: results.page,
       per_page: results.per_page,
-      total_pages: Math.ceil(results.total / (query.per_page || 20)),
+      total_pages: Math.ceil(results.total / results.per_page),
       query_time_ms: results.query_time_ms,
     };
 
-    // Cache results for 5 minutes (300 seconds)
-    await this.redisService.set(cacheKey, JSON.stringify(response), 300);
-    this.logger.debug(`Cached profile search results: ${cacheKey} (TTL: 300s)`);
+    // Cache results for 5 minutes (300 seconds) - non-blocking
+    try {
+      await this.redisService.set(cacheKey, JSON.stringify(response), 300);
+      this.logger.debug(`Cached profile search results (TTL: 300s)`);
+    } catch (error) {
+      this.logger.warn(
+        `Cache write failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
 
     return response;
   }
 
   @Get("projects")
   @Throttle({ default: { limit: 60, ttl: 60000 } }) // 60 requests per minute
-  @Header("Cache-Control", "public, s-maxage=300, max-age=60, stale-while-revalidate=600")
+  @Header(
+    "Cache-Control",
+    "public, s-maxage=300, max-age=60, stale-while-revalidate=600",
+  )
   @ApiOperation({ summary: "Search projects only" })
   @ApiResponse({
     status: 200,
@@ -142,7 +180,9 @@ export class SearchController {
   })
   @ApiBadRequestResponse({ description: "Invalid query parameters" })
   @UsePipes(new ValidationPipe({ transform: true }))
-  async searchProjects(@Query() query: SearchQueryDto): Promise<SearchResponseDto> {
+  async searchProjects(
+    @Query() query: SearchQueryDto,
+  ): Promise<SearchResponseDto> {
     // Build cache key
     const cacheKey = this.buildCacheKey(
       query.q,
@@ -152,10 +192,17 @@ export class SearchController {
     );
 
     // Try cache first
-    const cached = await this.redisService.get(cacheKey);
-    if (cached) {
-      this.logger.debug(`Cache HIT for project search: ${cacheKey}`);
-      return JSON.parse(cached);
+    try {
+      const cached = await this.redisService.get(cacheKey);
+      if (cached) {
+        this.logger.debug(`Cache HIT for project search: ${cacheKey}`);
+        return JSON.parse(cached);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Cache read failed for ${cacheKey}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      // Continue to search on cache error
     }
 
     this.logger.debug(`Cache MISS for project search: ${cacheKey}`);
@@ -177,15 +224,24 @@ export class SearchController {
       query_time_ms: results.query_time_ms,
     };
 
-    // Cache results for 5 minutes (300 seconds)
-    await this.redisService.set(cacheKey, JSON.stringify(response), 300);
-    this.logger.debug(`Cached project search results: ${cacheKey} (TTL: 300s)`);
+    // Cache results for 5 minutes (300 seconds) - non-blocking
+    try {
+      await this.redisService.set(cacheKey, JSON.stringify(response), 300);
+      this.logger.debug(`Cached project search results (TTL: 300s)`);
+    } catch (error) {
+      this.logger.warn(
+        `Cache write failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      // Continue without caching - search results are still returned
+    }
 
     return response;
   }
 
   /**
-   * Build cache key in format: search:{query}:{filters}:{page}:{per_page}
+   * Build cache key using base64-encoded JSON to prevent collisions from special characters.
+   * This ensures queries with colons, spaces, or other special characters don't create
+   * malformed cache keys or collisions.
    */
   private buildCacheKey(
     query: string,
@@ -193,9 +249,13 @@ export class SearchController {
     page: number,
     perPage: number,
   ): string {
-    const normalizedQuery = query.toLowerCase().trim();
-    const filters = type || "all"; // filters = type (profiles/projects/all)
-    return `search:${normalizedQuery}:${filters}:${page}:${perPage}`;
+    const params = {
+      q: query.toLowerCase().trim(),
+      type: type || "all",
+      page,
+      perPage,
+    };
+    const encoded = Buffer.from(JSON.stringify(params)).toString("base64");
+    return `search:${encoded}`;
   }
 }
-

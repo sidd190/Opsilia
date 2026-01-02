@@ -180,254 +180,254 @@ export class ProfileService implements OnModuleDestroy {
     try {
       // Use transaction to ensure atomicity (all or nothing)
       const result = await this.prisma.$transaction(
-      async (tx) => {
-        // 1. Lock user row to prevent concurrent updates (row-level locking)
-        // This ensures that only one transaction can update the user at a time
-        await tx.$executeRaw`
+        async (tx) => {
+          // 1. Lock user row to prevent concurrent updates (row-level locking)
+          // This ensures that only one transaction can update the user at a time
+          await tx.$executeRaw`
           SELECT * FROM "User" WHERE id = ${userId} FOR UPDATE
         `;
 
-        // 2. Fetch user with profile (single query, optimized with select)
-        // After locking, fetch the current state - only fetch fields we need
-        const user = await tx.user.findUnique({
-          where: { id: userId },
-          select: {
-            id: true,
-            role: true,
-            username: true,
-            developerProfile: {
-              select: {
-                id: true,
-                resume: true,
+          // 2. Fetch user with profile (single query, optimized with select)
+          // After locking, fetch the current state - only fetch fields we need
+          const user = await tx.user.findUnique({
+            where: { id: userId },
+            select: {
+              id: true,
+              role: true,
+              username: true,
+              developerProfile: {
+                select: {
+                  id: true,
+                  resume: true,
+                },
               },
             },
-          },
-        });
+          });
 
-        if (!user) {
-          throw new NotFoundException("User not found");
-        }
+          if (!user) {
+            throw new NotFoundException("User not found");
+          }
 
-        if (user.role !== "DEVELOPER") {
-          throw new BadRequestException("Only developers can have profiles");
-        }
+          if (user.role !== "DEVELOPER") {
+            throw new BadRequestException("Only developers can have profiles");
+          }
 
-        // 3. Track old resume URL for deletion if it changes
-        const oldResumeUrl = user.developerProfile?.resume || null;
-        const newResumeUrl = dto.resumeUrl;
+          // 3. Track old resume URL for deletion if it changes
+          const oldResumeUrl = user.developerProfile?.resume || null;
+          const newResumeUrl = dto.resumeUrl;
 
-        // 4. Prepare update data
-        const userUpdateData: any = {};
-        if (dto.name !== undefined) userUpdateData.name = dto.name;
-        if (dto.avatar !== undefined) userUpdateData.avatar = dto.avatar;
-        if (dto.bio !== undefined) userUpdateData.bio = dto.bio;
+          // 4. Prepare update data
+          const userUpdateData: any = {};
+          if (dto.name !== undefined) userUpdateData.name = dto.name;
+          if (dto.avatar !== undefined) userUpdateData.avatar = dto.avatar;
+          if (dto.bio !== undefined) userUpdateData.bio = dto.bio;
           if (dto.location !== undefined)
             userUpdateData.location = dto.location;
-        if (dto.githubUsername !== undefined)
-          userUpdateData.githubUsername = dto.githubUsername;
-        if (dto.leetcodeUsername !== undefined)
-          userUpdateData.leetcodeUsername = dto.leetcodeUsername;
-        if (dto.twitter !== undefined) userUpdateData.twitter = dto.twitter;
+          if (dto.githubUsername !== undefined)
+            userUpdateData.githubUsername = dto.githubUsername;
+          if (dto.leetcodeUsername !== undefined)
+            userUpdateData.leetcodeUsername = dto.leetcodeUsername;
+          if (dto.twitter !== undefined) userUpdateData.twitter = dto.twitter;
           if (dto.linkedin !== undefined)
             userUpdateData.linkedin = dto.linkedin;
-        if (dto.social3 !== undefined) userUpdateData.social3 = dto.social3;
-        if (dto.social4 !== undefined) userUpdateData.social4 = dto.social4;
+          if (dto.social3 !== undefined) userUpdateData.social3 = dto.social3;
+          if (dto.social4 !== undefined) userUpdateData.social4 = dto.social4;
           if (dto.pronouns !== undefined)
             userUpdateData.pronouns = dto.pronouns;
 
-        const profileUpdateData: any = {};
-        if (dto.title !== undefined) profileUpdateData.title = dto.title;
-        if (dto.experience !== undefined)
-          profileUpdateData.experience = dto.experience;
-        if (dto.skills !== undefined) profileUpdateData.skills = dto.skills;
-        if (dto.availability !== undefined)
-          profileUpdateData.availability = dto.availability;
-        if (dto.expectedSalary !== undefined)
-          profileUpdateData.expectedSalary = dto.expectedSalary;
-        if (dto.targetRoles !== undefined)
-          profileUpdateData.targetRoles = dto.targetRoles;
-        if (dto.portfolioUrl !== undefined)
-          profileUpdateData.portfolioUrl = dto.portfolioUrl;
-        if (dto.jobSeekingStatus !== undefined)
-          profileUpdateData.jobSeekingStatus = dto.jobSeekingStatus;
+          const profileUpdateData: any = {};
+          if (dto.title !== undefined) profileUpdateData.title = dto.title;
+          if (dto.experience !== undefined)
+            profileUpdateData.experience = dto.experience;
+          if (dto.skills !== undefined) profileUpdateData.skills = dto.skills;
+          if (dto.availability !== undefined)
+            profileUpdateData.availability = dto.availability;
+          if (dto.expectedSalary !== undefined)
+            profileUpdateData.expectedSalary = dto.expectedSalary;
+          if (dto.targetRoles !== undefined)
+            profileUpdateData.targetRoles = dto.targetRoles;
+          if (dto.portfolioUrl !== undefined)
+            profileUpdateData.portfolioUrl = dto.portfolioUrl;
+          if (dto.jobSeekingStatus !== undefined)
+            profileUpdateData.jobSeekingStatus = dto.jobSeekingStatus;
           if (dto.resumeUrl !== undefined)
             profileUpdateData.resume = dto.resumeUrl;
 
-        // 5. Lock developer profile row if it exists (to prevent concurrent updates)
-        if (user.developerProfile) {
-          await tx.$executeRaw`
+          // 5. Lock developer profile row if it exists (to prevent concurrent updates)
+          if (user.developerProfile) {
+            await tx.$executeRaw`
             SELECT * FROM "DeveloperProfile" WHERE "userId" = ${userId} FOR UPDATE
           `;
-        }
+          }
 
-        // 6. Update user (if needed)
-        if (Object.keys(userUpdateData).length > 0) {
-          await tx.user.update({
-            where: { id: userId },
-            data: userUpdateData,
-          });
-        }
-
-        // 7. Update or create profile (if needed)
-        let profile;
-        if (user.developerProfile) {
-          if (Object.keys(profileUpdateData).length > 0) {
-            profile = await tx.developerProfile.update({
-              where: { userId },
-              data: profileUpdateData,
-              include: {
-                user: {
-                  select: {
-                    id: true,
-                    name: true,
-                    email: true,
-                    avatar: true,
-                    bio: true,
-                    location: true,
-                    website: true,
-                    githubUsername: true,
-                    leetcodeUsername: true,
-                    twitter: true,
-                    linkedin: true,
-                    social3: true,
-                    social4: true,
-                    pronouns: true,
-                  },
-                },
-              },
-            });
-            this.logger.log(`Profile updated for user ${userId}`);
-          } else {
-            // No profile updates, return existing profile with user data
-            profile = await tx.developerProfile.findUnique({
-              where: { userId },
-              include: {
-                user: {
-                  select: {
-                    id: true,
-                    name: true,
-                    email: true,
-                    avatar: true,
-                    bio: true,
-                    location: true,
-                    website: true,
-                    githubUsername: true,
-                    leetcodeUsername: true,
-                    twitter: true,
-                    linkedin: true,
-                    social3: true,
-                    social4: true,
-                    pronouns: true,
-                  },
-                },
-              },
+          // 6. Update user (if needed)
+          if (Object.keys(userUpdateData).length > 0) {
+            await tx.user.update({
+              where: { id: userId },
+              data: userUpdateData,
             });
           }
-        } else {
-          // Create new profile (shouldn't happen with auto-creation, but safety net)
-          const jobSeekingStatus: JobSeekingStatus | undefined =
-            dto.jobSeekingStatus;
-          profile = await tx.developerProfile.create({
-            data: {
-              userId,
-              title: dto.title,
-              experience: dto.experience,
-              skills: dto.skills || [],
-              availability: dto.availability,
-              expectedSalary: dto.expectedSalary,
-              targetRoles: dto.targetRoles || [],
-              portfolioUrl: dto.portfolioUrl,
-              jobSeekingStatus,
-              resume: dto.resumeUrl,
-            },
-            include: {
-              user: {
-                select: {
-                  id: true,
-                  name: true,
-                  email: true,
-                  avatar: true,
-                  bio: true,
-                  location: true,
-                  website: true,
-                  githubUsername: true,
-                  leetcodeUsername: true,
-                  twitter: true,
-                  linkedin: true,
-                  social3: true,
-                  social4: true,
-                  pronouns: true,
+
+          // 7. Update or create profile (if needed)
+          let profile;
+          if (user.developerProfile) {
+            if (Object.keys(profileUpdateData).length > 0) {
+              profile = await tx.developerProfile.update({
+                where: { userId },
+                data: profileUpdateData,
+                include: {
+                  user: {
+                    select: {
+                      id: true,
+                      name: true,
+                      email: true,
+                      avatar: true,
+                      bio: true,
+                      location: true,
+                      website: true,
+                      githubUsername: true,
+                      leetcodeUsername: true,
+                      twitter: true,
+                      linkedin: true,
+                      social3: true,
+                      social4: true,
+                      pronouns: true,
+                    },
+                  },
+                },
+              });
+              this.logger.log(`Profile updated for user ${userId}`);
+            } else {
+              // No profile updates, return existing profile with user data
+              profile = await tx.developerProfile.findUnique({
+                where: { userId },
+                include: {
+                  user: {
+                    select: {
+                      id: true,
+                      name: true,
+                      email: true,
+                      avatar: true,
+                      bio: true,
+                      location: true,
+                      website: true,
+                      githubUsername: true,
+                      leetcodeUsername: true,
+                      twitter: true,
+                      linkedin: true,
+                      social3: true,
+                      social4: true,
+                      pronouns: true,
+                    },
+                  },
+                },
+              });
+            }
+          } else {
+            // Create new profile (shouldn't happen with auto-creation, but safety net)
+            const jobSeekingStatus: JobSeekingStatus | undefined =
+              dto.jobSeekingStatus;
+            profile = await tx.developerProfile.create({
+              data: {
+                userId,
+                title: dto.title,
+                experience: dto.experience,
+                skills: dto.skills || [],
+                availability: dto.availability,
+                expectedSalary: dto.expectedSalary,
+                targetRoles: dto.targetRoles || [],
+                portfolioUrl: dto.portfolioUrl,
+                jobSeekingStatus,
+                resume: dto.resumeUrl,
+              },
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    avatar: true,
+                    bio: true,
+                    location: true,
+                    website: true,
+                    githubUsername: true,
+                    leetcodeUsername: true,
+                    twitter: true,
+                    linkedin: true,
+                    social3: true,
+                    social4: true,
+                    pronouns: true,
+                  },
                 },
               },
+            });
+            this.logger.log(`Profile created for user ${userId}`);
+          }
+
+          // Return profile, username, and old resume URL for cache invalidation and file deletion
+          return { profile, username: user.username, oldResumeUrl };
+        },
+        {
+          isolationLevel: "ReadCommitted", // Prevent dirty reads
+          timeout: 10000, // 10 second timeout
+        },
+      );
+
+      const { profile, username, oldResumeUrl } = result;
+
+      const transactionDuration = Date.now() - startTime;
+
+      // Queue file deletion if resume URL changed (non-blocking, outside transaction)
+      if (oldResumeUrl && dto.resumeUrl && oldResumeUrl !== dto.resumeUrl) {
+        this.deleteQueue
+          .add(
+            "delete-file",
+            { url: oldResumeUrl },
+            {
+              attempts: 3,
+              backoff: {
+                type: "exponential",
+                delay: 1000,
+              },
+              removeOnComplete: {
+                age: 24 * 3600, // Keep completed jobs for 24 hours
+              },
+              removeOnFail: {
+                age: 7 * 24 * 3600, // Keep failed jobs for 7 days for debugging
+              },
             },
+          )
+          .catch((error) => {
+            this.logger.error(
+              `Failed to queue file deletion for ${oldResumeUrl}: ${error.message}`,
+            );
+            // Don't throw - deletion failure shouldn't break profile update
           });
-          this.logger.log(`Profile created for user ${userId}`);
-        }
+      }
 
-        // Return profile, username, and old resume URL for cache invalidation and file deletion
-        return { profile, username: user.username, oldResumeUrl };
-      },
-      {
-        isolationLevel: "ReadCommitted", // Prevent dirty reads
-        timeout: 10000, // 10 second timeout
-      },
-    );
-
-    const { profile, username, oldResumeUrl } = result;
-
-    const transactionDuration = Date.now() - startTime;
-
-    // Queue file deletion if resume URL changed (non-blocking, outside transaction)
-    if (oldResumeUrl && dto.resumeUrl && oldResumeUrl !== dto.resumeUrl) {
-      this.deleteQueue
+      // Queue indexing (non-blocking, outside transaction)
+      this.indexQueue
         .add(
-          "delete-file",
-          { url: oldResumeUrl },
+          "index-profile",
+          { userId, profileId: profile.id },
           {
             attempts: 3,
             backoff: {
               type: "exponential",
-              delay: 1000,
+              delay: 2000,
             },
-            removeOnComplete: {
-              age: 24 * 3600, // Keep completed jobs for 24 hours
-            },
-            removeOnFail: {
-              age: 7 * 24 * 3600, // Keep failed jobs for 7 days for debugging
-            },
+            removeOnComplete: 10, // Keep last 10 completed jobs
+            removeOnFail: 5, // Keep last 5 failed jobs
           },
         )
         .catch((error) => {
           this.logger.error(
-            `Failed to queue file deletion for ${oldResumeUrl}: ${error.message}`,
+            `Failed to queue profile index for user ${userId}: ${error.message}`,
           );
-          // Don't throw - deletion failure shouldn't break profile update
+          // Don't throw - indexing failure shouldn't break profile update
         });
-    }
 
-    // Queue indexing (non-blocking, outside transaction)
-    this.indexQueue
-      .add(
-        "index-profile",
-        { userId, profileId: profile.id },
-        {
-          attempts: 3,
-          backoff: {
-            type: "exponential",
-            delay: 2000,
-          },
-          removeOnComplete: 10, // Keep last 10 completed jobs
-          removeOnFail: 5, // Keep last 5 failed jobs
-        },
-      )
-      .catch((error) => {
-        this.logger.error(
-          `Failed to queue profile index for user ${userId}: ${error.message}`,
-        );
-        // Don't throw - indexing failure shouldn't break profile update
-      });
-
-    // Invalidate caches (outside transaction)
+      // Invalidate caches (outside transaction)
       // Invalidate both profile cache keys (my and view)
       const myProfileCacheKey = `profile:my:${userId}`;
       const viewProfileCacheKey = `profile:view:${userId}`;
@@ -438,42 +438,40 @@ export class ProfileService implements OnModuleDestroy {
         );
       });
       this.redisService.del(viewProfileCacheKey).catch((error) => {
-      this.logger.error(
-          `Failed to invalidate view profile cache for user ${userId}`,
-        error,
-      );
-    });
-      this.logger.debug(`Profile caches invalidated: ${userId}`);
-
-    // Invalidate public profile cache
-    if (username) {
-      const publicCacheKey = `profile:public:${username.toLowerCase()}`;
-      this.redisService.del(publicCacheKey).catch((error) => {
         this.logger.error(
-          `Failed to invalidate public cache for user ${username}`,
+          `Failed to invalidate view profile cache for user ${userId}`,
           error,
         );
       });
-      this.logger.debug(`Public cache invalidated: ${username}`);
-    }
+      this.logger.debug(`Profile caches invalidated: ${userId}`);
+
+      // Invalidate public profile cache
+      if (username) {
+        const publicCacheKey = `profile:public:${username.toLowerCase()}`;
+        this.redisService.del(publicCacheKey).catch((error) => {
+          this.logger.error(
+            `Failed to invalidate public cache for user ${username}`,
+            error,
+          );
+        });
+        this.logger.debug(`Public cache invalidated: ${username}`);
+      }
 
       // Invalidate search cache (non-blocking)
       if (this.searchService) {
-        this.searchService
-          .invalidateUserSearchCache(userId)
-          .catch((error) => {
-            this.logger.error(
-              `Failed to invalidate search cache for user ${userId}: ${error.message}`,
-            );
-          });
+        this.searchService.invalidateUserSearchCache(userId).catch((error) => {
+          this.logger.error(
+            `Failed to invalidate search cache for user ${userId}: ${error.message}`,
+          );
+        });
       }
 
-    const totalDuration = Date.now() - startTime;
-    this.logger.log(
-      `[PERF] Profile update completed in ${totalDuration}ms (transaction: ${transactionDuration}ms) for user ${userId}`,
-    );
+      const totalDuration = Date.now() - startTime;
+      this.logger.log(
+        `[PERF] Profile update completed in ${totalDuration}ms (transaction: ${transactionDuration}ms) for user ${userId}`,
+      );
 
-    return profile;
+      return profile;
     } catch (error: any) {
       const duration = Date.now() - startTime;
       this.logger.error(
@@ -564,13 +562,11 @@ export class ProfileService implements OnModuleDestroy {
 
       // Invalidate search cache (non-blocking)
       if (this.searchService) {
-        this.searchService
-          .invalidateUserSearchCache(userId)
-          .catch((error) => {
-            this.logger.error(
-              `Failed to invalidate search cache for user ${userId}: ${error.message}`,
-            );
-          });
+        this.searchService.invalidateUserSearchCache(userId).catch((error) => {
+          this.logger.error(
+            `Failed to invalidate search cache for user ${userId}: ${error.message}`,
+          );
+        });
       }
 
       const totalDuration = Date.now() - startTime;
@@ -690,7 +686,9 @@ export class ProfileService implements OnModuleDestroy {
 
       // Only index users with username set (public profiles only)
       if (!user.username) {
-        this.logger.debug(`Skipping profile index for user ${userId} - no username set`);
+        this.logger.debug(
+          `Skipping profile index for user ${userId} - no username set`,
+        );
         return;
       }
 
@@ -717,7 +715,9 @@ export class ProfileService implements OnModuleDestroy {
         createdAt: user.createdAt,
       });
 
-      this.logger.debug(`Profile indexed in Typesense for user ${userId} (username: ${user.username})`);
+      this.logger.debug(
+        `Profile indexed in Typesense for user ${userId} (username: ${user.username})`,
+      );
     } catch (error) {
       this.logger.error(`Failed to index profile for user ${userId}`, error);
       // Don't throw - indexing failure shouldn't break the request
