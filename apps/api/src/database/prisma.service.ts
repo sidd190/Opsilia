@@ -46,11 +46,6 @@ export class PrismaService
 
     // Initialize read replica if configured
     if (readReplicaUrl) {
-      const logQueries =
-        process.env.PRISMA_LOG_QUERIES === "true" ||
-        (process.env.NODE_ENV === "development" &&
-          process.env.PRISMA_LOG_QUERIES !== "false");
-
       this.readReplica = new PrismaClient({
         datasources: {
           db: {

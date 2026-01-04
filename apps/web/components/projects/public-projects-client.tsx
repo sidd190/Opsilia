@@ -88,8 +88,11 @@ export function PublicProjectsClient({
     error,
   } = usePublicProjects(username, currentPage, 20);
 
-  const { data: profile, isLoading: profileLoading } =
-    usePublicProfile(username);
+  const {
+    data: profile,
+    isLoading: profileLoading,
+    error: profileError,
+  } = usePublicProfile(username);
 
   const isOwnProfile = user?.username === username;
 
@@ -167,6 +170,13 @@ export function PublicProjectsClient({
         </div>
       </div>
     );
+  }
+
+  // Handle profile error (non-blocking - still show projects if available)
+  // Profile errors are handled gracefully by not showing the sidebar
+  // Log profile errors for debugging
+  if (profileError && !profileLoading) {
+    console.warn("Failed to load profile:", profileError);
   }
 
   // No result
