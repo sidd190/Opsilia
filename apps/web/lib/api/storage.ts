@@ -172,12 +172,21 @@ export const storageApi = {
           for (let attempt = 0; attempt < maxAttempts; attempt++) {
             await new Promise((resolve) => setTimeout(resolve, pollInterval));
 
-            const statusResponse = await uploadClient.get<{
-              id: string;
-              state: string;
-              result?: { url: string; fileName: string; size: number; mimetype: string };
-              failedReason?: string;
-            }>(`/upload/upload-status/${jobId}`);
+            let statusResponse;
+            try {
+              statusResponse = await uploadClient.get<{
+                id: string;
+                state: string;
+                result?: { url: string; fileName: string; size: number; mimetype: string };
+                failedReason?: string;
+              }>(`/upload/upload-status/${jobId}`);
+            } catch (pollError: any) {
+              // Continue polling on transient network errors
+              if (attempt < maxAttempts - 1) {
+                continue;
+              }
+              throw pollError;
+            }
 
             if (statusResponse.data.state === "completed" && statusResponse.data.result) {
               return statusResponse.data.result;
@@ -195,7 +204,7 @@ export const storageApi = {
 
         // If response has URL directly (synchronous upload), return it
         if ((response.data as any).url) {
-          return response.data as UploadResponse;
+          return response.data as unknown as UploadResponse;
         }
 
         throw new Error("Unexpected upload response format");

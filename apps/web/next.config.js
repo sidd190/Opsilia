@@ -25,16 +25,25 @@ const nextConfig = {
       },
       // Support production MinIO endpoints (configure via environment variables if needed)
       ...(process.env.NEXT_PUBLIC_MINIO_ENDPOINT
-        ? [
-            {
-              protocol: process.env.NEXT_PUBLIC_MINIO_ENDPOINT.startsWith("https")
-                ? "https"
-                : "http",
-              hostname: new URL(process.env.NEXT_PUBLIC_MINIO_ENDPOINT).hostname,
-              port: new URL(process.env.NEXT_PUBLIC_MINIO_ENDPOINT).port || undefined,
-              pathname: "/opsilia/**",
-            },
-          ]
+        ? (() => {
+            try {
+              const minioUrl = new URL(process.env.NEXT_PUBLIC_MINIO_ENDPOINT);
+              return [
+                {
+                  protocol: minioUrl.protocol.replace(":", ""),
+                  hostname: minioUrl.hostname,
+                  port: minioUrl.port || undefined,
+                  pathname: "/opsilia/**",
+                },
+              ];
+            } catch (error) {
+              console.warn(
+                "Invalid NEXT_PUBLIC_MINIO_ENDPOINT URL:",
+                error instanceof Error ? error.message : String(error),
+              );
+              return [];
+            }
+          })()
         : []),
     ],
   },

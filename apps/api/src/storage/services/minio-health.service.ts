@@ -16,6 +16,7 @@ export interface MinIOHealthStatus {
 @Injectable()
 export class MinIOHealthService {
   private readonly logger = new Logger(MinIOHealthService.name);
+  private warnedAboutRootCredentials = false;
   private readonly httpAgent = new http.Agent({
     timeout: 5000,
     keepAlive: true,
@@ -48,10 +49,13 @@ export class MinIOHealthService {
     }
 
     // Fall back to root credentials (for backward compatibility)
-    // Log a warning to encourage using dedicated health credentials
-    this.logger.warn(
-      "Using root credentials for health checks. Consider setting MINIO_HEALTH_ACCESS_KEY and MINIO_HEALTH_SECRET_KEY for better security (principle of least privilege).",
-    );
+    // Log a warning once to encourage using dedicated health credentials
+    if (!this.warnedAboutRootCredentials) {
+      this.logger.warn(
+        "Using root credentials for health checks. Consider setting MINIO_HEALTH_ACCESS_KEY and MINIO_HEALTH_SECRET_KEY for better security (principle of least privilege).",
+      );
+      this.warnedAboutRootCredentials = true;
+    }
 
     return {
       accessKey: this.configService.getOrThrow<string>("MINIO_ROOT_USER"),
