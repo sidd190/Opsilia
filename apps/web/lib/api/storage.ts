@@ -154,11 +154,51 @@ export const storageApi = {
       }
 
       try {
-        const response = await uploadClient.post<UploadResponse>(
-          "/upload/document",
-          formData,
-        );
-        return response.data;
+        const response = await uploadClient.post<{
+          status: string;
+          jobId: string;
+          message: string;
+          fileName: string;
+          size: number;
+          mimetype: string;
+        }>("/upload/document", formData);
+
+        // If response is queued, poll for completion
+        if (response.data.status === "queued" && response.data.jobId) {
+          const jobId = response.data.jobId;
+          const maxAttempts = 30; // 30 seconds max wait
+          const pollInterval = 1000; // Poll every 1 second
+
+          for (let attempt = 0; attempt < maxAttempts; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, pollInterval));
+
+            const statusResponse = await uploadClient.get<{
+              id: string;
+              state: string;
+              result?: { url: string; fileName: string; size: number; mimetype: string };
+              failedReason?: string;
+            }>(`/upload/upload-status/${jobId}`);
+
+            if (statusResponse.data.state === "completed" && statusResponse.data.result) {
+              return statusResponse.data.result;
+            }
+
+            if (statusResponse.data.state === "failed") {
+              throw new Error(
+                statusResponse.data.failedReason || "Upload job failed",
+              );
+            }
+          }
+
+          throw new Error("Upload timed out - job did not complete in time");
+        }
+
+        // If response has URL directly (synchronous upload), return it
+        if ((response.data as any).url) {
+          return response.data as UploadResponse;
+        }
+
+        throw new Error("Unexpected upload response format");
       } catch (error: any) {
         // Improve error messages for timeout scenarios
         if (error.code === "ECONNABORTED" || error.response?.status === 408) {

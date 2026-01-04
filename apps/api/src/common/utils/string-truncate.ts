@@ -19,6 +19,6 @@ export function truncateUnicode(text: string, maxLength: number): string {
   }
 
   // Slice the array of code points and join back to string
-  return chars.slice(0, maxLength).join('').trim();
+  return chars.slice(0, maxLength).join('');
 }
 

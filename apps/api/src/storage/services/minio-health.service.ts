@@ -16,12 +16,54 @@ export interface MinIOHealthStatus {
 @Injectable()
 export class MinIOHealthService {
   private readonly logger = new Logger(MinIOHealthService.name);
+  private readonly httpAgent = new http.Agent({
+    timeout: 5000,
+    keepAlive: true,
+  });
+  private readonly httpsAgent = new https.Agent({
+    timeout: 5000,
+    keepAlive: true,
+  });
 
   constructor(private configService: ConfigService) {}
 
   /**
+   * Get credentials for health checks
+   * Uses dedicated health check credentials if available (principle of least privilege),
+   * otherwise falls back to root credentials (for backward compatibility)
+   */
+  private getHealthCheckCredentials(): {
+    accessKey: string;
+    secretKey: string;
+  } {
+    // Prefer dedicated health check credentials (read-only access)
+    const healthAccessKey = this.configService.get<string>("MINIO_HEALTH_ACCESS_KEY");
+    const healthSecretKey = this.configService.get<string>("MINIO_HEALTH_SECRET_KEY");
+
+    if (healthAccessKey && healthSecretKey) {
+      return {
+        accessKey: healthAccessKey,
+        secretKey: healthSecretKey,
+      };
+    }
+
+    // Fall back to root credentials (for backward compatibility)
+    // Log a warning to encourage using dedicated health credentials
+    this.logger.warn(
+      "Using root credentials for health checks. Consider setting MINIO_HEALTH_ACCESS_KEY and MINIO_HEALTH_SECRET_KEY for better security (principle of least privilege).",
+    );
+
+    return {
+      accessKey: this.configService.getOrThrow<string>("MINIO_ROOT_USER"),
+      secretKey: this.configService.getOrThrow<string>("MINIO_ROOT_PASSWORD"),
+    };
+  }
+
+  /**
    * Check health of MinIO cluster
    * Tests connection, bucket existence, and basic operations
+   * Uses dedicated health check credentials if available (read-only access),
+   * otherwise falls back to root credentials for backward compatibility
    */
   async checkHealth(): Promise<MinIOHealthStatus> {
     const startTime = Date.now();
@@ -35,17 +77,17 @@ export class MinIOHealthService {
     const bucketName =
       this.configService.get<string>("MINIO_BUCKET_NAME") || "opsilia";
 
+    const credentials = this.getHealthCheckCredentials();
+
     try {
-      // Create temporary client for health check with timeout configuration
+      // Create temporary client for health check with reusable agent
       const healthClient = new Minio.Client({
         endPoint: endpoint,
         port,
         useSSL,
-        accessKey: this.configService.getOrThrow<string>("MINIO_ROOT_USER"),
-        secretKey: this.configService.getOrThrow<string>("MINIO_ROOT_PASSWORD"),
-        transportAgent: useSSL
-          ? new https.Agent({ timeout: 5000 })
-          : new http.Agent({ timeout: 5000 }),
+        accessKey: credentials.accessKey,
+        secretKey: credentials.secretKey,
+        transportAgent: useSSL ? this.httpsAgent : this.httpAgent,
       });
 
       // Test connection by checking if bucket exists
@@ -91,14 +133,14 @@ export class MinIOHealthService {
 
     const nodes = nodesEnv.split(",").map((node) => node.trim());
     const useSSL = this.configService.get<string>("MINIO_USE_SSL") === "true";
-    const accessKey = this.configService.getOrThrow<string>("MINIO_ROOT_USER");
-    const secretKey = this.configService.getOrThrow<string>("MINIO_ROOT_PASSWORD");
+    const credentials = this.getHealthCheckCredentials();
 
     const healthChecks = await Promise.allSettled(
       nodes.map(async (node) => {
-        const [host, portStr] = node.split(":");
-        
-        if (!host || host.trim() === "") {
+        const [hostRaw, portStr] = node.split(":");
+        const host = hostRaw?.trim() || "";
+
+        if (!host) {
           return {
             healthy: false,
             endpoint: "unknown",
@@ -108,9 +150,9 @@ export class MinIOHealthService {
             responseTime: 0,
           } as MinIOHealthStatus;
         }
-        
+
         const port = portStr ? parseInt(portStr, 10) : 9000;
-        
+
         if (isNaN(port) || port < 1 || port > 65535) {
           return {
             healthy: false,
@@ -121,7 +163,7 @@ export class MinIOHealthService {
             responseTime: 0,
           } as MinIOHealthStatus;
         }
-        
+
         const startTime = Date.now();
 
         try {
@@ -129,11 +171,9 @@ export class MinIOHealthService {
             endPoint: host,
             port,
             useSSL,
-            accessKey,
-            secretKey,
-            transportAgent: useSSL
-              ? new https.Agent({ timeout: 5000 })
-              : new http.Agent({ timeout: 5000 }),
+            accessKey: credentials.accessKey,
+            secretKey: credentials.secretKey,
+            transportAgent: useSSL ? this.httpsAgent : this.httpAgent,
           });
 
           // Test connection

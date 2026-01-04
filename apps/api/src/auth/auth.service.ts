@@ -441,38 +441,40 @@ export class AuthService {
     const isProviderLinked = !!user[providerId];
 
     if (isProviderLinked) {
-      // Provider already linked - update avatar only if user hasn't uploaded their own
-      // Don't overwrite user-uploaded avatars with OAuth provider avatars
       const oldAvatar = user.avatar;
       const newAvatar = oauthData.avatar;
 
-      // Check if current avatar is from our storage (user-uploaded)
       const isUserUploadedAvatar =
         oldAvatar &&
         (oldAvatar.includes("/opsilia/avatars/") ||
           oldAvatar.includes("localhost:9000") ||
           oldAvatar.includes("/avatars/"));
 
-      // Only update avatar if:
-      // 1. User has no avatar, OR
-      // 2. Current avatar is from OAuth (not user-uploaded) and new avatar is different
-      if (
-        newAvatar &&
-        newAvatar !== oldAvatar &&
-        !isUserUploadedAvatar
-      ) {
-        // Update avatar in database
+      const isOAuthAvatar =
+        oldAvatar &&
+        !isUserUploadedAvatar &&
+        (oldAvatar.includes("googleusercontent.com") ||
+          oldAvatar.includes("github.com") ||
+          oldAvatar.includes("githubusercontent.com") ||
+          oldAvatar.startsWith("https://") ||
+          oldAvatar.startsWith("http://"));
+
+      if (newAvatar && !oldAvatar) {
         await this.prisma.user.update({
           where: { id: user.id },
           data: { avatar: newAvatar },
         });
 
         this.logger.debug(
-          `Updated avatar for user ${user.id} from OAuth: ${oldAvatar} -> ${newAvatar}`,
+          `Set initial avatar for user ${user.id} from ${provider} OAuth: ${newAvatar}`,
         );
       } else if (isUserUploadedAvatar && newAvatar) {
         this.logger.debug(
           `Preserving user-uploaded avatar for user ${user.id} (OAuth avatar ignored)`,
+        );
+      } else if (isOAuthAvatar && newAvatar) {
+        this.logger.debug(
+          `Preserving existing OAuth avatar for user ${user.id} (${provider} avatar ignored for consistency)`,
         );
       }
 

@@ -741,7 +741,7 @@ export class SearchService implements OnModuleInit {
       // Map page 11-20 to positions 0 through windowSize-perPage
       const pageOffset = page - SearchService.APPROXIMATE_ORDERING_THRESHOLD - 1; // 0-9 for pages 11-20
       const maxOffset = Math.max(0, windowSize - perPage);
-      const progressionRatio = pageOffset / (SearchService.MAX_PAGE - SearchService.APPROXIMATE_ORDERING_THRESHOLD);
+      const progressionRatio = pageOffset / (SearchService.MAX_PAGE - SearchService.APPROXIMATE_ORDERING_THRESHOLD-1);
       const startIndex = Math.floor(progressionRatio * maxOffset);
       const endIndex = startIndex + perPage;
       paginatedResults = allResults.slice(startIndex, endIndex);

@@ -463,13 +463,19 @@ export class ProfileService implements OnModuleDestroy {
           });
       }
 
-      // Queue file deletion if resume URL changed (non-blocking, outside transaction)
-      // Only delete if a new resume URL is explicitly provided and it's different from the old one
-      if (
+      // Queue file deletion if resume URL changed or removed (non-blocking, outside transaction)
+      // Delete if:
+      // 1. Old resume exists AND new resume is different (replacement), OR
+      // 2. Old resume exists AND new resume is null/empty/undefined (removal)
+      const newResumeUrl = dto.resumeUrl;
+      const resumeChanged =
         oldResumeUrl &&
-        dto.resumeUrl !== undefined &&
-        oldResumeUrl !== dto.resumeUrl
-      ) {
+        (newResumeUrl === undefined ||
+          newResumeUrl === null ||
+          newResumeUrl === "" ||
+          oldResumeUrl !== newResumeUrl);
+
+      if (resumeChanged) {
         this.deleteQueue
           .add(
             "delete-file",

@@ -75,9 +75,6 @@ export class UploadQueue implements OnModuleDestroy {
         },
       );
 
-      if (!job.id) {
-        throw new Error("Job ID is unexpectedly undefined");
-      }
       this.logger.debug(`Upload job ${job.id} queued for file: ${data.fileName}`);
       return job.id;
     } catch (error) {
@@ -106,7 +103,7 @@ export class UploadQueue implements OnModuleDestroy {
       const progress = job.progress;
 
       return {
-        id: job.id,
+        id: jobId,
         state,
         progress,
         fileName: job.data.fileName,

@@ -122,7 +122,10 @@ export class StorageController {
     }
 
     const targetFolder = folder || DEFAULT_FOLDER;
-    const userId = req?.user?.id || "unknown";
+    const userId = req?.user?.id;
+    if (!userId) {
+      throw new BadRequestException("User context is missing");
+    }
 
     // For avatars, process synchronously for immediate feedback
     // For other folders, use async queue for better scalability
@@ -294,7 +297,10 @@ export class StorageController {
     }
 
     const targetFolder = folder || "documents";
-    const userId = req?.user?.id || "unknown";
+    const userId = req?.user?.id;
+    if (!userId) {
+      throw new BadRequestException("User context is missing");
+    }
 
     // Queue document upload for asynchronous processing
     // This prevents blocking on large file uploads and enables better scalability

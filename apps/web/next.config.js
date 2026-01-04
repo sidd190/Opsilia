@@ -10,6 +10,33 @@ const nextConfig = {
     formats: ["image/webp", "image/avif"],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    remotePatterns: [
+      {
+        protocol: "http",
+        hostname: "localhost",
+        port: "9000",
+        pathname: "/opsilia/**",
+      },
+      {
+        protocol: "https",
+        hostname: "localhost",
+        port: "9000",
+        pathname: "/opsilia/**",
+      },
+      // Support production MinIO endpoints (configure via environment variables if needed)
+      ...(process.env.NEXT_PUBLIC_MINIO_ENDPOINT
+        ? [
+            {
+              protocol: process.env.NEXT_PUBLIC_MINIO_ENDPOINT.startsWith("https")
+                ? "https"
+                : "http",
+              hostname: new URL(process.env.NEXT_PUBLIC_MINIO_ENDPOINT).hostname,
+              port: new URL(process.env.NEXT_PUBLIC_MINIO_ENDPOINT).port || undefined,
+              pathname: "/opsilia/**",
+            },
+          ]
+        : []),
+    ],
   },
 
   // Compression

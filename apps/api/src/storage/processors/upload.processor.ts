@@ -68,12 +68,20 @@ export class UploadProcessor implements OnModuleInit, OnModuleDestroy {
 
           // Process upload based on folder type
           let url: string;
-          if (folder === "avatars") {
+          const normalizedFolder = folder?.toLowerCase().trim() || "";
+          const isDocumentMimeType = [
+            "application/pdf",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          ].includes(mimeType);
+
+          if (normalizedFolder === "avatars") {
             // Use optimized upload for avatars
             url = await this.storageService.uploadOptimizedAvatar(file, folder);
-          } else if (folder === "documents") {
+          } else if (normalizedFolder === "documents" || isDocumentMimeType) {
             // Use document upload for documents (includes PDF/DOC/DOCX validation)
-            url = await this.storageService.uploadDocument(file, folder);
+            // Also check mime type as fallback in case folder is incorrect
+            url = await this.storageService.uploadDocument(file, folder || "documents");
           } else {
             // Use regular upload for other folders (images, etc.)
             url = await this.storageService.uploadFile(file, folder);

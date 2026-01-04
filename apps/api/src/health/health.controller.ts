@@ -23,6 +23,18 @@ export class HealthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get database connection pool metrics (admin only)" })
   @ApiResponse({
+   status: 401,
+   description: "Unauthorized - Invalid or missing authentication token",
+ })
+  @ApiResponse({
+   status: 403,
+   description: "Forbidden - Requires ADMIN role",
+  })
+  @ApiResponse({
+    status: 404,
+    description: "Database connection pool metrics not available",
+  })
+  @ApiResponse({
     status: 200,
     description: "Connection pool metrics",
     schema: {
