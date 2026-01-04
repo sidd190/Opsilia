@@ -43,13 +43,15 @@ export class QueryParserService {
 
     // Check for project:username/project-name syntax
     const projectUserMatch = trimmedQuery.match(/^project:([^/]+)\/(.+)$/i);
-    if (projectUserMatch && projectUserMatch[1] && projectUserMatch[2]) {
+    const projectUsername = projectUserMatch?.[1]?.trim();
+    const projectName = projectUserMatch?.[2]?.trim();
+    if (projectUsername && projectName) {
       return {
         baseQuery: "",
         filters: {
           type: "project",
-          projectUsername: projectUserMatch[1].trim(),
-          projectName: projectUserMatch[2].trim(),
+          projectUsername,
+          projectName,
         },
       };
     }

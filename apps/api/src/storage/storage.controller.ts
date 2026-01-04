@@ -8,6 +8,8 @@ import {
   UploadedFiles,
   UseGuards,
   BadRequestException,
+  NotFoundException,
+  ForbiddenException,
   Body,
   Param,
   Query,
@@ -264,51 +266,52 @@ export class StorageController {
     },
   })
   @ApiResponse({
-    status: 201,
-    description: "Document uploaded successfully",
+    status: 202,
+    description: "Upload queued for processing",
     schema: {
       type: "object",
       properties: {
-        url: {
-          type: "string",
-          example:
-            "http://localhost:9000/opsilia/documents/1234567890-uuid.pdf",
-        },
-        fileName: {
-          type: "string",
-          example: "resume.pdf",
-        },
-        size: {
-          type: "number",
-          example: 1048576,
-          description: "File size in bytes",
-        },
-        mimetype: {
-          type: "string",
-          example: "application/pdf",
-        },
+        status: { type: "string", example: "queued" },
+        jobId: { type: "string", example: "123" },
+        message: { type: "string", example: "Upload queued for processing" },
+        fileName: { type: "string", example: "resume.pdf" },
+        size: { type: "number", example: 1048576 },
+        mimetype: { type: "string", example: "application/pdf" },
       },
     },
   })
   @ApiResponse({ status: 400, description: "Invalid file type or size" })
   @ApiResponse({ status: 401, description: "Unauthorized" })
-  @ApiResponse({ status: 408, description: "Request timeout - upload took longer than 30 seconds" })
+  @ApiResponse({ status: 408, description: "Request timeout - upload took longer than 60 seconds" })
   @ApiResponse({ status: 429, description: "Too many requests - rate limit exceeded (5 uploads per minute)" })
   async uploadDocument(
     @UploadedFile() file: Express.Multer.File,
     @Body("folder") folder?: string,
+    @Request() req?: any,
   ) {
     if (!file) {
       throw new BadRequestException("No file provided");
     }
 
-    const url = await this.storageService.uploadDocument(
-      file,
-      folder || "documents",
-    );
+    const targetFolder = folder || "documents";
+    const userId = req?.user?.id || "unknown";
 
+    // Queue document upload for asynchronous processing
+    // This prevents blocking on large file uploads and enables better scalability
+    const jobId = await this.uploadQueue.addUploadJob({
+      fileBuffer: file.buffer,
+      fileName: file.originalname,
+      mimeType: file.mimetype,
+      folder: targetFolder,
+      userId,
+      originalSize: file.size,
+    });
+
+    // Return immediately - processing happens in background
     return {
-      url,
+      status: "queued",
+      jobId,
+      message: "Upload queued for processing",
       fileName: file.originalname,
       size: file.size,
       mimetype: file.mimetype,
@@ -447,12 +450,14 @@ export class StorageController {
   @ApiResponse({ status: 401, description: "Unauthorized" })
   async queueFileDeletion(
     @Body("url") fileUrl: string,
-    @Body("userId") userId?: string,
+    @Request() req?: { user?: { id: string } },
   ) {
     if (!fileUrl) {
       throw new BadRequestException("File URL is required");
     }
 
+    const userId = req?.user?.id;
+    // TODO: Add authorization check to verify user owns this file
     await this.storageService.queueFileDeletion(fileUrl, userId);
     return { message: "File deletion queued successfully" };
   }
@@ -485,12 +490,23 @@ export class StorageController {
     },
   })
   @ApiResponse({ status: 404, description: "Job not found" })
+  @ApiResponse({ status: 403, description: "Forbidden - job belongs to another user" })
   @ApiResponse({ status: 401, description: "Unauthorized" })
-  async getUploadStatus(@Param("jobId") jobId: string) {
+  async getUploadStatus(
+    @Param("jobId") jobId: string,
+    @Request() req?: { user?: { id: string } },
+  ) {
     const status = await this.uploadQueue.getJobStatus(jobId);
     if (!status) {
-      throw new BadRequestException("Job not found");
+      throw new NotFoundException("Job not found");
     }
+
+    // Verify the requesting user owns this job
+    const userId = req?.user?.id;
+    if (status.userId && userId !== status.userId) {
+      throw new ForbiddenException("You can only access your own upload jobs");
+    }
+
     return status;
   }
 }

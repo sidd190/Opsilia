@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage, Button } from "@repo/ui";
 import { useAuth } from "@/contexts/auth-context";
 
-type ProfileSidebarProps = {
+export type ProfileSidebarProps = {
   name?: string;
   username?: string;
   pronouns?: string;

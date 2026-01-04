@@ -139,7 +139,13 @@ export class TypesenseService implements OnModuleInit {
         throw new Error("Schema mismatch - will recreate");
       }
     } catch (error: any) {
-      if (error.message?.includes("Schema mismatch") || error.status === 404) {
+      // Check for 404 or schema mismatch - both indicate collection doesn't exist
+      const isNotFound =
+        error.httpStatus === 404 ||
+        error.status === 404 ||
+        error.message?.includes("Schema mismatch");
+      
+      if (isNotFound) {
         this.logger.log(`Creating collection '${collectionName}'`);
         await this.client.collections().create(schema as any);
         this.logger.log(`Collection '${collectionName}' created successfully`);
@@ -230,6 +236,28 @@ export class TypesenseService implements OnModuleInit {
     );
   }
 
+  /**
+   * Generic method to ensure a collection exists before indexing
+   * This is a defensive check in case initialization failed silently
+   */
+  private async ensureCollectionExists(
+    collectionName: string,
+    createCollectionFn: () => Promise<void>,
+  ): Promise<void> {
+    try {
+      await this.client.collections(collectionName).retrieve();
+    } catch (error: any) {
+      if (error.httpStatus === 404 || error.status === 404) {
+        this.logger.warn(
+          `${collectionName} collection not found, attempting to create it`,
+        );
+        await createCollectionFn();
+      } else {
+        throw error;
+      }
+    }
+  }
+
   private async createJobsCollection() {
     await this.createCollectionIfNotExists(
       "jobs",
@@ -271,6 +299,7 @@ export class TypesenseService implements OnModuleInit {
       "publishedAt",
     );
   }
+
 
   private async createProjectsCollection() {
     await this.createCollectionIfNotExists(
@@ -319,6 +348,7 @@ export class TypesenseService implements OnModuleInit {
     );
   }
 
+
   async indexUser(user: {
     id: string;
     name?: string;
@@ -349,6 +379,11 @@ export class TypesenseService implements OnModuleInit {
     }
 
     try {
+      // Ensure collection exists before indexing (defensive check)
+      await this.ensureCollectionExists("users", () =>
+        this.createUsersCollection(),
+      );
+
       await this.client
         .collections("users")
         .documents()
@@ -404,6 +439,11 @@ export class TypesenseService implements OnModuleInit {
     createdAt: Date;
   }) {
     try {
+      // Ensure collection exists before indexing (defensive check)
+      await this.ensureCollectionExists("jobs", () =>
+        this.createJobsCollection(),
+      );
+
       await this.client
         .collections("jobs")
         .documents()
@@ -457,6 +497,11 @@ export class TypesenseService implements OnModuleInit {
     createdAt: Date;
   }) {
     try {
+      // Ensure collection exists before indexing (defensive check)
+      await this.ensureCollectionExists("projects", () =>
+        this.createProjectsCollection(),
+      );
+
       await this.client
         .collections("projects")
         .documents()

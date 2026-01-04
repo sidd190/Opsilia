@@ -737,17 +737,12 @@ export class SearchService implements OnModuleInit {
       // For pages 11-20, we approximate by taking items from different parts of the window
       // This is not perfect but provides reasonable results without fetching 1000+ items
       const windowSize = allResults.length;
-      // For pages 11-15, take items from the middle of the window
-      // For pages 16-20, take items from the end of the window
-      // This approximates deeper pagination without perfect global ranking
-      let startIndex: number;
-      if (page <= 15) {
-        // Middle of window
-        startIndex = Math.floor((windowSize - perPage) / 2);
-      } else {
-        // End of window (for pages 16-20)
-        startIndex = Math.max(0, windowSize - perPage);
-      }
+      // Linear progression through the window for pages 11-20
+      // Map page 11-20 to positions 0 through windowSize-perPage
+      const pageOffset = page - SearchService.APPROXIMATE_ORDERING_THRESHOLD - 1; // 0-9 for pages 11-20
+      const maxOffset = Math.max(0, windowSize - perPage);
+      const progressionRatio = pageOffset / (SearchService.MAX_PAGE - SearchService.APPROXIMATE_ORDERING_THRESHOLD);
+      const startIndex = Math.floor(progressionRatio * maxOffset);
       const endIndex = startIndex + perPage;
       paginatedResults = allResults.slice(startIndex, endIndex);
       this.logger.debug(

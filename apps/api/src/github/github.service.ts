@@ -108,11 +108,10 @@ export class GitHubService {
         },
       );
 
-      // Get all already imported repository IDs (by other users)
+      // Get all already imported repository IDs
       const importedRepos = await this.prisma.project.findMany({
         where: {
           githubId: { not: null },
-          userId: { not: userId }, // Only repos imported by other users
         },
         select: {
           githubId: true,
@@ -126,7 +125,7 @@ export class GitHubService {
       // Filter repos:
       // 1. Exclude private, forks, archived
       // 2. Exclude repos where user is a collaborator (not owner)
-      // 3. Exclude repos already imported by other users
+      // 3. Exclude repos already imported (by any user)
       const filteredRepos = allRepos
         .filter((repo) => {
           // Basic filters
@@ -139,7 +138,7 @@ export class GitHubService {
             return false;
           }
 
-          // Filter out repos already imported by other users
+          // Filter out repos already imported (by any user)
           if (importedRepoIds.has(String(repo.id))) {
             return false;
           }

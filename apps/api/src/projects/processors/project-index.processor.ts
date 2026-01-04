@@ -8,6 +8,7 @@ import {
 import { TypesenseService } from "../../typesense/typesense.service";
 import { PrismaService } from "../../database/prisma.service";
 import { PermanentJobError } from "../../common/errors/permanent-job.error";
+import { truncateUnicode } from "../../common/utils/string-truncate";
 
 @Injectable()
 export class ProjectIndexProcessor implements OnModuleInit, OnModuleDestroy {
@@ -25,6 +26,9 @@ export class ProjectIndexProcessor implements OnModuleInit, OnModuleDestroy {
       "project-index",
       async (job) => {
         const { projectId } = job.data;
+        if (!projectId || typeof projectId !== 'string') {
+          throw new PermanentJobError('Invalid job data: projectId is required and must be a string');
+        }
         const startTime = Date.now();
 
         this.logger.debug(`Processing project index job for project ${projectId}`);
@@ -56,9 +60,10 @@ export class ProjectIndexProcessor implements OnModuleInit, OnModuleDestroy {
             id: project.id,
             name: project.name,
             description: project.description || undefined,
-            // Limit README size to 5KB for better search performance
+            // Limit README size to 5000 Unicode characters for better search performance
+            // Using Unicode-aware truncation to prevent splitting multi-byte characters
             readme: project.readme
-              ? project.readme.substring(0, 5000).trim()
+              ? truncateUnicode(project.readme, 5000)
               : undefined,
             userId: project.userId,
             userName: project.user?.name || undefined,
@@ -128,9 +133,9 @@ export class ProjectIndexProcessor implements OnModuleInit, OnModuleDestroy {
     this.logger.log("Project index processor started");
   }
 
-  onModuleDestroy() {
+  async onModuleDestroy() {
     if (this.worker) {
-      this.worker.close();
+      await this.worker.close();
       this.logger.log("Project index processor stopped");
     }
   }

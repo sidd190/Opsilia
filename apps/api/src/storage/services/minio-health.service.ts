@@ -1,6 +1,8 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import * as Minio from "minio";
+import * as http from "http";
+import * as https from "https";
 
 export interface MinIOHealthStatus {
   healthy: boolean;
@@ -34,13 +36,16 @@ export class MinIOHealthService {
       this.configService.get<string>("MINIO_BUCKET_NAME") || "opsilia";
 
     try {
-      // Create temporary client for health check
+      // Create temporary client for health check with timeout configuration
       const healthClient = new Minio.Client({
         endPoint: endpoint,
         port,
         useSSL,
-        accessKey: this.configService.getOrThrow<string>("MINIO_ACCESS_KEY"),
-        secretKey: this.configService.getOrThrow<string>("MINIO_SECRET_KEY"),
+        accessKey: this.configService.getOrThrow<string>("MINIO_ROOT_USER"),
+        secretKey: this.configService.getOrThrow<string>("MINIO_ROOT_PASSWORD"),
+        transportAgent: useSSL
+          ? new https.Agent({ timeout: 5000 })
+          : new http.Agent({ timeout: 5000 }),
       });
 
       // Test connection by checking if bucket exists
@@ -86,13 +91,37 @@ export class MinIOHealthService {
 
     const nodes = nodesEnv.split(",").map((node) => node.trim());
     const useSSL = this.configService.get<string>("MINIO_USE_SSL") === "true";
-    const accessKey = this.configService.getOrThrow<string>("MINIO_ACCESS_KEY");
-    const secretKey = this.configService.getOrThrow<string>("MINIO_SECRET_KEY");
+    const accessKey = this.configService.getOrThrow<string>("MINIO_ROOT_USER");
+    const secretKey = this.configService.getOrThrow<string>("MINIO_ROOT_PASSWORD");
 
     const healthChecks = await Promise.allSettled(
       nodes.map(async (node) => {
         const [host, portStr] = node.split(":");
-        const port = parseInt(portStr || "9000", 10);
+        
+        if (!host || host.trim() === "") {
+          return {
+            healthy: false,
+            endpoint: "unknown",
+            port: 0,
+            bucketExists: false,
+            error: `Invalid node format: missing host in "${node}"`,
+            responseTime: 0,
+          } as MinIOHealthStatus;
+        }
+        
+        const port = portStr ? parseInt(portStr, 10) : 9000;
+        
+        if (isNaN(port) || port < 1 || port > 65535) {
+          return {
+            healthy: false,
+            endpoint: host,
+            port: 0,
+            bucketExists: false,
+            error: `Invalid port in node configuration: "${node}" (port must be between 1 and 65535)`,
+            responseTime: 0,
+          } as MinIOHealthStatus;
+        }
+        
         const startTime = Date.now();
 
         try {
@@ -102,6 +131,9 @@ export class MinIOHealthService {
             useSSL,
             accessKey,
             secretKey,
+            transportAgent: useSSL
+              ? new https.Agent({ timeout: 5000 })
+              : new http.Agent({ timeout: 5000 }),
           });
 
           // Test connection

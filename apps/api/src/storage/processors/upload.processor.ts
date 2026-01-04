@@ -58,7 +58,7 @@ export class UploadProcessor implements OnModuleInit, OnModuleDestroy {
             originalname: fileName,
             encoding: "7bit",
             mimetype: mimeType,
-            size: originalSize,
+            size: buffer.length,
             buffer: buffer,
             destination: "",
             filename: fileName,
@@ -71,28 +71,31 @@ export class UploadProcessor implements OnModuleInit, OnModuleDestroy {
           if (folder === "avatars") {
             // Use optimized upload for avatars
             url = await this.storageService.uploadOptimizedAvatar(file, folder);
+          } else if (folder === "documents") {
+            // Use document upload for documents (includes PDF/DOC/DOCX validation)
+            url = await this.storageService.uploadDocument(file, folder);
           } else {
-            // Use regular upload for other folders
+            // Use regular upload for other folders (images, etc.)
             url = await this.storageService.uploadFile(file, folder);
           }
 
           const duration = Date.now() - startTime;
-          const finalSize = fileBuffer.length;
-          const compressionRatio = originalSize > 0
-            ? ((1 - finalSize / originalSize) * 100).toFixed(1)
-            : "0";
+          const bufferSize = buffer.length;
 
+          // Note: Compression happens inside uploadOptimizedAvatar/uploadFile methods
+          // but the compressed size is not returned. We log the buffer size here,
+          // and the storage service logs actual compression for avatars.
           this.logger.log(
             `[PERF] Upload job ${job.id} completed in ${duration}ms: ` +
-              `Original: ${(originalSize / 1024).toFixed(1)}KB, ` +
-              `Final: ${(finalSize / 1024).toFixed(1)}KB (${compressionRatio}% reduction), ` +
+              `Input: ${(originalSize / 1024).toFixed(1)}KB, ` +
+              `Buffer: ${(bufferSize / 1024).toFixed(1)}KB, ` +
               `URL: ${url}`,
           );
 
           return {
             url,
             fileName,
-            size: finalSize,
+            size: bufferSize,
             mimetype: mimeType,
           };
         } catch (error: any) {

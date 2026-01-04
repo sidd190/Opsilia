@@ -124,9 +124,9 @@ export function SearchResultsClient({
     const params = new URLSearchParams();
     params.set("q", query);
 
-    // Determine the effective type: use updates.type if provided, otherwise preserve current
-    const effectiveType = updates.type ?? type;
-    params.set("type", effectiveType);
+    // Determine the new type: use updates.type if provided, otherwise preserve current effective type
+    const newType = updates.type ?? effectiveType;
+    params.set("type", newType);
 
     if (updates.page !== undefined) {
       if (updates.page === 1) {
@@ -140,6 +140,11 @@ export function SearchResultsClient({
     }
 
     router.push(`/search?${params.toString()}`, { scroll: false });
+  };
+
+  // Wrapper for SearchFilters onFilterChange - ensures type is always provided
+  const handleFilterChange = (updates: { type: "profiles" | "projects" }) => {
+    updateURL(updates);
   };
 
   const handlePageChange = (newPage: number) => {
@@ -384,7 +389,7 @@ export function SearchResultsClient({
                   type={effectiveType}
                   totalProfiles={totalProfiles}
                   totalProjects={totalProjects}
-                  onFilterChange={updateURL}
+                  onFilterChange={handleFilterChange}
                 />
               </div>
             </aside>

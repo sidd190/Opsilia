@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@repo/ui";
 import { type SearchResult } from "@/lib/api/search";
-import DOMPurify from "dompurify";
+import DOMPurify from "isomorphic-dompurify";
 
 interface ProjectSearchResultCardProps {
   result: SearchResult;
@@ -66,7 +66,7 @@ export function ProjectSearchResultCard({
                   <span className="text-muted-foreground">{username}/</span>
                   <Link
                     href={result.url}
-                    className="text-[#58a6ff] hover:text-blue-500 hover:underline transition-colors [&_mark]:hover:text-blue-500 [&_mark]:hover:underline"
+                    className="text-[#58a6ff] hover:text-blue-500 hover:underline transition-colors hover:[&_mark]:text-blue-500 hover:[&_mark]:underline"
                   >
                     {renderHighlightedText(projectNameHighlighted, projectName)}
                   </Link>
@@ -74,7 +74,7 @@ export function ProjectSearchResultCard({
               ) : (
                 <Link
                   href={result.url}
-                  className="text-[#58a6ff] hover:text-blue-500 hover:underline transition-colors [&_mark]:hover:text-blue-500 [&_mark]:hover:underline"
+                  className="text-[#58a6ff] hover:text-blue-500 hover:underline transition-colors hover:[&_mark]:text-blue-500 hover:[&_mark]:underline"
                 >
                   {renderHighlightedText(projectNameHighlighted, projectName)}
                 </Link>

@@ -1,9 +1,12 @@
-import { Controller, Get, HttpStatus, HttpException } from "@nestjs/common";
-import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
+import { Controller, Get, HttpStatus, HttpException, UseGuards } from "@nestjs/common";
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from "@nestjs/swagger";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { MinIOHealthService } from "../storage/services/minio-health.service";
 import { Public } from "../auth/decorators/public.decorator";
+import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { RolesGuard } from "../auth/guards/roles.guard";
+import { Roles } from "../auth/decorators/roles.decorator";
 
 @ApiTags("health")
 @Controller("health")
@@ -14,9 +17,11 @@ export class HealthController {
     private readonly minioHealth: MinIOHealthService,
   ) {}
 
-  @Public()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
   @Get("database/pool")
-  @ApiOperation({ summary: "Get database connection pool metrics" })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get database connection pool metrics (admin only)" })
   @ApiResponse({
     status: 200,
     description: "Connection pool metrics",

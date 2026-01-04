@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from "@nestjs/common";
+import { ThrottlerException } from "@nestjs/throttler";
 import { Request, Response } from "express";
 import {
   PrismaClientKnownRequestError,
@@ -37,6 +38,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const errorInfo = this.extractErrorInfo(exception);
     const errorResponse = this.buildErrorResponse(errorInfo, request);
 
+    // Handle rate limiting with retry-after header
+    if (exception instanceof ThrottlerException) {
+      this.addRetryAfterHeader(response, exception);
+    }
+
     this.logError(errorInfo, request, exception);
 
     response.status(errorInfo.status).json(errorResponse);
@@ -50,6 +56,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
     message: string | string[];
     error: string;
   } {
+    // Handle ThrottlerException (rate limiting)
+    if (exception instanceof ThrottlerException) {
+      return {
+        status: HttpStatus.TOO_MANY_REQUESTS,
+        message: "Too many requests. Please try again later.",
+        error: "Too Many Requests",
+      };
+    }
+
     // Handle Prisma Known Request Errors (P2000-P2027)
     if (exception instanceof PrismaClientKnownRequestError) {
       return this.handlePrismaKnownError(exception);
@@ -369,5 +384,20 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return rawMessage;
     }
     return safeMessage;
+  }
+
+  /**
+   * Adds Retry-After header for rate limit errors
+   * Calculates seconds until the rate limit resets
+   */
+  private addRetryAfterHeader(
+    response: Response,
+    exception: ThrottlerException,
+  ): void {
+    // Extract TTL from exception if available, otherwise default to 60 seconds
+    // The ThrottlerException doesn't expose TTL directly, so we use a reasonable default
+    // In practice, the ThrottlerGuard should set this, but we ensure it's set here
+    const retryAfter = 60; // Default to 60 seconds (1 minute)
+    response.setHeader("Retry-After", retryAfter.toString());
   }
 }

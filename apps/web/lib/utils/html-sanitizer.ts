@@ -3,7 +3,7 @@
  * Uses DOMPurify to sanitize HTML before rendering with dangerouslySetInnerHTML
  */
 
-import DOMPurify from "dompurify";
+import DOMPurify from "isomorphic-dompurify";
 
 /**
  * Configuration for DOMPurify to only allow <mark> tags

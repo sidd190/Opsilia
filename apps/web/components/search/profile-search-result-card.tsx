@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@repo/ui";
 import { type SearchResult } from "@/lib/api/search";
-import DOMPurify from "dompurify";
+import DOMPurify from "isomorphic-dompurify";
 
 interface ProfileSearchResultCardProps {
   result: SearchResult;
@@ -63,14 +63,14 @@ export function ProfileSearchResultCard({
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <Link
               href={result.url}
-              className="text-base font-semibold text-foreground leading-tight hover:text-blue-500 hover:underline transition-colors [&_mark]:hover:text-blue-500 [&_mark]:hover:underline"
+              className="text-base font-semibold text-foreground leading-tight hover:text-blue-500 hover:underline transition-colors hover:[&_mark]:text-blue-500 hover:[&_mark]:underline"
             >
               {renderHighlightedText(nameHighlighted, name)}
             </Link>
             {username && (
               <Link
                 href={result.url}
-                className="text-sm text-muted-foreground hover:text-blue-500 hover:underline transition-colors [&_mark]:hover:text-blue-500 [&_mark]:hover:underline"
+                className="text-sm text-muted-foreground hover:text-blue-500 hover:underline transition-colors hover:[&_mark]:text-blue-500 hover:[&_mark]:underline"
               >
                 {renderHighlightedText(usernameHighlighted, `@${username}`)}
               </Link>

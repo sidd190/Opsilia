@@ -104,6 +104,25 @@ export class PrismaService
    * Note: Prisma doesn't expose direct pool metrics, but we can track query performance
    */
   async getConnectionPoolMetrics() {
+    // Test read replica independently so its status is accurate regardless of primary status
+    let replicaMetrics = null;
+    if (this.readReplica) {
+      const replicaStartTime = Date.now();
+      try {
+        await this.readReplica.$queryRaw`SELECT 1`;
+        replicaMetrics = {
+          connected: true,
+          responseTime: `${Date.now() - replicaStartTime}ms`,
+        };
+      } catch (replicaError) {
+        replicaMetrics = {
+          connected: false,
+          error: replicaError instanceof Error ? replicaError.message : String(replicaError),
+        };
+      }
+    }
+
+    // Test primary connection
     const startTime = Date.now();
     try {
       // Simple query to test connection
@@ -115,12 +134,7 @@ export class PrismaService
           connected: true,
           responseTime: `${responseTime}ms`,
         },
-        readReplica: this.readReplica
-          ? {
-              connected: true,
-              responseTime: "N/A", // Would need separate test
-            }
-          : null,
+        readReplica: replicaMetrics,
       };
     } catch (error) {
       return {
@@ -128,7 +142,7 @@ export class PrismaService
           connected: false,
           error: error instanceof Error ? error.message : String(error),
         },
-        readReplica: null,
+        readReplica: replicaMetrics,
       };
     }
   }

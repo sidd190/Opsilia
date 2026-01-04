@@ -56,8 +56,8 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
       endPoint: this.endpoint,
       port: parseInt(this.port, 10),
       useSSL,
-      accessKey: this.configService.getOrThrow<string>("MINIO_ACCESS_KEY"),
-      secretKey: this.configService.getOrThrow<string>("MINIO_SECRET_KEY"),
+      accessKey: this.configService.getOrThrow<string>("MINIO_ROOT_USER"),
+      secretKey: this.configService.getOrThrow<string>("MINIO_ROOT_PASSWORD"),
       // Enable path-style addressing for distributed MinIO
       pathStyle: true,
     });

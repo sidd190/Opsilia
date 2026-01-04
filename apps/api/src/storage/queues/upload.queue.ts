@@ -11,6 +11,19 @@ export interface UploadJobData {
   originalSize: number;
 }
 
+export interface UploadJobStatus {
+  id: string;
+  state: string;
+  progress: number | object | string | boolean;
+  fileName: string;
+  mimeType: string;
+  folder: string;
+  userId: string;
+  originalSize: number;
+  result?: any;
+  failedReason?: string;
+}
+
 @Injectable()
 export class UploadQueue implements OnModuleDestroy {
   private readonly logger = new Logger(UploadQueue.name);
@@ -62,8 +75,11 @@ export class UploadQueue implements OnModuleDestroy {
         },
       );
 
+      if (!job.id) {
+        throw new Error("Job ID is unexpectedly undefined");
+      }
       this.logger.debug(`Upload job ${job.id} queued for file: ${data.fileName}`);
-      return job.id!;
+      return job.id;
     } catch (error) {
       this.logger.error(
         `Failed to queue upload job: ${error instanceof Error ? error.message : String(error)}`,
@@ -75,11 +91,15 @@ export class UploadQueue implements OnModuleDestroy {
   /**
    * Get job status
    */
-  async getJobStatus(jobId: string) {
+  async getJobStatus(jobId: string): Promise<UploadJobStatus | null> {
     try {
       const job = await this.queue.getJob(jobId);
       if (!job) {
         return null;
+      }
+
+      if (!job.id) {
+        throw new Error("Job ID is unexpectedly undefined");
       }
 
       const state = await job.getState();
@@ -89,7 +109,11 @@ export class UploadQueue implements OnModuleDestroy {
         id: job.id,
         state,
         progress,
-        data: job.data,
+        fileName: job.data.fileName,
+        mimeType: job.data.mimeType,
+        folder: job.data.folder,
+        userId: job.data.userId,
+        originalSize: job.data.originalSize,
         result: job.returnvalue,
         failedReason: job.failedReason,
       };

@@ -638,6 +638,14 @@ export class ProjectsService implements OnModuleDestroy {
       await this.invalidateUserProjectsCache(userId);
     }
 
+    // Emit event for search cache invalidation (non-blocking, decoupled)
+    // This ensures consistency with create() method and allows event listeners
+    // to handle cache invalidation and other event-driven logic
+    this.eventEmitter.emit(
+      "project.created",
+      new ProjectCreatedEvent(project.id, userId),
+    );
+
     return project;
   }
 

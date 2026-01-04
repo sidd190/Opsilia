@@ -71,7 +71,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # MinIO Distributed Cluster - 4 nodes with erasure coding (EC:4)
+  # MinIO Distributed Cluster - 4 nodes with erasure coding (EC:2, 2 data + 2 parity)
   # This provides high availability and fault tolerance
   minio1:
     image: minio/minio:latest
@@ -80,8 +80,8 @@ services:
     restart: unless-stopped
     command: server http://minio{1...4}/data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-opsilia}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-opsilia_minio_dev_password}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-opsilia}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-opsilia_minio_dev_password}
     volumes:
       - minio1-data:/data
     networks:
@@ -100,8 +100,8 @@ services:
     restart: unless-stopped
     command: server http://minio{1...4}/data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-opsilia}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-opsilia_minio_dev_password}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-opsilia}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-opsilia_minio_dev_password}
     volumes:
       - minio2-data:/data
     networks:
@@ -120,8 +120,8 @@ services:
     restart: unless-stopped
     command: server http://minio{1...4}/data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-opsilia}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-opsilia_minio_dev_password}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-opsilia}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-opsilia_minio_dev_password}
     volumes:
       - minio3-data:/data
     networks:
@@ -140,8 +140,8 @@ services:
     restart: unless-stopped
     command: server http://minio{1...4}/data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-opsilia}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-opsilia_minio_dev_password}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-opsilia}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-opsilia_minio_dev_password}
     volumes:
       - minio4-data:/data
     networks:

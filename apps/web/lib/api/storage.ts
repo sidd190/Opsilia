@@ -21,7 +21,7 @@ export interface MultipleUploadResponse {
 const uploadClient = axios.create({
   baseURL: API_URL,
   withCredentials: true,
-  timeout: 35000, // 35 seconds (slightly longer than server timeout to handle network delays)
+  timeout: 65000, // 65 seconds (slightly longer than server timeout of 60s for documents to handle network delays)
 });
 
 // Add auth token interceptor

@@ -98,7 +98,20 @@ export function SearchModal({
         
         // For profile:username, redirect directly to profile page
         if (parsed.filters.type === "profile" && parsed.filters.username) {
-          router.push(`/${parsed.filters.username}`);
+          // Validate username doesn't contain path traversal or other dangerous characters
+          const username = parsed.filters.username;
+          if (
+            username.includes("..") ||
+            username.includes("/") ||
+            username.includes("\\") ||
+            username.includes("?") ||
+            username.includes("#") ||
+            username.includes("%")
+          ) {
+            console.error("Invalid username format:", username);
+            return;
+          }
+          router.push(`/${username}`);
           onClose();
           return;
         }
@@ -120,7 +133,14 @@ export function SearchModal({
             // If we found exactly one result, redirect directly
             if (result.results.length === 1 && result.results[0]?.url) {
               const url = result.results[0].url;
-              if (url?.startsWith("/") && !url.startsWith("//")) {
+              // Validate URL is safe: must be a relative path, not external, and not contain path traversal
+              if (
+                url?.startsWith("/") &&
+                !url.startsWith("//") &&
+                !url.includes("..") &&
+                !url.startsWith("http://") &&
+                !url.startsWith("https://")
+              ) {
                 router.push(url);
                 onClose();
                 return;
@@ -292,17 +312,19 @@ export function SearchModal({
               </svg>
               <div className="relative">
                 {(() => {
+                  // Improved regex to handle edge cases: profile: or project: without value, malformed syntax
                   const match = searchQuery.match(/^(profile:|project:)(.*)$/i);
                   const qualifier = match?.[1] || "";
                   const value = match?.[2] || "";
-                  const hasSyntax = !!match && value.length > 0;
+                  // Only show syntax highlighting if we have both qualifier and a non-empty value
+                  const hasSyntax = !!match && qualifier && value.trim().length > 0;
                   
                   return (
                     <>
                       <input
                         ref={inputRef}
                         type="text"
-                        placeholder=""
+                        placeholder="Search profiles and projects..."
                         value={searchQuery}
                         onChange={(e) => {
                           onSearchChange(e.target.value);
@@ -313,18 +335,34 @@ export function SearchModal({
                             setShowRecentSearches(true);
                           }
                         }}
+                        aria-label="Search profiles and projects"
+                        aria-describedby={hasSyntax ? "search-syntax-hint" : undefined}
+                        // Keep text visible for accessibility - screen readers and copy-paste need the actual value
+                        // Use text-transparent only for visual overlay, but ensure caret is visible
                         className={`w-full pl-10 pr-4 py-3 bg-background border border-border rounded-md placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#00AA00] focus:border-[#00AA00] ${
-                          hasSyntax ? 'text-transparent caret-white' : 'text-foreground'
+                          hasSyntax 
+                            ? 'text-transparent caret-foreground' 
+                            : 'text-foreground'
                         }`}
                         autoFocus
                         autoComplete="off"
                         spellCheck={false}
                       />
                       {hasSyntax && (
-                        <div className="absolute inset-0 flex items-center pl-10 pr-4 py-3 pointer-events-none">
+                        <>
+                          <div 
+                            className="absolute inset-0 flex items-center pl-10 pr-4 py-3 pointer-events-none"
+                            aria-hidden="true"
+                            id="search-syntax-hint"
+                          >
                           <span className="text-foreground">{qualifier}</span>
                           <span className="text-[#00AA00]">{value}</span>
                         </div>
+                          {/* Screen reader announcement for syntax highlighting context */}
+                          <span className="sr-only" aria-live="polite">
+                            Search syntax detected: {qualifier} {value}
+                          </span>
+                        </>
                       )}
                     </>
                   );

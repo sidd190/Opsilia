@@ -1,16 +1,18 @@
 version: '3.8'
 
 services:
-  # MinIO Distributed Cluster - 4 nodes with erasure coding (EC:4)
+  # MinIO Distributed Cluster - 4 nodes with erasure coding (EC:2, 2 data + 2 parity)
   # This provides high availability and fault tolerance
+  # SECURITY: Credentials are required - set MINIO_ROOT_USER and MINIO_ROOT_PASSWORD in your environment
+  # The API also requires MINIO_ACCESS_KEY and MINIO_SECRET_KEY (should match root credentials)
   minio1:
     image: minio/minio:latest
     container_name: minio1
     hostname: minio1
     command: server http://minio{1...4}/data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER must be set}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set}
     volumes:
       - minio1-data:/data
     networks:
@@ -28,8 +30,8 @@ services:
     hostname: minio2
     command: server http://minio{1...4}/data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER must be set}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set}
     volumes:
       - minio2-data:/data
     networks:
@@ -47,8 +49,8 @@ services:
     hostname: minio3
     command: server http://minio{1...4}/data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER must be set}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set}
     volumes:
       - minio3-data:/data
     networks:
@@ -66,8 +68,8 @@ services:
     hostname: minio4
     command: server http://minio{1...4}/data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER must be set}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set}
     volumes:
       - minio4-data:/data
     networks:

@@ -163,7 +163,7 @@ export function useBulkImportFromGitHub() {
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: projectsKeys.lists() });
 
-      const count = result.summary?.successful ?? result.imported.length ?? 0;
+      const count = result.summary?.successful ?? result.imported?.length ?? 0;
 
       toast({
         title: "Success",
