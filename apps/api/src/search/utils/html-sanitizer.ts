@@ -22,16 +22,45 @@ export function sanitizeHighlightHtml(html: string): string {
   sanitized = sanitized.replace(/<mark[^>]*>/gi, "<mark>");
   sanitized = sanitized.replace(/<\/mark[^>]*>/gi, "</mark>");
 
-  // Remove any nested or malformed mark tags
-  // Count open/close tags to ensure balance
+  // Check for balance and nesting before processing
+  // Typesense should not generate nested mark tags, so we reject them for safety
   const openTags = (sanitized.match(/<mark>/gi) || []).length;
   const closeTags = (sanitized.match(/<\/mark>/gi) || []).length;
 
-  // If tags are unbalanced, remove all mark tags to be safe
-  if (openTags !== closeTags) {
-    // Unbalanced tags could indicate malicious content - remove all mark tags
-    sanitized = sanitized.replace(/<\/?mark>/gi, "");
+  // Check for nesting by tracking depth while scanning
+  let depth = 0;
+  let hasNesting = false;
+  let i = 0;
+  while (i < sanitized.length) {
+    if (sanitized.substring(i).match(/^<mark>/i)) {
+      depth++;
+      if (depth > 1) {
+        hasNesting = true;
+        break; // Early exit if nesting detected
+      }
+      i += 6; // "<mark>".length
+    } else if (sanitized.substring(i).match(/^<\/mark>/i)) {
+      depth--;
+      if (depth < 0) {
+        // Orphaned closing tag - indicates malformed structure
+        hasNesting = true;
+        break;
+      }
+      i += 7; // "</mark>".length
+    } else {
+      i++;
+    }
   }
+
+  // If tags are unbalanced or nested, remove all mark tags to be safe
+  // This prevents rendering issues and potential XSS from malformed HTML
+  if (openTags !== closeTags || hasNesting || depth !== 0) {
+    // Unbalanced or nested tags could indicate malicious or malformed content
+    sanitized = sanitized.replace(/<\/?mark>/gi, "");
+    return sanitized;
+  }
+
+  // Tags are balanced and non-nested - return as-is (already sanitized)
 
   return sanitized;
 }

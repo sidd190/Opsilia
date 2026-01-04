@@ -10,6 +10,7 @@ import { NotificationsCard } from "@/components/dashboard/notifications-card";
 import { SyncStatusBanner } from "@/components/dashboard/sync-status-banner";
 import { OAuthUpgradeBanner } from "@/components/dashboard/oauth-upgrade-banner";
 import { Card, CardContent } from "@repo/ui";
+import { TopLoadingBar } from "@/components/ui/top-loading-bar";
 
 // Connection Banner Component
 function ConnectionBanner({ syncStatus }: { syncStatus: any }) {
@@ -71,9 +72,11 @@ export default function DeveloperDashboard() {
 
   if (dashboardLoading || syncLoading) {
     return (
-      <div className="px-0 py-0">
-        <div className="w-full">
-          <div className="animate-pulse">
+      <>
+        <TopLoadingBar isLoading={dashboardLoading || syncLoading} />
+        <div className="px-0 py-0">
+          <div className="w-full">
+            <div className="animate-pulse">
             <div className="block lg:hidden px-4 py-4 space-y-4">
               <div className="h-24 lg:h-32 bg-muted rounded-lg"></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -120,6 +123,7 @@ export default function DeveloperDashboard() {
           </div>
         </div>
       </div>
+      </>
     );
   }
 
@@ -179,6 +183,7 @@ export default function DeveloperDashboard() {
 
   return (
     <>
+      <TopLoadingBar isLoading={false} />
       <div className="px-0 py-0">
         <div className="w-full">
           <div className="block lg:hidden px-4 py-4 space-y-4">

@@ -4,24 +4,22 @@ import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
-  searchAll,
   searchProfiles,
   searchProjects,
   type SearchResult,
 } from "@/lib/api/search";
-import { Button } from "@repo/ui";
+import { Button, Separator } from "@repo/ui";
 import { Skeleton } from "@repo/ui";
 import { TopLoadingBar } from "@/components/ui/top-loading-bar";
 import { SearchResultCard } from "./search-result-card";
 import { SearchFilters } from "./search-filters";
-import { PublicProfileSidebar } from "@/components/profile/public-profile-sidebar";
+import { ProfileSidebar } from "@/components/profile/profile-sidebar";
 import { parseQuery, isDirectLookup } from "@/lib/utils/query-parser";
 import { useAuth } from "@/contexts/auth-context";
-import { profileApi } from "@/lib/api/profile";
 
 interface SearchResultsClientProps {
   query: string;
-  type?: "profiles" | "projects";
+  type: "profiles" | "projects";
   page: number;
   perPage: number;
 }
@@ -36,56 +34,47 @@ export function SearchResultsClient({
   const searchParams = useSearchParams();
   const { user } = useAuth();
 
-  // Fetch current user's public profile for sidebar
-  const { data: userProfile } = useQuery({
-    queryKey: ["publicProfile", user?.username],
-    queryFn: () => {
-      if (!user?.username) return null;
-      return profileApi.getPublicProfileByUsername(user.username);
-    },
-    enabled: !!user?.username,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  });
+  // Determine effective type (auto-detect for direct lookups)
+  const parsed = parseQuery(query);
+  const effectiveType =
+    isDirectLookup(query) && parsed.filters.type === "project"
+      ? "projects"
+      : isDirectLookup(query) && parsed.filters.type === "profile"
+        ? "profiles"
+        : type;
 
-  // Fetch search results
+  // Ensure type parameter is always in URL and matches query type
+  useEffect(() => {
+    const currentType = searchParams.get("type");
+    if (!currentType || currentType !== effectiveType) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("type", effectiveType);
+      router.replace(`/search?${params.toString()}`, { scroll: false });
+    }
+  }, [searchParams, effectiveType, router]);
+
+  // Fetch search results based on effective type
   const {
     data: searchData,
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["search", query, type, page, perPage],
+    queryKey: ["search", effectiveType, query, page, perPage],
     queryFn: () =>
-      searchAll({
-        q: query,
-        type,
-        page,
-        per_page: perPage,
-      }),
-    staleTime: 30000, // 30 seconds
-  });
-
-  // Fetch separate counts for profiles and projects when type is "all"
-  const { data: profilesData } = useQuery({
-    queryKey: ["search", "profiles", query],
-    queryFn: () =>
-      searchProfiles({
-        q: query,
-        page: 1,
-        per_page: 1, // Just need the total count
-      }),
-    enabled: !type, // Only fetch when type is "all"
+      effectiveType === "profiles"
+        ? searchProfiles({ q: query, page, per_page: perPage })
+        : searchProjects({ q: query, page, per_page: perPage }),
     staleTime: 30000,
   });
 
-  const { data: projectsData } = useQuery({
-    queryKey: ["search", "projects", query],
+  // Fetch counts for the other type (for filter sidebar)
+  const otherType = effectiveType === "profiles" ? "projects" : "profiles";
+  const { data: otherTypeData } = useQuery({
+    queryKey: ["search", otherType, query],
     queryFn: () =>
-      searchProjects({
-        q: query,
-        page: 1,
-        per_page: 1, // Just need the total count
-      }),
-    enabled: !type, // Only fetch when type is "all"
+      otherType === "profiles"
+        ? searchProfiles({ q: query, page: 1, per_page: 1 })
+        : searchProjects({ q: query, page: 1, per_page: 1 }),
     staleTime: 30000,
   });
 
@@ -95,48 +84,49 @@ export function SearchResultsClient({
   const queryTime = searchData?.query_time_ms || 0;
 
   // Get counts for filter sidebar
-  const totalProfiles = type === "profiles" ? total : profilesData?.total || 0;
-  const totalProjects = type === "projects" ? total : projectsData?.total || 0;
-  const totalAll = !type ? total : 0;
+  const totalProfiles =
+    effectiveType === "profiles" ? total : otherTypeData?.total || 0;
+  const totalProjects =
+    effectiveType === "projects" ? total : otherTypeData?.total || 0;
 
-  // Check if this is a direct profile lookup (profile:username)
+  // Check if this is a direct lookup (profile:username or project:name/id)
   useEffect(() => {
-    if (isDirectLookup(query)) {
-      const parsed = parseQuery(query);
-      if (
-        parsed.filters.type === "profile" &&
-        parsed.filters.username &&
-        results.length === 1 &&
-        results[0]?.type === "profile"
-      ) {
-        // Redirect to profile page - validate URL to prevent open redirect vulnerability
-        const url = results[0].url;
-        // Only redirect to internal paths (relative paths starting with '/')
-        // This prevents open redirect attacks if the API ever returns external URLs
-        if (url && url.startsWith("/") && !url.startsWith("//")) {
+    if (isDirectLookup(query) && !isLoading && results.length === 1) {
+      const result = results[0];
+      if (!result) return;
+
+      const url = result.url;
+      if (url?.startsWith("/") && !url.startsWith("//")) {
+        if (
+          (parsed.filters.type === "profile" &&
+            parsed.filters.username &&
+            result.type === "profile") ||
+          (parsed.filters.type === "project" &&
+            parsed.filters.projectUsername &&
+            parsed.filters.projectName &&
+            result.type === "project")
+        ) {
           router.push(url);
-        } else {
-          console.warn(
-            `Invalid redirect URL detected: ${url}. Only internal paths are allowed.`,
-          );
         }
+      } else if (url) {
+        console.warn(
+          `Invalid redirect URL detected: ${url}. Only internal paths are allowed.`,
+        );
       }
     }
-  }, [query, results, router]);
+  }, [query, results, isLoading, router, parsed]);
 
   // Update URL when filters change (without page reload)
   const updateURL = (updates: {
-    type?: "profiles" | "projects" | null;
+    type?: "profiles" | "projects";
     page?: number;
   }) => {
     const params = new URLSearchParams();
     params.set("q", query);
 
     // Determine the effective type: use updates.type if provided, otherwise preserve current
-    const effectiveType = updates.type === null ? null : (updates.type ?? type);
-    if (effectiveType) {
-      params.set("type", effectiveType);
-    }
+    const effectiveType = updates.type ?? type;
+    params.set("type", effectiveType);
 
     if (updates.page !== undefined) {
       if (updates.page === 1) {
@@ -172,12 +162,9 @@ export function SearchResultsClient({
         <div className="container mx-auto px-4 py-6 max-w-7xl">
           <div className="flex gap-6">
             {/* Profile Sidebar - Left */}
-            {userProfile && (
+            {user && (
               <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0">
-                <PublicProfileSidebar
-                  profile={userProfile}
-                  showEditButton={false}
-                />
+                <ProfileSidebar showEditButton={false} />
               </aside>
             )}
 
@@ -185,15 +172,19 @@ export function SearchResultsClient({
             <main className="flex-1 min-w-0">
               {/* Header with count */}
               <div className="flex items-center justify-between mb-4">
-                <div className="text-sm text-muted-foreground">
+                <div>
                   {isLoading ? (
-                    <span>Searching...</span>
+                    <span className="text-sm text-muted-foreground">Searching...</span>
                   ) : error ? (
-                    <span>Error loading results</span>
+                    <span className="text-sm text-muted-foreground">Error loading results</span>
                   ) : (
                     <span>
-                      {formatResultCount(total)} result{total !== 1 ? "s" : ""}
-                      {queryTime > 0 && ` (${queryTime} ms)`}
+                      <span className="text-base text-white font-medium">
+                        {formatResultCount(total)} result{total !== 1 ? "s" : ""}
+                      </span>
+                      {queryTime > 0 && (
+                        <span className="text-sm text-muted-foreground"> ({queryTime} ms)</span>
+                      )}
                     </span>
                   )}
                 </div>
@@ -258,16 +249,16 @@ export function SearchResultsClient({
                   {totalPages > 1 && (
                     <div className="flex items-center justify-between pt-6 border-t border-border">
                       {/* Result count and page info */}
-                      <div className="text-sm text-muted-foreground">
-                        <span className="font-medium">
+                      <div>
+                        <span className="text-base text-white font-medium">
                           {formatResultCount(total)} result
                           {total !== 1 ? "s" : ""}
                         </span>
                         {queryTime > 0 && (
-                          <span className="ml-2">({queryTime} ms)</span>
+                          <span className="text-sm text-muted-foreground ml-2">({queryTime} ms)</span>
                         )}
-                        <span className="mx-2">•</span>
-                        <span>
+                        <span className="text-sm text-muted-foreground mx-2">•</span>
+                        <span className="text-sm text-muted-foreground">
                           Page {page} of {totalPages}
                         </span>
                       </div>
@@ -290,8 +281,6 @@ export function SearchResultsClient({
                           {(() => {
                             const pages: (number | string)[] = [];
                             const maxVisible = 7; // Show up to 7 page numbers
-                            let startPage = 1;
-                            let endPage = totalPages;
 
                             if (totalPages <= maxVisible) {
                               // Show all pages if total is less than max visible
@@ -384,15 +373,17 @@ export function SearchResultsClient({
               )}
             </main>
 
+            {/* Vertical Divider */}
+            <Separator orientation="vertical" className="h-auto mx-2" />
+
             {/* Filter Sidebar - Right */}
             <aside className="w-64 flex-shrink-0">
               <div className="sticky top-6">
                 <SearchFilters
                   query={query}
-                  type={type}
+                  type={effectiveType}
                   totalProfiles={totalProfiles}
                   totalProjects={totalProjects}
-                  totalAll={totalAll}
                   onFilterChange={updateURL}
                 />
               </div>

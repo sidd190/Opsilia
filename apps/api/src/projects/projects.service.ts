@@ -3,8 +3,10 @@ import {
   Logger,
   NotFoundException,
   ForbiddenException,
+  OnModuleDestroy,
 } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
+import { Queue } from "bullmq";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { TypesenseService } from "../typesense/typesense.service";
@@ -26,8 +28,9 @@ import {
 } from "./events/project.events";
 
 @Injectable()
-export class ProjectsService {
+export class ProjectsService implements OnModuleDestroy {
   private readonly logger = new Logger(ProjectsService.name);
+  private indexQueue: Queue;
   private readonly USER_SELECT = {
     id: true,
     name: true,
@@ -44,7 +47,24 @@ export class ProjectsService {
     private typesenseService: TypesenseService,
     private githubService: GitHubService,
     private eventEmitter: EventEmitter2,
-  ) {}
+  ) {
+    const redisConnection = {
+      host: process.env.REDIS_HOST || "localhost",
+      port: parseInt(process.env.REDIS_PORT || "6379"),
+      maxRetriesPerRequest: null,
+    };
+
+    // Initialize queue for project indexing
+    this.indexQueue = new Queue("project-index", {
+      connection: redisConnection,
+    });
+  }
+
+  async onModuleDestroy() {
+    if (this.indexQueue) {
+      await this.indexQueue.close();
+    }
+  }
 
   async create(userId: string, dto: CreateProjectDto) {
     const project = await this.prisma.project.create({
@@ -69,7 +89,8 @@ export class ProjectsService {
       },
     });
 
-    await this.indexProject(project);
+    // Queue indexing (non-blocking)
+    this.queueProjectIndex(project.id);
     await this.invalidateUserProjectsCache(userId);
 
     // Emit event for search cache invalidation (non-blocking, decoupled)
@@ -374,7 +395,8 @@ export class ProjectsService {
       },
     });
 
-    await this.indexProject(updatedProject);
+    // Queue indexing (non-blocking)
+    this.queueProjectIndex(updatedProject.id);
     await this.invalidateProjectCache(id);
     await this.invalidateUserProjectsCache(userId);
 
@@ -422,6 +444,147 @@ export class ProjectsService {
   }
 
   async importFromGitHub(userId: string, dto: ImportGitHubProjectDto) {
+    const project = await this.importFromGitHubInternal(userId, dto, {
+      invalidateCache: true,
+    });
+
+    this.logger.log(
+      `Project imported from GitHub: ${project.id} (repo: ${dto.owner}/${dto.repositoryName})`,
+    );
+    return project;
+  }
+
+  async importFromGitHubBulk(userId: string, dto: BulkImportGitHubProjectsDto) {
+    const { repositories } = dto;
+    const imported: Array<Awaited<ReturnType<typeof this.importFromGitHub>>> =
+      [];
+    const failed: Array<{ repositoryId: number; error: string }> = [];
+
+    // Pre-check for duplicates in batch to avoid unnecessary GitHub API calls
+    const githubIds = repositories.map((r) => String(r.repositoryId));
+    const existingProjects = await this.prisma.project.findMany({
+      where: {
+        githubId: { in: githubIds },
+      },
+      select: { githubId: true, userId: true },
+    });
+    const existingGithubIds = new Set(
+      existingProjects.map((p) => p.githubId),
+    );
+    const existingByUser = new Map<string, string>();
+    existingProjects.forEach((p) => {
+      existingByUser.set(p.githubId, p.userId);
+    });
+
+    // Filter out duplicates before processing
+    const reposToImport = repositories.filter((repo) => {
+      const githubId = String(repo.repositoryId);
+      if (existingGithubIds.has(githubId)) {
+        const existingUserId = existingByUser.get(githubId);
+        if (existingUserId === userId) {
+          failed.push({
+            repositoryId: repo.repositoryId,
+            error: "You have already imported this repository as a project",
+          });
+        } else {
+          failed.push({
+            repositoryId: repo.repositoryId,
+            error: "This repository has already been imported by another user",
+          });
+        }
+        return false;
+      }
+      return true;
+    });
+
+    if (reposToImport.length === 0) {
+      this.logger.warn(
+        `All ${repositories.length} repositories were duplicates, skipping import`,
+      );
+      return {
+        imported: [],
+        failed,
+        summary: {
+          total: repositories.length,
+          successful: 0,
+          failed: failed.length,
+        },
+      };
+    }
+
+    // Process imports with controlled concurrency to avoid overwhelming GitHub API
+    // and database connections. Process 5 repos at a time.
+    const CONCURRENCY_LIMIT = 5;
+    const startTime = Date.now();
+
+    for (let i = 0; i < reposToImport.length; i += CONCURRENCY_LIMIT) {
+      const batch = reposToImport.slice(i, i + CONCURRENCY_LIMIT);
+      const batchResults = await Promise.allSettled(
+        batch.map((repoDto) =>
+          this.importFromGitHubInternal(userId, repoDto, {
+            invalidateCache: false,
+            skipDuplicateCheck: true, // Already checked in batch
+          }),
+        ),
+      );
+
+      batchResults.forEach((result, batchIndex) => {
+        const repoDto = batch[batchIndex];
+        if (result.status === "fulfilled") {
+          imported.push(result.value);
+        } else {
+          this.logger.error(
+            `Failed to import repository ${repoDto.repositoryId}`,
+            result.reason,
+          );
+          failed.push({
+            repositoryId: repoDto.repositoryId,
+            error:
+              result.reason?.message || result.reason || "Unknown error",
+          });
+        }
+      });
+
+      // Log progress
+      const processed = i + batch.length;
+      this.logger.log(
+        `Bulk import progress: ${processed}/${reposToImport.length} repositories processed (${repositories.length} total requested, ${failed.length} duplicates/failed)`,
+      );
+    }
+
+    const duration = Date.now() - startTime;
+
+    // Batch cache invalidation at the end (instead of per-repo)
+    if (imported.length > 0) {
+      await this.invalidateUserProjectsCache(userId);
+    }
+
+    this.logger.log(
+      `Bulk import completed in ${duration}ms: ${imported.length} successful, ${failed.length} failed out of ${repositories.length} total`,
+    );
+
+    return {
+      imported,
+      failed,
+      summary: {
+        total: repositories.length,
+        successful: imported.length,
+        failed: failed.length,
+      },
+    };
+  }
+
+  /**
+   * Internal method to import a single repository (shared logic for single and bulk imports)
+   */
+  private async importFromGitHubInternal(
+    userId: string,
+    dto: ImportGitHubProjectDto,
+    options: {
+      invalidateCache?: boolean;
+      skipDuplicateCheck?: boolean;
+    } = {},
+  ) {
     const {
       repositoryId,
       repositoryName,
@@ -431,8 +594,12 @@ export class ProjectsService {
       importReadme = true,
     } = dto;
 
+    const { invalidateCache = false, skipDuplicateCheck = false } = options;
+
     const githubId = String(repositoryId);
-    await this.checkDuplicateImport(userId, githubId);
+    if (!skipDuplicateCheck) {
+      await this.checkDuplicateImport(userId, githubId);
+    }
 
     const repoDetails = await this.githubService.getRepoDetails(
       userId,
@@ -447,19 +614,12 @@ export class ProjectsService {
     }
 
     const readme = importReadme
-      ? await this.githubService.getRepoReadme(
-          userId,
-          owner,
-          repositoryName,
-          repoDetails.defaultBranch,
-        )
+      ? await this.githubService
+          .getRepoReadme(userId, owner, repositoryName, repoDetails.defaultBranch)
+          .catch(() => null)
       : null;
 
-    const languages = await this.githubService.getRepoLanguages(
-      userId,
-      owner,
-      repositoryName,
-    );
+    const languages = repoDetails.languages || [];
 
     const project = await this.createGitHubProject({
       userId,
@@ -471,46 +631,14 @@ export class ProjectsService {
       readme,
     });
 
-    await this.indexProject(project);
-    await this.invalidateUserProjectsCache(userId);
+    // Queue indexing (non-blocking - indexing happens in background)
+    this.queueProjectIndex(project.id);
 
-    this.logger.log(
-      `Project imported from GitHub: ${project.id} (repo: ${owner}/${repositoryName})`,
-    );
-    return project;
-  }
-
-  async importFromGitHubBulk(userId: string, dto: BulkImportGitHubProjectsDto) {
-    const { repositories } = dto;
-    const imported: Array<Awaited<ReturnType<typeof this.importFromGitHub>>> =
-      [];
-    const failed: Array<{ repositoryId: number; error: string }> = [];
-
-    for (const repoDto of repositories) {
-      try {
-        const project = await this.importFromGitHub(userId, repoDto);
-        imported.push(project);
-      } catch (error: any) {
-        this.logger.error(
-          `Failed to import repository ${repoDto.repositoryId}`,
-          error,
-        );
-        failed.push({
-          repositoryId: repoDto.repositoryId,
-          error: error.message || "Unknown error",
-        });
-      }
+    if (invalidateCache) {
+      await this.invalidateUserProjectsCache(userId);
     }
 
-    return {
-      imported,
-      failed,
-      summary: {
-        total: repositories.length,
-        successful: imported.length,
-        failed: failed.length,
-      },
-    };
+    return project;
   }
 
   private async checkDuplicateImport(userId: string, githubId: string) {
@@ -577,38 +705,31 @@ export class ProjectsService {
     });
   }
 
-  private async indexProject(project: any) {
-    try {
-      const user =
-        project.user ||
-        (await this.prisma.user.findUnique({
-          where: { id: project.userId },
-          select: { name: true },
-        }));
-
-      await this.typesenseService.indexProject({
-        id: project.id,
-        name: project.name,
-        description: project.description || undefined,
-        readme: project.readme || undefined, // README content for discoverability
-        userId: project.userId,
-        userName: user?.name || undefined,
-        url: project.url || undefined,
-        repoUrl: project.repoUrl || undefined,
-        languages: project.languages || [],
-        technologies: project.technologies || [],
-        stars: project.stars || 0,
-        forks: project.forks || 0,
-        sourceType: project.sourceType,
-        complexityScore: project.complexityScore || undefined,
-        qualityScore: project.qualityScore || undefined,
-        status: project.status,
-        featured: project.featured,
-        createdAt: project.createdAt,
+  /**
+   * Queue a project for indexing in Typesense (non-blocking).
+   * Errors are logged but not thrown to avoid breaking the calling flow.
+   */
+  private queueProjectIndex(projectId: string): void {
+    this.indexQueue
+      .add(
+        "index-project",
+        { projectId },
+        {
+          attempts: 3,
+          backoff: {
+            type: "exponential",
+            delay: 2000,
+          },
+          removeOnComplete: 10, // Keep last 10 completed jobs
+          removeOnFail: 5, // Keep last 5 failed jobs
+        },
+      )
+      .catch((error: any) => {
+        this.logger.error(
+          `Failed to queue project index for ${projectId}: ${error.message}`,
+        );
+        // Don't throw - indexing failure shouldn't break project operations
       });
-    } catch (error) {
-      this.logger.error(`Failed to index project ${project.id}`, error);
-    }
   }
 
   private async invalidateProjectCache(projectId: string) {

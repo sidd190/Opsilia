@@ -37,7 +37,9 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    if (isDevelopment) {
+    // Don't log 404 errors in development - they're often expected (e.g., after deletion)
+    // Only log if it's not a 404 or if it's a server error
+    if (isDevelopment && error.response?.status !== 404) {
       logError("API Error", error, {
         url: error.config?.url,
         method: error.config?.method,

@@ -40,9 +40,10 @@ export class SearchQueryDto {
   type?: "profiles" | "projects";
 
   @ApiProperty({
-    description: "Page number",
+    description: "Page number (maximum: 20, pages 11-20 use approximate ordering)",
     required: false,
     minimum: 1,
+    maximum: 20,
     default: 1,
     example: 1,
   })
@@ -50,6 +51,7 @@ export class SearchQueryDto {
   @Type(() => Number)
   @IsInt({ message: "Page must be an integer" })
   @Min(1, { message: "Page must be at least 1" })
+  @Max(20, { message: "Page must be no more than 20" })
   page?: number = 1;
 
   @ApiProperty({

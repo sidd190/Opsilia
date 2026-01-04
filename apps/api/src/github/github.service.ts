@@ -68,7 +68,7 @@ export class GitHubService {
   }
 
   /**
-   * Get user's GitHub repositories (filtered: exclude forks, archived, private)
+   * Get user's GitHub repositories (filtered: exclude forks, archived, private, already imported, collaborator repos)
    */
   async getUserRepos(
     userId: string,
@@ -94,6 +94,10 @@ export class GitHubService {
     try {
       const octokit = this.getOctokitClient(token);
 
+      // Get user's GitHub username to filter out collaborator repos
+      const { data: userData } = await octokit.users.getAuthenticated();
+      const userGitHubUsername = userData.login;
+
       // Fetch all repos for accurate client-side filtering and pagination
       const allRepos = await octokit.paginate(
         octokit.repos.listForAuthenticatedUser,
@@ -104,8 +108,44 @@ export class GitHubService {
         },
       );
 
+      // Get all already imported repository IDs (by other users)
+      const importedRepos = await this.prisma.project.findMany({
+        where: {
+          githubId: { not: null },
+          userId: { not: userId }, // Only repos imported by other users
+        },
+        select: {
+          githubId: true,
+        },
+      });
+
+      const importedRepoIds = new Set(
+        importedRepos.map((p) => p.githubId).filter(Boolean),
+      );
+
+      // Filter repos:
+      // 1. Exclude private, forks, archived
+      // 2. Exclude repos where user is a collaborator (not owner)
+      // 3. Exclude repos already imported by other users
       const filteredRepos = allRepos
-        .filter((repo) => !repo.private && !repo.fork && !repo.archived)
+        .filter((repo) => {
+          // Basic filters
+          if (repo.private || repo.fork || repo.archived) {
+            return false;
+          }
+
+          // Filter out collaborator repos (user is not the owner)
+          if (repo.owner.login !== userGitHubUsername) {
+            return false;
+          }
+
+          // Filter out repos already imported by other users
+          if (importedRepoIds.has(String(repo.id))) {
+            return false;
+          }
+
+          return true;
+        })
         .map((repo) => this.transformRepo(repo));
 
       const total = filteredRepos.length;

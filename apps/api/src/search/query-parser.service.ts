@@ -5,8 +5,8 @@ export interface ParsedQuery {
   filters: {
     type?: "profile" | "project" | "all";
     username?: string; // For profile:username queries
-    projectName?: string; // For project:name queries
-    projectId?: string; // For project:id queries
+    projectUsername?: string; // For project:username/project-name queries
+    projectName?: string; // For project:username/project-name queries
   };
 }
 
@@ -16,8 +16,7 @@ export class QueryParserService {
    * Parse search query to extract qualifiers and base query
    * Supports:
    * - profile:username - Direct profile lookup by Opsilia username
-   * - project:name - Project search by name
-   * - project:id - Project search by ID
+   * - project:username/project-name - Direct project lookup by username and project name
    * - Normal text - Matches both profiles (name/username) and projects (name)
    */
   parse(query: string): ParsedQuery {
@@ -42,26 +41,15 @@ export class QueryParserService {
       };
     }
 
-    // Check for project:id syntax (MUST come before project:name to avoid regex precedence issue)
-    const projectIdMatch = trimmedQuery.match(/^project:id:(\S+)$/i);
-    if (projectIdMatch) {
+    // Check for project:username/project-name syntax
+    const projectUserMatch = trimmedQuery.match(/^project:([^/]+)\/(.+)$/i);
+    if (projectUserMatch && projectUserMatch[1] && projectUserMatch[2]) {
       return {
         baseQuery: "",
         filters: {
           type: "project",
-          projectId: projectIdMatch[1].trim(),
-        },
-      };
-    }
-
-    // Check for project:name syntax
-    const projectNameMatch = trimmedQuery.match(/^project:(\S+)$/i);
-    if (projectNameMatch) {
-      return {
-        baseQuery: "",
-        filters: {
-          type: "project",
-          projectName: projectNameMatch[1].trim(),
+          projectUsername: projectUserMatch[1].trim(),
+          projectName: projectUserMatch[2].trim(),
         },
       };
     }
@@ -76,14 +64,15 @@ export class QueryParserService {
   }
 
   /**
-   * Check if query is a direct lookup (profile:username, project:name, project:id)
+   * Check if query is a direct lookup (profile:username, project:username/name)
    */
   isDirectLookup(query: string): boolean {
     const parsed = this.parse(query);
     return (
       (parsed.filters.type === "profile" && !!parsed.filters.username) ||
       (parsed.filters.type === "project" &&
-        (!!parsed.filters.projectName || !!parsed.filters.projectId))
+        !!parsed.filters.projectUsername &&
+        !!parsed.filters.projectName)
     );
   }
 }

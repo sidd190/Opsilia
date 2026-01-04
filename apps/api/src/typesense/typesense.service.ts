@@ -186,6 +186,7 @@ export class TypesenseService implements OnModuleInit {
             type: "string",
             index: false,
           }, // Stored but NOT indexed/searchable to prevent email exposure in search results (privacy protection)
+          { name: "avatar", type: "string", optional: true, index: false }, // Avatar URL (stored but not searchable)
           { name: "role", type: "string", facet: true },
           { name: "bio", type: "string", optional: true },
           { name: "location", type: "string", optional: true, facet: true },
@@ -285,6 +286,7 @@ export class TypesenseService implements OnModuleInit {
           // Owner
           { name: "userId", type: "string" },
           { name: "userName", type: "string", optional: true },
+          { name: "userAvatar", type: "string", optional: true, index: false }, // Project owner's avatar URL
 
           // Links
           { name: "url", type: "string", optional: true },
@@ -323,6 +325,7 @@ export class TypesenseService implements OnModuleInit {
     username?: string; // Opsilia username (required for public profiles)
     email: string;
     role: string;
+    avatar?: string; // Avatar URL
     bio?: string;
     location?: string;
     skills?: string[];
@@ -354,6 +357,7 @@ export class TypesenseService implements OnModuleInit {
           name: user.name || "",
           username: user.username || "", // Opsilia username for search
           email: user.email,
+          avatar: user.avatar || "", // Avatar URL
           role: user.role,
           bio: user.bio || "",
           location: user.location || "",
@@ -438,6 +442,7 @@ export class TypesenseService implements OnModuleInit {
     readme?: string; // README content for discoverability
     userId: string;
     userName?: string;
+    userAvatar?: string; // Project owner's avatar URL
     url?: string;
     repoUrl?: string;
     languages: string[];
@@ -462,6 +467,7 @@ export class TypesenseService implements OnModuleInit {
           readme: project.readme || "", // README content for search
           userId: project.userId,
           userName: project.userName || "",
+          userAvatar: project.userAvatar || "",
           url: project.url || "",
           repoUrl: project.repoUrl || "",
           languages: project.languages,

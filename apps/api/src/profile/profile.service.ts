@@ -78,9 +78,10 @@ export class ProfileService implements OnModuleDestroy {
 
     this.logger.debug(`Cache miss: profile ${userId}`);
 
-    // Fetch from database
+    // Fetch from database (use read replica if available)
     const dbStartTime = Date.now();
-    const profile = await this.prisma.developerProfile.findUnique({
+    const readClient = this.prisma.getReadReplica();
+    const profile = await readClient.developerProfile.findUnique({
       where: { userId },
       include: {
         user: {
@@ -178,6 +179,10 @@ export class ProfileService implements OnModuleDestroy {
     const startTime = Date.now();
 
     try {
+      // Fast path: Avatar-only updates don't need developer profile data
+      const isAvatarOnlyUpdate =
+        Object.keys(dto).length === 1 && dto.avatar !== undefined;
+
       // Use transaction to ensure atomicity (all or nothing)
       const result = await this.prisma.$transaction(
         async (tx) => {
@@ -187,20 +192,24 @@ export class ProfileService implements OnModuleDestroy {
           SELECT * FROM "User" WHERE id = ${userId} FOR UPDATE
         `;
 
-          // 2. Fetch user with profile (single query, optimized with select)
-          // After locking, fetch the current state - only fetch fields we need
+          // 2. Fetch user (optimized: skip developerProfile for avatar-only updates)
           const user = await tx.user.findUnique({
             where: { id: userId },
             select: {
               id: true,
               role: true,
               username: true,
-              developerProfile: {
-                select: {
-                  id: true,
-                  resume: true,
-                },
-              },
+              avatar: true,
+              ...(isAvatarOnlyUpdate
+                ? {}
+                : {
+                    developerProfile: {
+                      select: {
+                        id: true,
+                        resume: true,
+                      },
+                    },
+                  }),
             },
           });
 
@@ -212,9 +221,14 @@ export class ProfileService implements OnModuleDestroy {
             throw new BadRequestException("Only developers can have profiles");
           }
 
-          // 3. Track old resume URL for deletion if it changes
-          const oldResumeUrl = user.developerProfile?.resume || null;
+          // 3. Track old resume URL and avatar URL for deletion if they change
+          const oldResumeUrl =
+            !isAvatarOnlyUpdate && user.developerProfile
+              ? user.developerProfile.resume || null
+              : null;
           const newResumeUrl = dto.resumeUrl;
+          const oldAvatarUrl = user.avatar || null;
+          const newAvatarUrl = dto.avatar;
 
           // 4. Prepare update data
           const userUpdateData: any = {};
@@ -253,8 +267,9 @@ export class ProfileService implements OnModuleDestroy {
           if (dto.resumeUrl !== undefined)
             profileUpdateData.resume = dto.resumeUrl;
 
-          // 5. Lock developer profile row if it exists (to prevent concurrent updates)
-          if (user.developerProfile) {
+          // 5. Lock developer profile row if it exists and we're updating it
+          // Skip for avatar-only updates
+          if (!isAvatarOnlyUpdate && user.developerProfile) {
             await tx.$executeRaw`
             SELECT * FROM "DeveloperProfile" WHERE "userId" = ${userId} FOR UPDATE
           `;
@@ -262,15 +277,50 @@ export class ProfileService implements OnModuleDestroy {
 
           // 6. Update user (if needed)
           if (Object.keys(userUpdateData).length > 0) {
-            await tx.user.update({
-              where: { id: userId },
-              data: userUpdateData,
-            });
+            if (isAvatarOnlyUpdate) {
+              // Avatar-only update: use direct update for better performance
+              await tx.user.update({
+                where: { id: userId },
+                data: { avatar: userUpdateData.avatar },
+              });
+            } else {
+              // Multiple fields: use standard update
+              await tx.user.update({
+                where: { id: userId },
+                data: userUpdateData,
+              });
+            }
           }
 
           // 7. Update or create profile (if needed)
+          // Skip profile operations for avatar-only updates
           let profile;
-          if (user.developerProfile) {
+          if (isAvatarOnlyUpdate) {
+            // For avatar-only, fetch minimal profile data
+            profile = await tx.developerProfile.findUnique({
+              where: { userId },
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    avatar: true,
+                    bio: true,
+                    location: true,
+                    website: true,
+                    githubUsername: true,
+                    leetcodeUsername: true,
+                    twitter: true,
+                    linkedin: true,
+                    social3: true,
+                    social4: true,
+                    pronouns: true,
+                  },
+                },
+              },
+            });
+          } else if (user.developerProfile) {
             if (Object.keys(profileUpdateData).length > 0) {
               profile = await tx.developerProfile.update({
                 where: { userId },
@@ -365,7 +415,7 @@ export class ProfileService implements OnModuleDestroy {
           }
 
           // Return profile, username, and old resume URL for cache invalidation and file deletion
-          return { profile, username: user.username, oldResumeUrl };
+          return { profile, username: user.username, oldResumeUrl, oldAvatarUrl };
         },
         {
           isolationLevel: "ReadCommitted", // Prevent dirty reads
@@ -373,12 +423,53 @@ export class ProfileService implements OnModuleDestroy {
         },
       );
 
-      const { profile, username, oldResumeUrl } = result;
+      const { profile, username, oldResumeUrl, oldAvatarUrl } = result;
 
       const transactionDuration = Date.now() - startTime;
 
+      // Queue deletion of old avatar if it changed and is from our storage (non-blocking, outside transaction)
+      const newAvatarUrl = dto.avatar;
+      if (
+        oldAvatarUrl &&
+        newAvatarUrl &&
+        oldAvatarUrl !== newAvatarUrl &&
+        (oldAvatarUrl.includes("/opsilia/avatars/") ||
+          oldAvatarUrl.includes("localhost:9000") ||
+          oldAvatarUrl.includes("/avatars/"))
+      ) {
+        this.deleteQueue
+          .add(
+            "delete-file",
+            { url: oldAvatarUrl, userId },
+            {
+              attempts: 3,
+              backoff: {
+                type: "exponential",
+                delay: 2000,
+              },
+              removeOnComplete: {
+                age: 24 * 3600, // Keep completed jobs for 24 hours
+              },
+              removeOnFail: {
+                age: 7 * 24 * 3600, // Keep failed jobs for 7 days for debugging
+              },
+            },
+          )
+          .catch((error) => {
+            this.logger.warn(
+              `Failed to queue old avatar deletion for user ${userId}: ${error.message}`,
+            );
+            // Don't throw - deletion failure shouldn't break profile update
+          });
+      }
+
       // Queue file deletion if resume URL changed (non-blocking, outside transaction)
-      if (oldResumeUrl && dto.resumeUrl && oldResumeUrl !== dto.resumeUrl) {
+      // Only delete if a new resume URL is explicitly provided and it's different from the old one
+      if (
+        oldResumeUrl &&
+        dto.resumeUrl !== undefined &&
+        oldResumeUrl !== dto.resumeUrl
+      ) {
         this.deleteQueue
           .add(
             "delete-file",
@@ -676,6 +767,45 @@ export class ProfileService implements OnModuleDestroy {
     return profile;
   }
 
+  /**
+   * Queue a profile index job (public method for external services)
+   */
+  async queueProfileIndex(userId: string) {
+    // Get profile ID first
+    const profile = await this.prisma.developerProfile.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+
+    if (!profile) {
+      this.logger.debug(
+        `Skipping profile index queue for user ${userId} - no profile found`,
+      );
+      return;
+    }
+
+    // Queue indexing (non-blocking)
+    this.indexQueue
+      .add(
+        "index-profile",
+        { userId, profileId: profile.id },
+        {
+          attempts: 3,
+          backoff: {
+            type: "exponential",
+            delay: 2000,
+          },
+          removeOnComplete: 10,
+          removeOnFail: 5,
+        },
+      )
+      .catch((error) => {
+        this.logger.error(
+          `Failed to queue profile index for user ${userId}: ${error.message}`,
+        );
+      });
+  }
+
   private async indexProfile(userId: string, profile: any) {
     try {
       const user = await this.prisma.user.findUnique({
@@ -698,6 +828,7 @@ export class ProfileService implements OnModuleDestroy {
         username: user.username, // Opsilia username (required for public profiles)
         email: user.email,
         role: user.role,
+        avatar: user.avatar || undefined,
         bio: user.bio,
         location: user.location,
         skills: profile.skills || [],

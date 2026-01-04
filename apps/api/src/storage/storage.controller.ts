@@ -11,6 +11,8 @@ import {
   Body,
   Param,
   Query,
+  Request,
+  Logger,
 } from "@nestjs/common";
 import { FileInterceptor, FilesInterceptor } from "@nestjs/platform-express";
 import {
@@ -21,8 +23,11 @@ import {
   ApiConsumes,
   ApiBody,
 } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { StorageService } from "./storage.service";
+import { UploadTimeoutInterceptor } from "./interceptors/upload-timeout.interceptor";
+import { UploadQueue } from "./queues/upload.queue";
 
 const DEFAULT_FOLDER = "projects";
 
@@ -31,10 +36,16 @@ const DEFAULT_FOLDER = "projects";
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class StorageController {
-  constructor(private readonly storageService: StorageService) {}
+  private readonly logger = new Logger(StorageController.name);
+
+  constructor(
+    private readonly storageService: StorageService,
+    private readonly uploadQueue: UploadQueue,
+  ) {}
 
   @Post("image")
-  @UseInterceptors(FileInterceptor("file"))
+  @Throttle({ default: { limit: 10, ttl: 60000 } }) // 10 uploads per minute per user
+  @UseInterceptors(FileInterceptor("file"), UploadTimeoutInterceptor)
   @ApiOperation({ summary: "Upload a single image" })
   @ApiConsumes("multipart/form-data")
   @ApiBody({
@@ -82,21 +93,73 @@ export class StorageController {
   })
   @ApiResponse({ status: 400, description: "Invalid file type or size" })
   @ApiResponse({ status: 401, description: "Unauthorized" })
+  @ApiResponse({ status: 408, description: "Request timeout - upload took longer than 30 seconds" })
+  @ApiResponse({ status: 429, description: "Too many requests - rate limit exceeded (10 uploads per minute)" })
+  @ApiResponse({
+    status: 202,
+    description: "Upload queued for processing",
+    schema: {
+      type: "object",
+      properties: {
+        status: { type: "string", example: "queued" },
+        jobId: { type: "string", example: "123" },
+        message: { type: "string", example: "Upload queued for processing" },
+        fileName: { type: "string", example: "image.jpg" },
+        size: { type: "number", example: 1048576 },
+        mimetype: { type: "string", example: "image/jpeg" },
+      },
+    },
+  })
   async uploadImage(
     @UploadedFile() file: Express.Multer.File,
     @Body("folder") folder?: string,
+    @Request() req?: any,
   ) {
     if (!file) {
       throw new BadRequestException("No file provided");
     }
 
-    const url = await this.storageService.uploadFile(
-      file,
-      folder || DEFAULT_FOLDER,
-    );
+    const targetFolder = folder || DEFAULT_FOLDER;
+    const userId = req?.user?.id || "unknown";
 
+    // For avatars, process synchronously for immediate feedback
+    // For other folders, use async queue for better scalability
+    if (targetFolder === "avatars") {
+      try {
+        const url = await this.storageService.uploadOptimizedAvatar(
+          file,
+          targetFolder,
+        );
+
+        return {
+          url,
+          fileName: file.originalname,
+          size: file.size,
+          mimetype: file.mimetype,
+        };
+      } catch (error: any) {
+        this.logger.error(`Failed to upload avatar: ${error.message}`, error.stack);
+        throw new BadRequestException(
+          `Failed to upload avatar: ${error.message}`,
+        );
+      }
+    }
+
+    // For non-avatar uploads, use async queue
+    const jobId = await this.uploadQueue.addUploadJob({
+      fileBuffer: file.buffer,
+      fileName: file.originalname,
+      mimeType: file.mimetype,
+      folder: targetFolder,
+      userId,
+      originalSize: file.size,
+    });
+
+    // Return immediately - processing happens in background
     return {
-      url,
+      status: "queued",
+      jobId,
+      message: "Upload queued for processing",
       fileName: file.originalname,
       size: file.size,
       mimetype: file.mimetype,
@@ -104,7 +167,8 @@ export class StorageController {
   }
 
   @Post("images")
-  @UseInterceptors(FilesInterceptor("files", 5))
+  @Throttle({ default: { limit: 10, ttl: 60000 } }) // 10 uploads per minute per user
+  @UseInterceptors(FilesInterceptor("files", 5), UploadTimeoutInterceptor)
   @ApiOperation({ summary: "Upload multiple images (max 5)" })
   @ApiConsumes("multipart/form-data")
   @ApiBody({
@@ -156,6 +220,8 @@ export class StorageController {
     description: "Invalid file type, size, or too many files",
   })
   @ApiResponse({ status: 401, description: "Unauthorized" })
+  @ApiResponse({ status: 408, description: "Request timeout - upload took longer than 30 seconds" })
+  @ApiResponse({ status: 429, description: "Too many requests - rate limit exceeded (10 uploads per minute)" })
   async uploadImages(
     @UploadedFiles() files: Express.Multer.File[],
     @Body("folder") folder?: string,
@@ -176,7 +242,8 @@ export class StorageController {
   }
 
   @Post("document")
-  @UseInterceptors(FileInterceptor("file"))
+  @Throttle({ default: { limit: 5, ttl: 60000 } }) // 5 uploads per minute per user (lower than images due to larger files)
+  @UseInterceptors(FileInterceptor("file"), UploadTimeoutInterceptor)
   @ApiOperation({ summary: "Upload a single document (PDF, DOC, DOCX)" })
   @ApiConsumes("multipart/form-data")
   @ApiBody({
@@ -225,6 +292,8 @@ export class StorageController {
   })
   @ApiResponse({ status: 400, description: "Invalid file type or size" })
   @ApiResponse({ status: 401, description: "Unauthorized" })
+  @ApiResponse({ status: 408, description: "Request timeout - upload took longer than 30 seconds" })
+  @ApiResponse({ status: 429, description: "Too many requests - rate limit exceeded (5 uploads per minute)" })
   async uploadDocument(
     @UploadedFile() file: Express.Multer.File,
     @Body("folder") folder?: string,
@@ -357,5 +426,71 @@ export class StorageController {
         error instanceof Error ? error.message : "Failed to delete file",
       );
     }
+  }
+
+  @Post("queue-delete")
+  @ApiOperation({ summary: "Queue a file for asynchronous deletion" })
+  @ApiResponse({
+    status: 200,
+    description: "File deletion queued successfully",
+    schema: {
+      type: "object",
+      properties: {
+        message: {
+          type: "string",
+          example: "File deletion queued",
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 400, description: "Invalid file URL" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  async queueFileDeletion(
+    @Body("url") fileUrl: string,
+    @Body("userId") userId?: string,
+  ) {
+    if (!fileUrl) {
+      throw new BadRequestException("File URL is required");
+    }
+
+    await this.storageService.queueFileDeletion(fileUrl, userId);
+    return { message: "File deletion queued successfully" };
+  }
+
+  @Get("upload-status/:jobId")
+  @ApiOperation({ summary: "Get upload job status" })
+  @ApiResponse({
+    status: 200,
+    description: "Upload job status",
+    schema: {
+      type: "object",
+      properties: {
+        id: { type: "string" },
+        state: {
+          type: "string",
+          enum: ["waiting", "active", "completed", "failed"],
+        },
+        progress: { type: "number" },
+        result: {
+          type: "object",
+          properties: {
+            url: { type: "string" },
+            fileName: { type: "string" },
+            size: { type: "number" },
+            mimetype: { type: "string" },
+          },
+        },
+        failedReason: { type: "string" },
+      },
+    },
+  })
+  @ApiResponse({ status: 404, description: "Job not found" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  async getUploadStatus(@Param("jobId") jobId: string) {
+    const status = await this.uploadQueue.getJobStatus(jobId);
+    if (!status) {
+      throw new BadRequestException("Job not found");
+    }
+    return status;
   }
 }

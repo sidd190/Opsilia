@@ -11,6 +11,7 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@repo/ui";
+import imageCompression from "browser-image-compression";
 import { storageApi } from "@/lib/api/storage";
 import { profileApi } from "@/lib/api/profile";
 import { useAuth } from "@/contexts/auth-context";
@@ -49,6 +50,8 @@ export function ProfilePictureEditor({
   const [hoverCorner, setHoverCorner] = useState<number>(-1);
   const [isUploading, setIsUploading] = useState(false);
   const [isLoadingGitHubAvatar, setIsLoadingGitHubAvatar] = useState(false);
+  const [compressionProgress, setCompressionProgress] = useState<number | null>(null);
+  const [isCompressing, setIsCompressing] = useState(false);
 
   const avatarUrl = user ? (user as ExtendedUser)?.avatar : undefined;
 
@@ -60,7 +63,48 @@ export function ProfilePictureEditor({
     fileInputRef.current?.click();
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  /**
+   * Compress image before processing
+   * Reduces file size, resizes large images, and converts to WebP if supported
+   */
+  const compressImage = async (file: File): Promise<File> => {
+    setIsCompressing(true);
+    setCompressionProgress(0);
+
+    try {
+      const options = {
+        maxSizeMB: 1, // Maximum file size in MB
+        maxWidthOrHeight: 2000, // Maximum width or height (maintains aspect ratio)
+        useWebWorker: true, // Use web worker for better performance
+        fileType: "image/webp", // Convert to WebP if browser supports it
+        initialQuality: 0.85, // Initial compression quality
+        onProgress: (progress: number) => {
+          setCompressionProgress(progress);
+        },
+      };
+
+      const compressedFile = await imageCompression(file, options);
+
+      const originalSize = (file.size / 1024 / 1024).toFixed(2);
+      const compressedSize = (compressedFile.size / 1024 / 1024).toFixed(2);
+      const reduction = ((1 - compressedFile.size / file.size) * 100).toFixed(1);
+
+      console.log(
+        `Image compressed: ${originalSize}MB → ${compressedSize}MB (${reduction}% reduction)`,
+      );
+
+      return compressedFile;
+    } catch (error) {
+      console.error("Image compression failed:", error);
+      // Return original file if compression fails
+      return file;
+    } finally {
+      setIsCompressing(false);
+      setCompressionProgress(null);
+    }
+  };
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -74,22 +118,27 @@ export function ProfilePictureEditor({
       return;
     }
 
-    // Validate file size (2MB max for images)
-    if (file.size > 2 * 1024 * 1024) {
+    // Note: We allow larger files here since we'll compress them
+    // The server still has a 2MB limit, but compression should handle this
+
+    try {
+      // Compress image before processing
+      const compressedFile = await compressImage(file);
+
+      setSelectedFile(compressedFile);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setPreviewUrl(reader.result as string);
+      };
+      reader.readAsDataURL(compressedFile);
+    } catch (error) {
+      console.error("Failed to process image:", error);
       toast({
-        title: "File too large",
-        description: "Image must be 2MB or smaller.",
+        title: "Error",
+        description: "Failed to process image. Please try again.",
         variant: "error",
       });
-      return;
     }
-
-    setSelectedFile(file);
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPreviewUrl(reader.result as string);
-    };
-    reader.readAsDataURL(file);
   };
 
   const drawCanvasWithData = useCallback((crop: typeof cropData) => {
@@ -520,7 +569,7 @@ export function ProfilePictureEditor({
             // Update user context
             updateUser({ avatar: response.url });
 
-            // Delete old avatar from MinIO if it exists and is from our storage
+            // Queue old avatar deletion asynchronously (non-blocking)
             // Only delete if it's not an external URL (GitHub, Google, etc.)
             if (
               oldAvatarUrl &&
@@ -530,10 +579,10 @@ export function ProfilePictureEditor({
                 oldAvatarUrl.includes("/avatars/"))
             ) {
               try {
-                await storageApi.deleteDocument(oldAvatarUrl);
+                await storageApi.queueFileDeletion(oldAvatarUrl);
               } catch (error) {
                 // Log but don't fail - old avatar cleanup is not critical
-                console.error("Failed to delete old avatar:", error);
+                console.error("Failed to queue old avatar deletion:", error);
               }
             }
 
@@ -615,7 +664,8 @@ export function ProfilePictureEditor({
       // Update user context
       updateUser({ avatar: githubAvatarUrl });
 
-      // Delete old avatar from MinIO if it exists and is from our storage
+      // Queue old avatar deletion asynchronously (non-blocking)
+      // Only delete if it's not an external URL (GitHub, Google, etc.)
       if (
         oldAvatarUrl &&
         oldAvatarUrl !== githubAvatarUrl &&
@@ -624,9 +674,10 @@ export function ProfilePictureEditor({
           oldAvatarUrl.includes("/avatars/"))
       ) {
         try {
-          await storageApi.deleteDocument(oldAvatarUrl);
+          await storageApi.queueFileDeletion(oldAvatarUrl);
         } catch (error) {
-          console.error("Failed to delete old avatar:", error);
+          // Log but don't fail - old avatar cleanup is not critical
+          console.error("Failed to queue old avatar deletion:", error);
         }
       }
 
@@ -672,7 +723,7 @@ export function ProfilePictureEditor({
             onChange={handleFileSelect}
             className="hidden"
           />
-          <div className="h-full w-full rounded-full border border-border bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center overflow-hidden relative">
+          <div className="h-full w-full rounded-full border border-border bg-[#00AA00] flex items-center justify-center overflow-hidden relative">
             {displayAvatar ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -727,8 +778,30 @@ export function ProfilePictureEditor({
           </DialogHeader>
 
           <div className="flex flex-col items-center gap-4 py-4">
+            {/* Compression progress indicator */}
+            {isCompressing && (
+              <div className="w-full max-w-md space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Compressing image...</span>
+                  {compressionProgress !== null && (
+                    <span className="text-muted-foreground">
+                      {Math.round(compressionProgress)}%
+                    </span>
+                  )}
+                </div>
+                <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
+                  <div
+                    className="bg-[#00AA00] h-full transition-all duration-300 ease-out"
+                    style={{
+                      width: `${compressionProgress ?? 0}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
             {/* Show current photo or cropping canvas */}
-            {previewUrl ? (
+            {previewUrl && !isCompressing ? (
               <>
                 {/* Hidden image for reference */}
                 <img
@@ -905,7 +978,10 @@ export function ProfilePictureEditor({
                   type="button"
                   onClick={handleSave}
                   disabled={
-                    isUploading || isLoadingGitHubAvatar || !selectedFile
+                    isUploading ||
+                    isLoadingGitHubAvatar ||
+                    isCompressing ||
+                    !selectedFile
                   }
                   className="bg-[#00AA00] text-foreground hover:bg-[#00CC00] flex-1"
                 >

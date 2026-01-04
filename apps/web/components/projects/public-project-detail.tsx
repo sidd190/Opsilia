@@ -312,7 +312,7 @@ export function PublicProjectDetail({
                   className="flex items-center gap-2 text-sm text-primary-500 hover:text-primary-400 transition-colors"
                 >
                   <GitHubLogoIcon className="h-4 w-4" />
-                  View Repository
+                  Github repo
                 </a>
               )}
               {project.demoUrl && (

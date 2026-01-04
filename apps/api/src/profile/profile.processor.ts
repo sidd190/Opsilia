@@ -1,4 +1,4 @@
-import { Processor, Worker } from "bullmq";
+import { Worker } from "bullmq";
 import {
   Injectable,
   Logger,
@@ -7,23 +7,7 @@ import {
 } from "@nestjs/common";
 import { TypesenseService } from "../typesense/typesense.service";
 import { PrismaService } from "../database/prisma.service";
-
-/**
- * Custom error class for permanent job failures.
- * These errors indicate conditions that will never succeed on retry
- * (e.g., user not found, profile not found).
- * Jobs with permanent errors should not be retried.
- */
-class PermanentJobError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "PermanentJobError";
-    // Maintains proper stack trace for where our error was thrown (only available on V8)
-    if (Error.captureStackTrace) {
-      Error.captureStackTrace(this, PermanentJobError);
-    }
-  }
-}
+import { PermanentJobError } from "../common/errors/permanent-job.error";
 
 @Injectable()
 export class ProfileIndexProcessor implements OnModuleInit, OnModuleDestroy {
@@ -84,6 +68,7 @@ export class ProfileIndexProcessor implements OnModuleInit, OnModuleDestroy {
             username: user.username, // Opsilia username (required for public profiles)
             email: user.email,
             role: user.role,
+            avatar: user.avatar || undefined,
             bio: user.bio,
             location: user.location,
             skills: profile.skills || [],

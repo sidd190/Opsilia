@@ -23,9 +23,9 @@ export default async function SearchPage({ searchParams }: PageProps) {
     redirect("/");
   }
 
-  // Validate and normalize type
+  // Validate and normalize type (default to "profiles" if not specified)
   const normalizedType =
-    type === "profiles" || type === "projects" ? type : undefined;
+    type === "profiles" || type === "projects" ? type : "profiles";
 
   // Validate page
   const normalizedPage = isNaN(page) || page < 1 ? 1 : page;

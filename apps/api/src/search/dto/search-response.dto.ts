@@ -20,9 +20,6 @@ export class SearchResultMetadataDto {
   skills?: string[];
 
   @ApiProperty({ required: false })
-  title?: string;
-
-  @ApiProperty({ required: false })
   name?: string;
 
   @ApiProperty({ required: false })

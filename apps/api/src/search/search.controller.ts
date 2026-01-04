@@ -220,7 +220,7 @@ export class SearchController {
       total: results.total,
       page: results.page,
       per_page: results.per_page,
-      total_pages: Math.ceil(results.total / (query.per_page || 20)),
+      total_pages: Math.ceil(results.total / results.per_page),
       query_time_ms: results.query_time_ms,
     };
 

@@ -3,7 +3,10 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import FocusLock from "react-focus-lock";
-import { getPlaceholderText } from "@/lib/utils/query-parser";
+import {
+  isDirectLookup,
+  parseQuery,
+} from "@/lib/utils/query-parser";
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -83,6 +86,70 @@ export function SearchModal({
     );
   }, [isOpen, searchQuery, recentSearches.length]);
 
+  // Handle search with direct lookup support
+  const handleSearch = useCallback(
+    async (query: string) => {
+      const trimmedQuery = query.trim();
+      if (!trimmedQuery) return;
+
+      // Check if it's a direct lookup query
+      if (isDirectLookup(trimmedQuery)) {
+        const parsed = parseQuery(trimmedQuery);
+        
+        // For profile:username, redirect directly to profile page
+        if (parsed.filters.type === "profile" && parsed.filters.username) {
+          router.push(`/${parsed.filters.username}`);
+          onClose();
+          return;
+        }
+        
+        // For project lookups, call API directly and redirect immediately
+        if (
+          parsed.filters.type === "project" &&
+          parsed.filters.projectUsername &&
+          parsed.filters.projectName
+        ) {
+          try {
+            const { searchProjects } = await import("@/lib/api/search");
+            const result = await searchProjects({
+              q: trimmedQuery,
+              page: 1,
+              per_page: 1,
+            });
+
+            // If we found exactly one result, redirect directly
+            if (result.results.length === 1 && result.results[0]?.url) {
+              const url = result.results[0].url;
+              if (url?.startsWith("/") && !url.startsWith("//")) {
+                router.push(url);
+                onClose();
+                return;
+              }
+            }
+          } catch (error) {
+            console.error("Failed to lookup project directly:", error);
+          }
+          
+          // Fallback: go to search page if direct lookup fails
+          onSearchChange(trimmedQuery);
+          addRecentSearch(trimmedQuery);
+          router.push(
+            `/search?q=${encodeURIComponent(trimmedQuery)}&type=projects`,
+          );
+          onClose();
+          return;
+        }
+      }
+
+      // For normal searches, go to search page
+      onSearchChange(trimmedQuery);
+      addRecentSearch(trimmedQuery);
+      router.push(`/search?q=${encodeURIComponent(trimmedQuery)}`);
+      onClose();
+    },
+    [router, onClose, onSearchChange, addRecentSearch],
+  );
+
   // Focus input when modal opens
   useEffect(() => {
     if (isOpen && inputRef.current) {
@@ -101,80 +168,53 @@ export function SearchModal({
         return;
       }
 
-      // Don't handle arrow keys if user is typing
+      // Arrow keys - navigate recent searches (only when shown)
       if (
-        e.target === inputRef.current &&
+        showRecentSearches &&
+        recentSearches.length > 0 &&
         (e.key === "ArrowDown" || e.key === "ArrowUp")
       ) {
         e.preventDefault();
+        setSelectedIndex((prev) => {
+          const next =
+            e.key === "ArrowDown"
+              ? prev < recentSearches.length - 1
+                ? prev + 1
+                : prev
+              : prev > 0
+                ? prev - 1
+                : -1;
+
+          // Defer onSearchChange to avoid updating parent during render
+          if (next >= 0 && next < recentSearches.length) {
+            const query = recentSearches[next];
+            if (query) {
+              setTimeout(() => onSearchChange(query), 0);
+            }
+          }
+          return next;
+        });
+        return;
       }
 
-      const totalItems = showRecentSearches ? recentSearches.length : 0;
-
-      // Arrow keys - navigate recent searches
-      if (totalItems > 0) {
-        if (e.key === "ArrowDown") {
-          e.preventDefault();
-          setSelectedIndex((prev) => {
-            const next = prev < totalItems - 1 ? prev + 1 : prev;
-            if (
-              showRecentSearches &&
-              next >= 0 &&
-              next < recentSearches.length
-            ) {
-              const query = recentSearches[next];
-              if (query) {
-                onSearchChange(query);
-              }
-            }
-            return next;
-          });
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          setSelectedIndex((prev) => {
-            const next = prev > 0 ? prev - 1 : -1;
-            if (
-              showRecentSearches &&
-              next >= 0 &&
-              next < recentSearches.length
-            ) {
-              const query = recentSearches[next];
-              if (query) {
-                onSearchChange(query);
-              }
-            }
-            return next;
-          });
-        } else if (e.key === "Enter") {
-          e.preventDefault();
-          if (
-            showRecentSearches &&
-            selectedIndex >= 0 &&
-            selectedIndex < recentSearches.length
-          ) {
-            // Use recent search
-            const query = recentSearches[selectedIndex];
-            if (query) {
-              onSearchChange(query);
-              addRecentSearch(query);
-              router.push(`/search?q=${encodeURIComponent(query)}`);
-              onClose();
-            }
-          } else if (searchQuery.trim().length > 0) {
-            // Navigate to search results page
-            const query = searchQuery.trim();
-            addRecentSearch(query);
-            router.push(`/search?q=${encodeURIComponent(query)}`);
-            onClose();
-          }
-        }
-      } else if (e.key === "Enter" && searchQuery.trim().length > 0) {
-        // Navigate to search results page
+      // Enter key - handle search
+      if (e.key === "Enter") {
         e.preventDefault();
-        const query = searchQuery.trim();
-        addRecentSearch(query);
-        router.push(`/search?q=${encodeURIComponent(query)}`);
-        onClose();
+        const trimmedQuery = searchQuery.trim();
+        
+        // If a recent search is selected, use it; otherwise use current query
+        if (
+          showRecentSearches &&
+          selectedIndex >= 0 &&
+          selectedIndex < recentSearches.length
+        ) {
+          const query = recentSearches[selectedIndex];
+          if (query) {
+            handleSearch(query);
+          }
+        } else if (trimmedQuery.length > 0) {
+          handleSearch(trimmedQuery);
+        }
       }
     };
 
@@ -195,6 +235,7 @@ export function SearchModal({
     onClose,
     onSearchChange,
     addRecentSearch,
+    handleSearch,
   ]);
 
   // Scroll selected item into view
@@ -212,15 +253,6 @@ export function SearchModal({
     }
   }, [selectedIndex]);
 
-  const handleRecentSearchClick = useCallback(
-    (query: string) => {
-      onSearchChange(query);
-      addRecentSearch(query);
-      router.push(`/search?q=${encodeURIComponent(query)}`);
-      onClose();
-    },
-    [router, onClose, onSearchChange, addRecentSearch],
-  );
 
   if (!isOpen) return null;
 
@@ -241,12 +273,12 @@ export function SearchModal({
         className="fixed top-0 left-1/2 transform -translate-x-1/2 w-full max-w-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="bg-card border-b border-border shadow-xl rounded-b-lg">
+        <div className="bg-card border border-gray-200 dark:border-gray-500 shadow-xl rounded-lg">
           {/* Search Input */}
           <div className="p-4 border-b border-border">
             <div className="relative">
               <svg
-                className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-muted-foreground pointer-events-none"
+                className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-muted-foreground pointer-events-none z-10"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -258,30 +290,52 @@ export function SearchModal({
                   d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
                 />
               </svg>
-              <input
-                ref={inputRef}
-                type="text"
-                placeholder={getPlaceholderText("modal")}
-                value={searchQuery}
-                onChange={(e) => {
-                  onSearchChange(e.target.value);
-                  setShowRecentSearches(false);
-                }}
-                onFocus={() => {
-                  if (searchQuery.length === 0 && recentSearches.length > 0) {
-                    setShowRecentSearches(true);
-                  }
-                }}
-                className="w-full pl-10 pr-4 py-3 bg-background border border-border rounded-md text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#00AA00] focus:border-[#00AA00]"
-                autoFocus
-                autoComplete="off"
-              />
+              <div className="relative">
+                {(() => {
+                  const match = searchQuery.match(/^(profile:|project:)(.*)$/i);
+                  const qualifier = match?.[1] || "";
+                  const value = match?.[2] || "";
+                  const hasSyntax = !!match && value.length > 0;
+                  
+                  return (
+                    <>
+                      <input
+                        ref={inputRef}
+                        type="text"
+                        placeholder=""
+                        value={searchQuery}
+                        onChange={(e) => {
+                          onSearchChange(e.target.value);
+                          setShowRecentSearches(false);
+                        }}
+                        onFocus={() => {
+                          if (searchQuery.length === 0 && recentSearches.length > 0) {
+                            setShowRecentSearches(true);
+                          }
+                        }}
+                        className={`w-full pl-10 pr-4 py-3 bg-background border border-border rounded-md placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#00AA00] focus:border-[#00AA00] ${
+                          hasSyntax ? 'text-transparent caret-white' : 'text-foreground'
+                        }`}
+                        autoFocus
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                      {hasSyntax && (
+                        <div className="absolute inset-0 flex items-center pl-10 pr-4 py-3 pointer-events-none">
+                          <span className="text-foreground">{qualifier}</span>
+                          <span className="text-[#00AA00]">{value}</span>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
             </div>
           </div>
 
           {/* Recent Searches */}
           {showRecentSearches && (
-            <div className="max-h-[400px] overflow-y-auto border-b border-border">
+            <div className="max-h-[400px] overflow-y-auto">
               <div className="px-4 py-2 flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground">
                   Recent Searches
@@ -298,32 +352,35 @@ export function SearchModal({
                   </button>
                 )}
               </div>
-              <div ref={resultsRef} className="divide-y divide-border">
+              <div ref={resultsRef} className="px-2 py-2 space-y-1">
                 {recentSearches.map((query: string, index: number) => (
                   <div
                     key={query}
-                    onClick={() => handleRecentSearchClick(query)}
+                    onClick={() => handleSearch(query)}
                     onMouseEnter={() => setSelectedIndex(index)}
                     className={`
-                      px-4 py-2 cursor-pointer transition-colors text-sm
+                      px-3 py-2 cursor-pointer transition-colors text-sm rounded-md
                       ${selectedIndex === index ? "bg-muted" : "hover:bg-muted/50"}
                     `}
                   >
-                    <div className="flex items-center gap-2">
-                      <svg
-                        className="w-4 h-4 text-muted-foreground"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                        />
-                      </svg>
-                      <span className="text-foreground">{query}</span>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <svg
+                          className="w-4 h-4 text-muted-foreground"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"
+                          />
+                        </svg>
+                        <span className="text-foreground">{query}</span>
+                      </div>
+                      <span className="text-xs text-muted-foreground">Search all over Opsilia</span>
                     </div>
                   </div>
                 ))}

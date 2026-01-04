@@ -359,6 +359,9 @@ export function useProfileSettings(user: User | null) {
             },
             pronouns: isCustom ? "custom" : (userPronouns ?? "") || "",
             customPronouns: isCustom ? (userPronouns ?? "") || "" : "",
+            title: prev.title,
+            jobSeekingStatus: prev.jobSeekingStatus,
+            resumeUrl: prev.resumeUrl,
           }));
         }
 
@@ -374,6 +377,8 @@ export function useProfileSettings(user: User | null) {
           pronouns: extendedUser.pronouns,
           developerProfile: {
             ...(developerProfile || {}),
+            // Use API response for developer profile (these are saved values)
+            // But formData still has unsaved changes which will be preserved above
             title: updatedProfile.title,
             jobSeekingStatus: updatedProfile.jobSeekingStatus,
             resume: updatedProfile.resumeUrl,

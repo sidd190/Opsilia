@@ -21,6 +21,7 @@ export interface MultipleUploadResponse {
 const uploadClient = axios.create({
   baseURL: API_URL,
   withCredentials: true,
+  timeout: 35000, // 35 seconds (slightly longer than server timeout to handle network delays)
 });
 
 // Add auth token interceptor
@@ -32,28 +33,78 @@ uploadClient.interceptors.request.use((config) => {
   return config;
 });
 
+/**
+ * Retry helper with exponential backoff
+ */
+async function retryWithBackoff<T>(
+  fn: () => Promise<T>,
+  maxRetries = 3,
+  initialDelay = 1000,
+): Promise<T> {
+  let lastError: Error | null = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (error: any) {
+      lastError = error;
+
+      // Don't retry on client errors (4xx) except timeout (408)
+      if (error.response?.status >= 400 && error.response?.status < 500) {
+        if (error.response?.status !== 408 && error.code !== "ECONNABORTED") {
+          throw error;
+        }
+      }
+
+      // Don't retry on last attempt
+      if (attempt === maxRetries) {
+        break;
+      }
+
+      // Calculate delay with exponential backoff
+      const delay = initialDelay * Math.pow(2, attempt);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+
+  throw lastError || new Error("Upload failed after retries");
+}
+
 export const storageApi = {
   /**
-   * Upload a single image file
+   * Upload a single image file with retry logic
    * @param file - Image file to upload
    * @param folder - Optional folder path (default: 'projects')
    */
   async uploadImage(file: File, folder?: string): Promise<UploadResponse> {
-    const formData = new FormData();
-    formData.append("file", file);
-    if (folder) {
-      formData.append("folder", folder);
-    }
+    return retryWithBackoff(async () => {
+      const formData = new FormData();
+      formData.append("file", file);
+      if (folder) {
+        formData.append("folder", folder);
+      }
 
-    const response = await uploadClient.post<UploadResponse>(
-      "/upload/image",
-      formData,
-    );
-    return response.data;
+      try {
+        const response = await uploadClient.post<UploadResponse>(
+          "/upload/image",
+          formData,
+        );
+        return response.data;
+      } catch (error: any) {
+        // Improve error messages for timeout scenarios
+        if (error.code === "ECONNABORTED" || error.response?.status === 408) {
+          throw new Error(
+            `Upload timed out. The file may be too large or your connection is slow. ` +
+              `Please try again with a smaller file or check your internet connection.`,
+          );
+        }
+        throw error;
+      }
+    });
   },
 
   /**
-   * Upload multiple image files
+   * Upload multiple image files with retry logic
    * @param files - Array of image files to upload
    * @param folder - Optional folder path (default: 'projects')
    */
@@ -61,38 +112,64 @@ export const storageApi = {
     files: File[],
     folder?: string,
   ): Promise<MultipleUploadResponse> {
-    const formData = new FormData();
-    files.forEach((file) => {
-      formData.append("files", file);
-    });
-    if (folder) {
-      formData.append("folder", folder);
-    }
+    return retryWithBackoff(async () => {
+      const formData = new FormData();
+      files.forEach((file) => {
+        formData.append("files", file);
+      });
+      if (folder) {
+        formData.append("folder", folder);
+      }
 
-    const response = await uploadClient.post<MultipleUploadResponse>(
-      "/upload/images",
-      formData,
-    );
-    return response.data;
+      try {
+        const response = await uploadClient.post<MultipleUploadResponse>(
+          "/upload/images",
+          formData,
+        );
+        return response.data;
+      } catch (error: any) {
+        // Improve error messages for timeout scenarios
+        if (error.code === "ECONNABORTED" || error.response?.status === 408) {
+          throw new Error(
+            `Upload timed out. The files may be too large or your connection is slow. ` +
+              `Please try again with smaller files or check your internet connection.`,
+          );
+        }
+        throw error;
+      }
+    });
   },
 
   /**
-   * Upload a single document file (PDF, DOC, DOCX)
+   * Upload a single document file (PDF, DOC, DOCX) with retry logic
    * @param file - Document file to upload
    * @param folder - Optional folder path (default: 'documents')
    */
   async uploadDocument(file: File, folder?: string): Promise<UploadResponse> {
-    const formData = new FormData();
-    formData.append("file", file);
-    if (folder) {
-      formData.append("folder", folder);
-    }
+    return retryWithBackoff(async () => {
+      const formData = new FormData();
+      formData.append("file", file);
+      if (folder) {
+        formData.append("folder", folder);
+      }
 
-    const response = await uploadClient.post<UploadResponse>(
-      "/upload/document",
-      formData,
-    );
-    return response.data;
+      try {
+        const response = await uploadClient.post<UploadResponse>(
+          "/upload/document",
+          formData,
+        );
+        return response.data;
+      } catch (error: any) {
+        // Improve error messages for timeout scenarios
+        if (error.code === "ECONNABORTED" || error.response?.status === 408) {
+          throw new Error(
+            `Upload timed out. The document may be too large or your connection is slow. ` +
+              `Please try again with a smaller file or check your internet connection.`,
+          );
+        }
+        throw error;
+      }
+    });
   },
 
   /**
@@ -134,6 +211,17 @@ export const storageApi = {
   async deleteDocument(fileUrl: string): Promise<void> {
     await uploadClient.delete("/upload/document", {
       params: { url: fileUrl },
+    });
+  },
+
+  /**
+   * Queue a file for asynchronous deletion
+   * This is non-blocking and prevents upload operations from waiting on deletion
+   * @param fileUrl - The file URL to delete
+   */
+  async queueFileDeletion(fileUrl: string): Promise<void> {
+    await uploadClient.post("/upload/queue-delete", {
+      url: fileUrl,
     });
   },
 };

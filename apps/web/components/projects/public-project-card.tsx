@@ -61,20 +61,10 @@ export function PublicProjectCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-1.5 px-2 py-1 border border-border rounded-md hover:border-[#58a6ff] hover:text-[#58a6ff] transition-colors"
-                aria-label={
-                  isGitHubProject
-                    ? "View repository on GitHub"
-                    : "View repository"
-                }
+                aria-label="View repository on GitHub"
               >
-                {isGitHubProject ? (
-                  <GitHubLogoIcon className="h-5 w-5" />
-                ) : (
-                  <ExternalLinkIcon className="h-5 w-5" />
-                )}
-                <span className="text-xs font-medium">
-                  {isGitHubProject ? "GitHub repo" : "Repository"}
-                </span>
+                <GitHubLogoIcon className="h-5 w-5" />
+                <span className="text-xs font-medium">Github repo</span>
               </a>
             )}
             {hasLiveDemo && (

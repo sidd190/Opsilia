@@ -2,6 +2,7 @@ import { Controller, Get, HttpStatus, HttpException } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
+import { MinIOHealthService } from "../storage/services/minio-health.service";
 import { Public } from "../auth/decorators/public.decorator";
 
 @ApiTags("health")
@@ -10,7 +11,41 @@ export class HealthController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly minioHealth: MinIOHealthService,
   ) {}
+
+  @Public()
+  @Get("database/pool")
+  @ApiOperation({ summary: "Get database connection pool metrics" })
+  @ApiResponse({
+    status: 200,
+    description: "Connection pool metrics",
+    schema: {
+      type: "object",
+      properties: {
+        primary: {
+          type: "object",
+          properties: {
+            connected: { type: "boolean" },
+            responseTime: { type: "string" },
+            error: { type: "string" },
+          },
+        },
+        readReplica: {
+          type: "object",
+          nullable: true,
+          properties: {
+            connected: { type: "boolean" },
+            responseTime: { type: "string" },
+            error: { type: "string" },
+          },
+        },
+      },
+    },
+  })
+  async getConnectionPoolMetrics() {
+    return await this.prisma.getConnectionPoolMetrics();
+  }
 
   @Public()
   @Get()
@@ -85,29 +120,53 @@ export class HealthController {
                     },
                   ],
                 },
-                redis: {
-                  oneOf: [
-                    {
-                      type: "object",
-                      required: ["status", "error"],
-                      properties: {
-                        status: { type: "string", example: "unhealthy" },
-                        error: {
-                          type: "string",
-                          example: "Connection refused",
-                        },
-                      },
+            redis: {
+              oneOf: [
+                {
+                  type: "object",
+                  required: ["status", "error"],
+                  properties: {
+                    status: { type: "string", example: "unhealthy" },
+                    error: {
+                      type: "string",
+                      example: "Connection refused",
                     },
-                    {
-                      type: "object",
-                      required: ["status", "responseTime"],
-                      properties: {
-                        status: { type: "string", example: "healthy" },
-                        responseTime: { type: "string", example: "2ms" },
-                      },
-                    },
-                  ],
+                  },
                 },
+                {
+                  type: "object",
+                  required: ["status", "responseTime"],
+                  properties: {
+                    status: { type: "string", example: "healthy" },
+                    responseTime: { type: "string", example: "2ms" },
+                  },
+                },
+              ],
+            },
+            storage: {
+              oneOf: [
+                {
+                  type: "object",
+                  required: ["status", "error"],
+                  properties: {
+                    status: { type: "string", example: "unhealthy" },
+                    error: {
+                      type: "string",
+                      example: "Connection timeout",
+                    },
+                  },
+                },
+                {
+                  type: "object",
+                  required: ["status", "responseTime"],
+                  properties: {
+                    status: { type: "string", example: "healthy" },
+                    responseTime: { type: "string", example: "10ms" },
+                    bucketExists: { type: "boolean", example: true },
+                  },
+                },
+              ],
+            },
               },
             },
           },
@@ -137,9 +196,15 @@ export class HealthController {
 
     try {
       const checks = await Promise.race([
-        Promise.all([this.checkDatabase(), this.checkRedis()]).then(
-          ([database, redis]) => ({ database, redis }),
-        ),
+        Promise.all([
+          this.checkDatabase(),
+          this.checkRedis(),
+          this.checkStorage(),
+        ]).then(([database, redis, storage]) => ({
+          database,
+          redis,
+          storage,
+        })),
         timeoutPromise,
       ]);
 
@@ -182,6 +247,32 @@ export class HealthController {
 
   private async checkRedis() {
     return this.checkService(() => this.redis.getClient().ping());
+  }
+
+  private async checkStorage() {
+    try {
+      const start = Date.now();
+      const healthStatus = await this.minioHealth.checkHealth();
+      const responseTime = Date.now() - start;
+
+      if (!healthStatus.healthy) {
+        return {
+          status: "unhealthy",
+          error: healthStatus.error || "MinIO health check failed",
+        };
+      }
+
+      return {
+        status: "healthy",
+        responseTime: `${responseTime}ms`,
+        bucketExists: healthStatus.bucketExists,
+      };
+    } catch (error) {
+      return {
+        status: "unhealthy",
+        error: error instanceof Error ? error.message : "Unknown error",
+      };
+    }
   }
 
   private async checkService(checkFn: () => Promise<unknown>) {

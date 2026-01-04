@@ -71,30 +71,119 @@ services:
       timeout: 5s
       retries: 5
 
-  minio:
+  # MinIO Distributed Cluster - 4 nodes with erasure coding (EC:4)
+  # This provides high availability and fault tolerance
+  minio1:
     image: minio/minio:latest
-    container_name: opsilia-minio
+    container_name: opsilia-minio1
+    hostname: minio1
     restart: unless-stopped
-    ports:
-      - "9000:9000" # API
-      - "9001:9001" # Console
+    command: server http://minio{1...4}/data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: opsilia
-      MINIO_ROOT_PASSWORD: opsilia_minio_dev_password
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-opsilia}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-opsilia_minio_dev_password}
     volumes:
-      - minio_data:/data
-    command: server /data --console-address ":9001"
+      - minio1-data:/data
+    networks:
+      - default
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 40s
+
+  minio2:
+    image: minio/minio:latest
+    container_name: opsilia-minio2
+    hostname: minio2
+    restart: unless-stopped
+    command: server http://minio{1...4}/data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-opsilia}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-opsilia_minio_dev_password}
+    volumes:
+      - minio2-data:/data
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 40s
+
+  minio3:
+    image: minio/minio:latest
+    container_name: opsilia-minio3
+    hostname: minio3
+    restart: unless-stopped
+    command: server http://minio{1...4}/data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-opsilia}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-opsilia_minio_dev_password}
+    volumes:
+      - minio3-data:/data
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 40s
+
+  minio4:
+    image: minio/minio:latest
+    container_name: opsilia-minio4
+    hostname: minio4
+    restart: unless-stopped
+    command: server http://minio{1...4}/data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-opsilia}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-opsilia_minio_dev_password}
+    volumes:
+      - minio4-data:/data
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 40s
+
+  # HAProxy Load Balancer for MinIO
+  minio-lb:
+    image: haproxy:latest
+    container_name: opsilia-minio-lb
+    restart: unless-stopped
+    depends_on:
+      - minio1
+      - minio2
+      - minio3
+      - minio4
+    volumes:
+      - ./config/haproxy-minio.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "9000:9000"  # MinIO API
+      - "9001:9001"  # MinIO Console
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD", "haproxy", "-c", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 3
 
 volumes:
   postgres_data:
   redis_data:
   typesense_data:
-  minio_data:
+  minio1-data:
+  minio2-data:
+  minio3-data:
+  minio4-data:
 
 networks:
   default:

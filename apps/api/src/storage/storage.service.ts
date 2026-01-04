@@ -3,19 +3,23 @@ import {
   Logger,
   BadRequestException,
   OnModuleInit,
+  OnModuleDestroy,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import * as Minio from "minio";
 import { randomUUID } from "crypto";
+import { Queue } from "bullmq";
+import { ImageOptimizerService, OptimizedImages } from "./services/image-optimizer.service";
 
 @Injectable()
-export class StorageService implements OnModuleInit {
+export class StorageService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(StorageService.name);
   private readonly minioClient: Minio.Client;
   private readonly bucketName: string;
   private readonly endpoint: string;
   private readonly port: string;
   private readonly protocol: string;
+  private readonly deleteQueue: Queue;
 
   private static readonly MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB for images
   private static readonly MAX_DOCUMENT_SIZE = 5 * 1024 * 1024; // 5MB for documents
@@ -33,9 +37,17 @@ export class StorageService implements OnModuleInit {
   ];
   private static readonly DEFAULT_FOLDER = "projects";
 
-  constructor(private configService: ConfigService) {
+  constructor(
+    private configService: ConfigService,
+    private imageOptimizer: ImageOptimizerService,
+  ) {
+    // Support both single endpoint and load balancer endpoint
+    // For distributed setup, use load balancer endpoint
+    // For single node, use direct endpoint
     this.endpoint =
-      this.configService.get<string>("MINIO_ENDPOINT") || "localhost";
+      this.configService.get<string>("MINIO_ENDPOINT") ||
+      this.configService.get<string>("MINIO_LOAD_BALANCER") ||
+      "localhost";
     this.port = this.configService.get<string>("MINIO_PORT") || "9000";
     const useSSL = this.configService.get<string>("MINIO_USE_SSL") === "true";
     this.protocol = useSSL ? "https" : "http";
@@ -46,15 +58,35 @@ export class StorageService implements OnModuleInit {
       useSSL,
       accessKey: this.configService.getOrThrow<string>("MINIO_ACCESS_KEY"),
       secretKey: this.configService.getOrThrow<string>("MINIO_SECRET_KEY"),
+      // Enable path-style addressing for distributed MinIO
+      pathStyle: true,
     });
 
     this.bucketName =
       this.configService.get<string>("MINIO_BUCKET_NAME") || "opsilia";
+
+    // Initialize queue for file deletion
+    const redisConnection = {
+      host: this.configService.get<string>("REDIS_HOST") || "localhost",
+      port: parseInt(this.configService.get<string>("REDIS_PORT") || "6379", 10),
+      maxRetriesPerRequest: null,
+    };
+
+    this.deleteQueue = new Queue("file-delete", {
+      connection: redisConnection,
+    });
   }
 
   async onModuleInit() {
     await this.ensureBucketExists();
     await this.setAvatarsPublicPolicy();
+  }
+
+  async onModuleDestroy() {
+    if (this.deleteQueue) {
+      await this.deleteQueue.close();
+      this.logger.log("File deletion queue closed");
+    }
   }
 
   private async ensureBucketExists() {
@@ -178,6 +210,82 @@ export class StorageService implements OnModuleInit {
     }
   }
 
+  /**
+   * Upload and optimize an avatar image
+   * Generates only the medium size (400x400) for avatars
+   * @param file - The uploaded image file
+   * @param folder - Folder path (default: 'avatars')
+   * @returns URL of the optimized avatar image
+   */
+  async uploadOptimizedAvatar(
+    file: Express.Multer.File,
+    folder: string = "avatars",
+  ): Promise<string> {
+    this.validateFile(file);
+
+    const baseFileName = this.generateBaseFileName(folder);
+
+    try {
+      // Optimize image to generate only medium size (400x400) for avatars
+      const optimizedImage = await this.imageOptimizer.optimizeAvatarSize(
+        file.buffer,
+        { name: "medium", width: 400, height: 400 },
+        baseFileName,
+      );
+
+      // Upload to MinIO
+      const url = await this.uploadOptimizedImage(optimizedImage, folder);
+
+      this.logger.log(
+        `Optimized avatar uploaded: ${(optimizedImage.size / 1024).toFixed(1)}KB ` +
+          `(original: ${(file.size / 1024).toFixed(1)}KB, ` +
+          `${((1 - optimizedImage.size / file.size) * 100).toFixed(1)}% reduction)`,
+      );
+
+      return url;
+    } catch (error) {
+      this.logger.error(
+        `Failed to upload optimized avatar: ${error instanceof Error ? error.message : String(error)}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+      throw new BadRequestException(
+        `Failed to upload and optimize avatar: ${error instanceof Error ? error.message : "Unknown error"}`,
+      );
+    }
+  }
+
+  /**
+   * Upload a single optimized image to MinIO
+   */
+  private async uploadOptimizedImage(
+    optimizedImage: { buffer: Buffer; fileName: string; format: "webp" | "jpeg" },
+    folder: string,
+  ): Promise<string> {
+    const contentType =
+      optimizedImage.format === "webp" ? "image/webp" : "image/jpeg";
+
+    await this.minioClient.putObject(
+      this.bucketName,
+      optimizedImage.fileName,
+      optimizedImage.buffer,
+      optimizedImage.buffer.length,
+      {
+        "Content-Type": contentType,
+      },
+    );
+
+    return this.getPublicUrl(optimizedImage.fileName);
+  }
+
+  /**
+   * Generate base file name for optimized images (without extension)
+   */
+  private generateBaseFileName(folder: string): string {
+    const uniqueId = randomUUID();
+    const timestamp = Date.now();
+    return `${folder}/${timestamp}-${uniqueId}`;
+  }
+
   async uploadDocument(
     file: Express.Multer.File,
     folder: string = "documents",
@@ -242,6 +350,46 @@ export class StorageService implements OnModuleInit {
     } else {
       this.logger.warn(`Invalid URL provided for deletion: ${url}`);
       throw new BadRequestException("Invalid file URL");
+    }
+  }
+
+  /**
+   * Queue file deletion asynchronously
+   * This prevents blocking on file deletion operations
+   * @param url - File URL to delete
+   * @param userId - Optional user ID for logging
+   */
+  async queueFileDeletion(url: string, userId?: string): Promise<void> {
+    if (!url) {
+      this.logger.warn("Attempted to queue deletion for empty URL");
+      return;
+    }
+
+    try {
+      await this.deleteQueue.add(
+        "delete-file",
+        { url, userId },
+        {
+          attempts: 3,
+          backoff: {
+            type: "exponential",
+            delay: 2000,
+          },
+          removeOnComplete: {
+            age: 3600, // Keep completed jobs for 1 hour
+            count: 1000, // Keep last 1000 completed jobs
+          },
+          removeOnFail: {
+            age: 86400, // Keep failed jobs for 24 hours for debugging
+          },
+        },
+      );
+      this.logger.debug(`Queued file deletion for URL: ${url}${userId ? ` (user: ${userId})` : ""}`);
+    } catch (error) {
+      this.logger.error(
+        `Failed to queue file deletion for URL ${url}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      // Don't throw - queue failure shouldn't break the request
     }
   }
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@repo/ui";
 import { type SearchResult } from "@/lib/api/search";
-import { sanitizeHighlightHtml } from "@/lib/utils/html-sanitizer";
+import DOMPurify from "dompurify";
 
 interface ProfileSearchResultCardProps {
   result: SearchResult;
@@ -22,25 +22,30 @@ export function ProfileSearchResultCard({
   const avatar = result.metadata.avatar;
   const location = result.metadata.location;
   const hireabilityScore = result.metadata.hireabilityScore;
-  const title = result.metadata.title;
   const skills = result.metadata.skills || [];
 
-  // Render highlighted text with sanitization to prevent XSS
+  // Render highlighted text with green color
   const renderHighlightedText = (
     text: string | undefined,
     fallback: string,
   ) => {
     if (!text) return fallback;
-    // Sanitize HTML to only allow <mark> tags before rendering
-    const sanitized = sanitizeHighlightHtml(text);
-    return <span dangerouslySetInnerHTML={{ __html: sanitized }} />;
+    // Sanitize HTML to only allow <mark> tags
+    const sanitized = DOMPurify.sanitize(text, {
+      ALLOWED_TAGS: ["mark"],
+      ALLOWED_ATTR: [],
+      KEEP_CONTENT: true,
+    });
+    return (
+      <span
+        dangerouslySetInnerHTML={{ __html: sanitized }}
+        className="[&_mark]:text-[#00AA00] [&_mark]:bg-transparent [&_mark]:font-normal"
+      />
+    );
   };
 
   return (
-    <Link
-      href={result.url}
-      className="block border border-border rounded-md p-4 hover:bg-muted/50 hover:border-[#00AA00]/50 transition-all duration-150 active:bg-muted group"
-    >
+    <div className="border border-border rounded-md p-4">
       <div className="flex items-start gap-4">
         {/* Avatar */}
         <div className="flex-shrink-0">
@@ -55,25 +60,22 @@ export function ProfileSearchResultCard({
         {/* Content */}
         <div className="flex-1 min-w-0">
           {/* Title with highlighted text */}
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <h3 className="text-base font-semibold text-foreground leading-tight">
+          <div className="flex items-center gap-2 mb-2 flex-wrap">
+            <Link
+              href={result.url}
+              className="text-base font-semibold text-foreground leading-tight hover:text-blue-500 hover:underline transition-colors [&_mark]:hover:text-blue-500 [&_mark]:hover:underline"
+            >
               {renderHighlightedText(nameHighlighted, name)}
-            </h3>
+            </Link>
             {username && (
-              <span className="text-sm text-muted-foreground">
+              <Link
+                href={result.url}
+                className="text-sm text-muted-foreground hover:text-blue-500 hover:underline transition-colors [&_mark]:hover:text-blue-500 [&_mark]:hover:underline"
+              >
                 {renderHighlightedText(usernameHighlighted, `@${username}`)}
-              </span>
+              </Link>
             )}
-            {/* Type badge */}
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-              Profile
-            </span>
           </div>
-
-          {/* Title/Job Title */}
-          {title && (
-            <div className="text-sm text-muted-foreground mb-2">{title}</div>
-          )}
 
           {/* Bio/Description with highlights */}
           {bio && (
@@ -123,6 +125,6 @@ export function ProfileSearchResultCard({
           </div>
         </div>
       </div>
-    </Link>
+    </div>
   );
 }

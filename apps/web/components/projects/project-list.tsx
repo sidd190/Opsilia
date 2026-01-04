@@ -11,6 +11,7 @@ import { ProjectCard } from "./project-card";
 import { useProjects } from "@/lib/hooks/use-projects";
 import { useAuth } from "@/contexts/auth-context";
 import { type Project } from "@repo/types";
+import { TopLoadingBar } from "@/components/ui/top-loading-bar";
 
 interface ProjectListProps {
   userId?: string;
@@ -101,9 +102,11 @@ export function ProjectList({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-6 mb-8">
+    <>
+      <TopLoadingBar isLoading={isLoading} />
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-col gap-6 mb-8">
         <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
           <div>
             <h1 className="text-4xl font-bold text-foreground dark:text-white mb-2">
@@ -173,20 +176,16 @@ export function ProjectList({
 
       {/* Loading State */}
       {isLoading && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div
-              key={i}
-              className="bg-card border border-border rounded-lg p-6 dark:bg-gray-900 dark:border-gray-800"
-            >
-              <Skeleton className="h-6 w-3/4 mb-4 bg-muted dark:bg-gray-700" />
-              <Skeleton className="h-4 w-full mb-2 bg-muted dark:bg-gray-700" />
-              <Skeleton className="h-4 w-2/3 mb-4 bg-muted dark:bg-gray-700" />
-              <div className="flex gap-2 mb-4">
-                <Skeleton className="h-6 w-16 bg-muted dark:bg-gray-700" />
-                <Skeleton className="h-6 w-20 bg-muted dark:bg-gray-700" />
+        <div className="divide-y divide-border">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="py-6">
+              <Skeleton className="h-6 w-3/4 mb-2" />
+              <Skeleton className="h-4 w-full mb-2" />
+              <Skeleton className="h-4 w-5/6 mb-4" />
+              <div className="flex gap-2">
+                <Skeleton className="h-6 w-16 rounded" />
+                <Skeleton className="h-6 w-16 rounded" />
               </div>
-              <Skeleton className="h-9 w-full bg-muted dark:bg-gray-700" />
             </div>
           ))}
         </div>
@@ -263,6 +262,7 @@ export function ProjectList({
           )}
         </>
       )}
-    </div>
+      </div>
+    </>
   );
 }

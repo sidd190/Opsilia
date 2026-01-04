@@ -33,9 +33,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { type Project } from "@repo/types";
 import { isGitHubConnected } from "@/lib/utils/github-utils";
 import { GITHUB_CONSTANTS } from "@/lib/utils/github-constants";
-import { PublicProfileSidebar } from "@/components/profile/public-profile-sidebar";
-import { useQuery } from "@tanstack/react-query";
-import { profileApi } from "@/lib/api/profile";
+import { ProfileSidebar } from "@/components/profile/profile-sidebar";
 
 export default function DeveloperProjectsPage() {
   const { user } = useAuth();
@@ -44,17 +42,6 @@ export default function DeveloperProjectsPage() {
   const [showBulkImport, setShowBulkImport] = useState(false);
 
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
-
-  // Fetch current user's public profile for sidebar
-  const { data: userProfile } = useQuery({
-    queryKey: ["publicProfile", user?.username],
-    queryFn: () => {
-      if (!user?.username) return null;
-      return profileApi.getPublicProfileByUsername(user.username);
-    },
-    enabled: !!user?.username,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  });
 
   const handleCreateProject = () => {
     setSelectedProject(null);
@@ -82,12 +69,9 @@ export default function DeveloperProjectsPage() {
   return (
     <div className="p-4 sm:p-6">
       <div className="max-w-7xl mx-auto flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
-        {userProfile && (
+        {user && (
           <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0">
-            <PublicProfileSidebar
-              profile={userProfile}
-              showEditButton={false}
-            />
+            <ProfileSidebar showEditButton={false} />
           </aside>
         )}
 

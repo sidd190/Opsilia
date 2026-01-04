@@ -8,8 +8,8 @@ export interface ParsedQuery {
   filters: {
     type?: "profile" | "project" | "all";
     username?: string; // For profile:username queries
-    projectName?: string; // For project:name queries
-    projectId?: string; // For project:id queries
+    projectUsername?: string; // For project:username/project-name queries
+    projectName?: string; // For project:username/project-name queries
   };
   displayHint?: string; // User-friendly hint text
   isDirectLookup?: boolean; // Whether this is a direct lookup query
@@ -19,8 +19,7 @@ export interface ParsedQuery {
  * Parse search query to extract qualifiers and base query
  * Supports:
  * - profile:username - Direct profile lookup by Opsilia username
- * - project:name - Project search by name
- * - project:id:clx123abc - Project search by ID
+ * - project:username/project-name - Direct project lookup by username and project name
  * - Normal text - Matches both profiles (name/username) and projects (name)
  */
 export function parseQuery(query: string): ParsedQuery {
@@ -49,30 +48,17 @@ export function parseQuery(query: string): ParsedQuery {
     };
   }
 
-  // Check for project:id:clx123abc syntax
-  const projectIdMatch = trimmedQuery.match(/^project:id:(\S+)$/i);
-  if (projectIdMatch && projectIdMatch[1]) {
+  // Check for project:username/project-name syntax
+  const projectUserMatch = trimmedQuery.match(/^project:([^/]+)\/(.+)$/i);
+  if (projectUserMatch && projectUserMatch[1] && projectUserMatch[2]) {
     return {
       baseQuery: "",
       filters: {
         type: "project",
-        projectId: projectIdMatch[1].trim(),
+        projectUsername: projectUserMatch[1].trim(),
+        projectName: projectUserMatch[2].trim(),
       },
-      displayHint: `Searching for project with ID: ${projectIdMatch[1]}`,
-      isDirectLookup: true,
-    };
-  }
-
-  // Check for project:name syntax
-  const projectNameMatch = trimmedQuery.match(/^project:(\S+)$/i);
-  if (projectNameMatch && projectNameMatch[1]) {
-    return {
-      baseQuery: "",
-      filters: {
-        type: "project",
-        projectName: projectNameMatch[1].trim(),
-      },
-      displayHint: `Searching for project: ${projectNameMatch[1]}`,
+      displayHint: `Searching for project: ${projectUserMatch[1]}/${projectUserMatch[2]}`,
       isDirectLookup: true,
     };
   }
@@ -91,11 +77,10 @@ export function parseQuery(query: string): ParsedQuery {
 }
 
 /**
- * Check if query is a direct lookup (profile:username, project:name, project:id)
+ * Check if query is a direct lookup (profile:username, project:username/project-name)
  */
 export function isDirectLookup(query: string): boolean {
-  const parsed = parseQuery(query);
-  return parsed.isDirectLookup || false;
+  return parseQuery(query).isDirectLookup ?? false;
 }
 
 /**
@@ -104,8 +89,7 @@ export function isDirectLookup(query: string): boolean {
 export function getQuerySyntaxHints(): string[] {
   return [
     "profile:username - Search for a specific profile",
-    "project:name - Search for a project by name",
-    "project:id:clx123abc - Search for a project by ID",
+    "project:username/project-name - Search for a project by username and name",
   ];
 }
 
@@ -114,7 +98,7 @@ export function getQuerySyntaxHints(): string[] {
  */
 export function getPlaceholderText(context?: "modal" | "page"): string {
   if (context === "modal") {
-    return "Search Opsilia... (e.g., profile:username, project:name)";
+    return "Search Opsilia... (e.g., profile:username, project:username/name)";
   }
   return "Search Opsilia...";
 }
@@ -132,12 +116,16 @@ export function formatQueryForDisplay(query: string): {
   if (parsed.filters.type === "profile" && parsed.filters.username) {
     parts.push({ text: "profile:", type: "qualifier" });
     parts.push({ text: parsed.filters.username, type: "value" });
-  } else if (parsed.filters.type === "project" && parsed.filters.projectId) {
-    parts.push({ text: "project:id:", type: "qualifier" });
-    parts.push({ text: parsed.filters.projectId, type: "value" });
-  } else if (parsed.filters.type === "project" && parsed.filters.projectName) {
+  } else if (
+    parsed.filters.type === "project" &&
+    parsed.filters.projectUsername &&
+    parsed.filters.projectName
+  ) {
     parts.push({ text: "project:", type: "qualifier" });
-    parts.push({ text: parsed.filters.projectName, type: "value" });
+    parts.push({
+      text: `${parsed.filters.projectUsername}/${parsed.filters.projectName}`,
+      type: "value",
+    });
   } else {
     parts.push({ text: parsed.baseQuery, type: "text" });
   }

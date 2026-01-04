@@ -416,6 +416,10 @@ export class AuthService {
       // Send verification email if user is not verified (non-blocking)
       // This ensures users can verify their email even if OAuth provider didn't confirm verification
       if (!emailVerified) {
+        this.logger.log(
+          `${provider} OAuth: Requiring our own email verification for ${email.substring(0, 3)}***. ` +
+            `Verification email will be sent.`,
+        );
         this.emailVerificationService
           .sendVerificationEmail(createdUser.id, ipAddress)
           .catch((error) => {
@@ -423,6 +427,10 @@ export class AuthService {
               `Failed to send verification email to new ${provider} OAuth user ${createdUser.id}: ${error.message}`,
             );
           });
+      } else {
+        this.logger.debug(
+          `${provider} OAuth: Email already verified by provider for ${email.substring(0, 3)}***`,
+        );
       }
 
       return { user: createdUser };
@@ -433,7 +441,41 @@ export class AuthService {
     const isProviderLinked = !!user[providerId];
 
     if (isProviderLinked) {
-      // Provider already linked - return existing user (normal login)
+      // Provider already linked - update avatar only if user hasn't uploaded their own
+      // Don't overwrite user-uploaded avatars with OAuth provider avatars
+      const oldAvatar = user.avatar;
+      const newAvatar = oauthData.avatar;
+
+      // Check if current avatar is from our storage (user-uploaded)
+      const isUserUploadedAvatar =
+        oldAvatar &&
+        (oldAvatar.includes("/opsilia/avatars/") ||
+          oldAvatar.includes("localhost:9000") ||
+          oldAvatar.includes("/avatars/"));
+
+      // Only update avatar if:
+      // 1. User has no avatar, OR
+      // 2. Current avatar is from OAuth (not user-uploaded) and new avatar is different
+      if (
+        newAvatar &&
+        newAvatar !== oldAvatar &&
+        !isUserUploadedAvatar
+      ) {
+        // Update avatar in database
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: { avatar: newAvatar },
+        });
+
+        this.logger.debug(
+          `Updated avatar for user ${user.id} from OAuth: ${oldAvatar} -> ${newAvatar}`,
+        );
+      } else if (isUserUploadedAvatar && newAvatar) {
+        this.logger.debug(
+          `Preserving user-uploaded avatar for user ${user.id} (OAuth avatar ignored)`,
+        );
+      }
+
       // Use public select - sensitive fields available via getCurrentUser
       const freshUser = await this.prisma.user.findUnique({
         where: { id: user.id },

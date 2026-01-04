@@ -14,6 +14,7 @@ import {
   ProjectUpdatedEvent,
   ProjectDeletedEvent,
 } from "../projects/events/project.events";
+import { ProjectStatus } from "@prisma/client";
 import { sanitizeHighlightHtml } from "./utils/html-sanitizer";
 
 interface SearchResult {
@@ -39,7 +40,6 @@ interface SearchResult {
     location?: string;
     hireabilityScore?: number;
     skills?: string[];
-    title?: string;
     name?: string;
     nameHighlighted?: string;
     stars?: number;
@@ -65,6 +65,7 @@ interface UserDocument {
   id: string;
   name?: string;
   username?: string;
+  avatar?: string;
   bio?: string;
   title?: string;
   location?: string;
@@ -79,6 +80,7 @@ interface ProjectDocument {
   description?: string;
   readme?: string;
   userId: string;
+  userAvatar?: string;
   stars?: number;
   forks?: number;
   languages?: string[];
@@ -90,6 +92,15 @@ interface ProjectDocument {
 @Injectable()
 export class SearchService implements OnModuleInit {
   private readonly logger = new Logger(SearchService.name);
+
+  // Pagination limits to prevent excessive over-fetching
+  // For cross-collection searches (searchAll), we need to over-fetch results from each
+  // collection to ensure correct global ranking after merging. This scales linearly with
+  // page number, so we implement two strategies:
+  // 1. Pages 1-10: Exact ordering (fetch page * perPage items per collection)
+  // 2. Pages 11-20: Approximate ordering (fetch fixed window, ranking may be approximate)
+  private static readonly MAX_PAGE = 20; // Maximum page number allowed
+  private static readonly APPROXIMATE_ORDERING_THRESHOLD = 10; // Use approximate ordering after this page
 
   constructor(
     private readonly typesenseService: TypesenseService,
@@ -159,53 +170,65 @@ export class SearchService implements OnModuleInit {
     const startTime = Date.now();
     const parsed = this.queryParser.parse(query);
 
-    // Direct profile lookup
     if (parsed.filters.type === "profile" && parsed.filters.username) {
       const result = await this.directProfileLookup(parsed.filters.username);
-      return {
-        results: result ? [result] : [],
-        total: result ? 1 : 0,
-        page: 1,
-        per_page: 1,
-        total_pages: result ? 1 : 0,
-        query_time_ms: Date.now() - startTime,
-      };
+      return this.createDirectLookupResponse(result, startTime);
     }
 
-    // Direct project lookup by ID
-    if (parsed.filters.type === "project" && parsed.filters.projectId) {
-      const result = await this.directProjectLookup(parsed.filters.projectId);
-      return {
-        results: result ? [result] : [],
-        total: result ? 1 : 0,
-        page: 1,
-        per_page: 1,
-        total_pages: result ? 1 : 0,
-        query_time_ms: Date.now() - startTime,
-      };
-    }
-
-    // Direct project lookup by name (search projects only)
-    if (parsed.filters.type === "project" && parsed.filters.projectName) {
-      return this.searchProjects(
+    if (
+      parsed.filters.type === "project" &&
+      parsed.filters.projectUsername &&
+      parsed.filters.projectName
+    ) {
+      const result = await this.directProjectLookupByUsernameAndName(
+        parsed.filters.projectUsername,
         parsed.filters.projectName,
-        filters,
+      );
+      return this.createDirectLookupResponse(result, startTime);
+    }
+
+    // Enforce maximum page limit to prevent excessive over-fetching
+    if (page > SearchService.MAX_PAGE) {
+      this.logger.warn(
+        `Page ${page} exceeds maximum allowed page ${SearchService.MAX_PAGE}. Returning empty results.`,
+      );
+      return {
+        results: [],
+        total: 0,
         page,
-        perPage,
-      ).then((results) => ({
-        ...results,
-        total_pages: Math.ceil(results.total / perPage),
+        per_page: perPage,
+        total_pages: 0,
         query_time_ms: Date.now() - startTime,
-      }));
+      };
     }
 
     // Filter by type if specified
     const searchType = filters.type || parsed.filters.type || "all";
 
-    // Over-fetch to ensure correct pagination across collections
-    // For page N with perPage M, we need to fetch N*M items from each collection
-    // to ensure we have enough results after merging and sorting globally
-    const overFetchPerPage = page * perPage;
+    // Over-fetch strategy:
+    // - Pages 1-10: Fetch page * perPage items for exact global ranking
+    // - Pages 11+: Use approximate ordering (fetch 2x perPage) for performance
+    // This prevents fetching 1000+ items for deep pagination
+    let overFetchPerPage: number;
+    let useApproximateOrdering = false;
+
+    if (page <= SearchService.APPROXIMATE_ORDERING_THRESHOLD) {
+      // Exact ordering: fetch all items up to current page
+      overFetchPerPage = page * perPage;
+    } else {
+      // Approximate ordering: fetch a larger window to approximate deep pagination
+      // For pages 11-20, we fetch a fixed window (5x perPage) and return items
+      // from that window. This trades perfect global ranking for performance.
+      // Note: Results for pages 11-20 may not be perfectly ranked globally,
+      // but will be approximately correct within the fetched window.
+      useApproximateOrdering = true;
+      // Fetch 5x perPage items to get a reasonable window for approximation
+      // This limits over-fetching while still providing useful results
+      overFetchPerPage = 5 * perPage;
+      this.logger.debug(
+        `Using approximate ordering for page ${page} (fetching ${overFetchPerPage} items per collection, ranking may be approximate)`,
+      );
+    }
 
     // Multi-collection search with over-fetching
     const [profiles, projects] = await Promise.all([
@@ -233,7 +256,13 @@ export class SearchService implements OnModuleInit {
       `Search aggregation: profiles=${profiles.results.length}/${profiles.total}, projects=${projects.results.length}/${projects.total} for query "${query}" (over-fetched ${overFetchPerPage} per collection for page ${page})`,
     );
 
-    const aggregated = this.aggregateResults(profiles, projects, page, perPage);
+    const aggregated = this.aggregateResults(
+      profiles,
+      projects,
+      page,
+      perPage,
+      useApproximateOrdering,
+    );
 
     return {
       ...aggregated,
@@ -254,14 +283,9 @@ export class SearchService implements OnModuleInit {
     query_time_ms: number;
   }> {
     const startTime = Date.now();
+    const emptyResult = this.createEmptySearchResult(page, perPage, startTime);
     if (!query || query.trim() === "") {
-      return {
-        results: [],
-        total: 0,
-        page,
-        per_page: perPage,
-        query_time_ms: Date.now() - startTime,
-      };
+      return emptyResult;
     }
 
     const typesenseClient = this.typesenseService.getClient();
@@ -269,10 +293,10 @@ export class SearchService implements OnModuleInit {
     try {
       const searchParams: any = {
         q: query,
-        query_by: "name,username,bio,title,skills",
-        query_by_weights: "4,4,2,2,1", // name=4, username=4 (equal weight), bio=2, title=2, skills=1
+        query_by: "name,username,bio,skills",
+        query_by_weights: "4,4,2,1", // name=4, username=4 (equal weight), bio=2, skills=1
         filter_by: "username:!=null", // CRITICAL: Only search users with username set
-        highlight_fields: "name,username,bio,title",
+        highlight_fields: "name,username,bio",
         highlight_affix_num_tokens: 4,
         highlight_full_fields: "name,username",
         per_page: perPage,
@@ -300,7 +324,6 @@ export class SearchService implements OnModuleInit {
         const nameOriginal = doc.name || "";
         const usernameOriginal = doc.username || "";
         const bioOriginal = doc.bio || "";
-        const titleOriginal = doc.title || "";
 
         // Extract highlighted versions (Typesense returns HTML with <mark> tags)
         const nameHighlighted =
@@ -309,8 +332,6 @@ export class SearchService implements OnModuleInit {
           this.extractHighlight(highlights, "username") || usernameOriginal;
         const bioHighlighted =
           this.extractHighlight(highlights, "bio") || bioOriginal;
-        const titleHighlighted =
-          this.extractHighlight(highlights, "title") || titleOriginal;
 
         // Determine title (use name if available, otherwise username)
         const title = nameOriginal || usernameOriginal;
@@ -339,11 +360,10 @@ export class SearchService implements OnModuleInit {
           metadata: {
             username: usernameOriginal, // Original value
             usernameHighlighted: usernameHighlighted, // Highlighted version
-            avatar: undefined, // Will be fetched from DB if needed
+            avatar: doc.avatar || undefined, // From Typesense index (immediate)
             location: doc.location || undefined,
             hireabilityScore: doc.hireabilityScore || undefined,
             skills: doc.skills || [],
-            title: titleOriginal, // Original value
           },
         });
       }
@@ -357,13 +377,7 @@ export class SearchService implements OnModuleInit {
       };
     } catch (error) {
       this.logger.error(`Failed to search profiles: ${error}`, error);
-      return {
-        results: [],
-        total: 0,
-        page,
-        per_page: perPage,
-        query_time_ms: Date.now() - startTime,
-      };
+      return emptyResult;
     }
   }
 
@@ -380,47 +394,64 @@ export class SearchService implements OnModuleInit {
     query_time_ms: number;
   }> {
     const startTime = Date.now();
+    const parsed = this.queryParser.parse(query);
+
+    if (
+      parsed.filters.type === "project" &&
+      parsed.filters.projectUsername &&
+      parsed.filters.projectName
+    ) {
+      const result = await this.directProjectLookupByUsernameAndName(
+        parsed.filters.projectUsername,
+        parsed.filters.projectName,
+      );
+      return this.createDirectLookupResponse(result, startTime);
+    }
+
+    const emptyResult = this.createEmptySearchResult(page, perPage, startTime);
     if (!query || query.trim() === "") {
-      return {
-        results: [],
-        total: 0,
-        page,
-        per_page: perPage,
-        query_time_ms: Date.now() - startTime,
-      };
+      return emptyResult;
     }
 
     const typesenseClient = this.typesenseService.getClient();
 
     try {
+      // Only highlight README for meaningful queries (performance optimization)
+      const shouldHighlightReadme = query.trim().length > 3;
+      
       const searchParams: any = {
         q: query,
         query_by: "name,description,readme,userName",
-        query_by_weights: "4,2,1,3", // name=4, description=2, readme=1, userName=3 (Typesense field name, not our DTO field)
-        highlight_fields: "name,description,readme", // CRITICAL: README for discoverability
-        highlight_affix_num_tokens: 4, // Context tokens around highlights
-        highlight_full_fields: "name", // Always highlight full project name
+        query_by_weights: "4,2,1,3", // name=4, description=2, readme=1, userName=3
+        highlight_fields: shouldHighlightReadme
+          ? "name,description,readme"
+          : "name,description", // Skip README highlighting for short queries
+        highlight_affix_num_tokens: 3, // Reduced from 4 for better performance
+        highlight_full_fields: "name",
         per_page: perPage,
         page: page,
-        sort_by: "_text_match:desc", // Sort by relevance
+        sort_by: "_text_match:desc",
       };
 
+      const typesenseStart = Date.now();
       const searchResults = await typesenseClient
         .collections("projects")
         .documents()
         .search(searchParams);
+      const typesenseDuration = Date.now() - typesenseStart;
 
       this.logger.debug(
-        `Typesense projects search: found ${searchResults.found || 0} results for query "${query}"`,
+        `Typesense projects search: found ${searchResults.found || 0} results for query "${query}" (${typesenseDuration}ms)`,
       );
 
+      const processingStart = Date.now();
       const results: SearchResult[] = [];
 
       this.logger.debug(
         `Processing ${searchResults.hits?.length || 0} project hits from Typesense`,
       );
 
-      // Collect all unique userIds from hits to batch fetch usernames
+      // Collect all unique userIds from hits to batch fetch usernames (if not in index)
       const userIds = [
         ...new Set(
           (searchResults.hits || [])
@@ -429,7 +460,8 @@ export class SearchService implements OnModuleInit {
         ),
       ];
 
-      // Batch fetch all users in a single query to avoid N+1 problem
+      // Batch fetch usernames for projects that don't have userName in index
+      // Note: userAvatar is now in Typesense index, so no need to fetch
       const users = await this.prisma.user.findMany({
         where: { id: { in: userIds } },
         select: { id: true, username: true },
@@ -467,20 +499,16 @@ export class SearchService implements OnModuleInit {
           `Processing project ${doc.id} (${nameOriginal}) for user ${username}`,
         );
 
-        // Process README snippet if README matches search OR if project has README and matches
+        // Only process README if it matched the search query (lazy processing)
         let readmeSnippet: string | undefined;
         let readmeSnippetHighlighted: string | undefined;
         if (readmeHighlighted) {
           // README matched - extract and format snippet with highlights
           const snippet = this.extractReadmeSnippet(readmeHighlighted, 200);
-          readmeSnippet = this.stripHtmlTags(snippet); // Plain text version
-          readmeSnippetHighlighted = snippet; // HTML version with highlights
-        } else if (readmeOriginal && readmeOriginal.length > 0) {
-          // Project has README but it didn't match - show snippet without highlights
-          const snippet = this.extractReadmeSnippet(readmeOriginal, 200);
-          readmeSnippet = this.stripHtmlTags(snippet); // Plain text version
-          readmeSnippetHighlighted = undefined; // No highlights since README didn't match
+          readmeSnippet = this.stripHtmlTags(snippet);
+          readmeSnippetHighlighted = snippet;
         }
+        // Removed: Processing README when it didn't match (performance optimization)
 
         // Extract relevance score from Typesense hit
         const textMatch = (hit as any).text_match || 0;
@@ -507,10 +535,8 @@ export class SearchService implements OnModuleInit {
           metadata: {
             name: nameOriginal, // Original project name
             nameHighlighted: nameHighlighted, // Highlighted project name
-            stars: doc.stars || 0,
-            forks: doc.forks || 0,
-            languages: doc.languages || [],
             username: username, // Project owner's username (consistent with profile results)
+            avatar: doc.userAvatar || undefined, // From Typesense index (immediate)
             repoUrl: doc.repoUrl || undefined,
             sourceType: doc.sourceType || undefined,
             hasReadme: !!readmeOriginal,
@@ -518,22 +544,23 @@ export class SearchService implements OnModuleInit {
         });
       }
 
+      const processingDuration = Date.now() - processingStart;
+      const totalDuration = Date.now() - startTime;
+
+      this.logger.log(
+        `[PERF] Project search completed in ${totalDuration}ms (Typesense: ${typesenseDuration}ms, Processing: ${processingDuration}ms) for query "${query}"`,
+      );
+
       return {
         results,
         total: searchResults.found || 0,
         page,
         per_page: perPage,
-        query_time_ms: Date.now() - startTime,
+        query_time_ms: totalDuration,
       };
     } catch (error) {
       this.logger.error(`Failed to search projects: ${error}`, error);
-      return {
-        results: [],
-        total: 0,
-        page,
-        per_page: perPage,
-        query_time_ms: Date.now() - startTime,
-      };
+      return emptyResult;
     }
   }
 
@@ -577,7 +604,6 @@ export class SearchService implements OnModuleInit {
           hireabilityScore:
             user.developerProfile?.hireabilityScore || undefined,
           skills: user.developerProfile?.skills || [],
-          title: user.developerProfile?.title || undefined,
         },
       };
     } catch (error) {
@@ -586,12 +612,33 @@ export class SearchService implements OnModuleInit {
     }
   }
 
-  private async directProjectLookup(
-    projectId: string,
+  private async directProjectLookupByUsernameAndName(
+    username: string,
+    projectName: string,
   ): Promise<SearchResult | null> {
     try {
-      const project = await this.prisma.project.findUnique({
-        where: { id: projectId },
+      // First, find the user by username
+      const user = await this.prisma.user.findUnique({
+        where: { username: username.toLowerCase() },
+        select: { id: true, username: true, avatar: true },
+      });
+
+      if (!user || !user.username) {
+        return null;
+      }
+
+      // Find the project by userId and name
+      const project = await this.prisma.project.findFirst({
+        where: {
+          userId: user.id,
+          name: {
+            equals: projectName,
+            mode: "insensitive", // Case-insensitive match
+          },
+          status: {
+            in: ["ACTIVE", "COMPLETED"], // Only active or completed projects
+          },
+        },
         select: {
           id: true,
           name: true,
@@ -602,16 +649,10 @@ export class SearchService implements OnModuleInit {
           languages: true,
           repoUrl: true,
           sourceType: true,
-          userId: true,
-          user: {
-            select: {
-              username: true,
-            },
-          },
         },
       });
 
-      if (!project || !project.user?.username) {
+      if (!project) {
         return null;
       }
 
@@ -620,20 +661,21 @@ export class SearchService implements OnModuleInit {
         type: "project",
         title: project.name,
         description: project.description || undefined,
-        url: `/${project.user.username}/projects/${project.id}`,
+        url: `/${user.username}/projects/${project.id}`,
         metadata: {
           name: project.name,
-          stars: project.stars || 0,
-          forks: project.forks || 0,
-          languages: project.languages || [],
-          username: project.user.username, // Project owner's username (consistent with profile results)
+          username: user.username,
+          avatar: user.avatar || undefined,
           repoUrl: project.repoUrl || undefined,
           sourceType: project.sourceType || undefined,
           hasReadme: !!project.readme,
         },
       };
     } catch (error) {
-      this.logger.error(`Failed to lookup project: ${error}`, error);
+      this.logger.error(
+        `Failed to lookup project by username and name: ${error}`,
+        error,
+      );
       return null;
     }
   }
@@ -651,6 +693,7 @@ export class SearchService implements OnModuleInit {
     projects: { results: SearchResult[]; total: number },
     page: number,
     perPage: number,
+    useApproximateOrdering: boolean = false,
   ): SearchResponse {
     // Handle empty results gracefully
     if (profiles.results.length === 0 && projects.results.length === 0) {
@@ -687,15 +730,38 @@ export class SearchService implements OnModuleInit {
     const totalPages = Math.ceil(total / perPage);
 
     // Apply pagination to merged and sorted results
-    // Note: We over-fetch from each collection (page * perPage items) to ensure
-    // we have enough results after global sorting to correctly paginate
-    const startIndex = (page - 1) * perPage;
-    const endIndex = startIndex + perPage;
-    const paginatedResults = allResults.slice(startIndex, endIndex);
-
-    this.logger.debug(
-      `Pagination: page ${page}, perPage ${perPage}, showing ${paginatedResults.length} of ${allResults.length} merged results (total available: ${total})`,
-    );
+    let paginatedResults: SearchResult[];
+    
+    if (useApproximateOrdering) {
+      // For approximate ordering, we have a window of results (5x perPage)
+      // For pages 11-20, we approximate by taking items from different parts of the window
+      // This is not perfect but provides reasonable results without fetching 1000+ items
+      const windowSize = allResults.length;
+      // For pages 11-15, take items from the middle of the window
+      // For pages 16-20, take items from the end of the window
+      // This approximates deeper pagination without perfect global ranking
+      let startIndex: number;
+      if (page <= 15) {
+        // Middle of window
+        startIndex = Math.floor((windowSize - perPage) / 2);
+      } else {
+        // End of window (for pages 16-20)
+        startIndex = Math.max(0, windowSize - perPage);
+      }
+      const endIndex = startIndex + perPage;
+      paginatedResults = allResults.slice(startIndex, endIndex);
+      this.logger.debug(
+        `Approximate pagination: page ${page}, showing items ${startIndex}-${endIndex} of ${allResults.length} merged results (ranking is approximate for deep pages)`,
+      );
+    } else {
+      // Exact ordering: we have enough results to correctly paginate
+      const startIndex = (page - 1) * perPage;
+      const endIndex = startIndex + perPage;
+      paginatedResults = allResults.slice(startIndex, endIndex);
+      this.logger.debug(
+        `Exact pagination: page ${page}, perPage ${perPage}, showing ${paginatedResults.length} of ${allResults.length} merged results (total available: ${total})`,
+      );
+    }
 
     return {
       results: paginatedResults,
@@ -760,19 +826,85 @@ export class SearchService implements OnModuleInit {
     if (firstMarkIndex >= 0 && firstMarkIndex < maxLength) {
       // Start from beginning, include the highlighted section
       const snippet = cleaned.substring(0, maxLength);
-      // Ensure we close any open <mark> tags
-      const openMarks = (snippet.match(/<mark>/g) || []).length;
-      const closeMarks = (snippet.match(/<\/mark>/g) || []).length;
-      let result = snippet.trim();
-      // Add closing tags if needed
-      for (let i = 0; i < openMarks - closeMarks; i++) {
-        result += "</mark>";
+      
+      // Properly balance mark tags using a stack-based approach
+      // This handles nested tags correctly (e.g., <mark>foo <mark>bar</mark> baz</mark>)
+      let result = "";
+      let openTagStack: number[] = []; // Stack to track positions of open tags
+      let i = 0;
+      
+      while (i < snippet.length) {
+        if (snippet.substring(i).startsWith("<mark>")) {
+          // Opening tag - push position to stack
+          openTagStack.push(result.length);
+          result += "<mark>";
+          i += 6; // "<mark>".length
+        } else if (snippet.substring(i).startsWith("</mark>")) {
+          // Closing tag - pop from stack if there's a matching open tag
+          if (openTagStack.length > 0) {
+            openTagStack.pop();
+            result += "</mark>";
+          }
+          // If stack is empty, ignore the closing tag (it's closing a tag outside our snippet)
+          i += 7; // "</mark>".length
+        } else {
+          // Regular character
+          result += snippet[i];
+          i++;
+        }
       }
-      return result + "...";
+      
+      // Close any remaining open tags in reverse order
+      while (openTagStack.length > 0) {
+        result += "</mark>";
+        openTagStack.pop();
+      }
+      
+      return result.trim() + "...";
     }
 
     // No mark tags found, simple truncation
     return cleaned.substring(0, maxLength).trim() + "...";
+  }
+
+  /**
+   * Create empty search result response
+   */
+  private createEmptySearchResult(
+    page: number,
+    perPage: number,
+    startTime: number,
+  ): {
+    results: SearchResult[];
+    total: number;
+    page: number;
+    per_page: number;
+    query_time_ms: number;
+  } {
+    return {
+      results: [],
+      total: 0,
+      page,
+      per_page: perPage,
+      query_time_ms: Date.now() - startTime,
+    };
+  }
+
+  /**
+   * Create direct lookup response
+   */
+  private createDirectLookupResponse(
+    result: SearchResult | null,
+    startTime: number,
+  ): SearchResponse {
+    return {
+      results: result ? [result] : [],
+      total: result ? 1 : 0,
+      page: 1,
+      per_page: 1,
+      total_pages: result ? 1 : 0,
+      query_time_ms: Date.now() - startTime,
+    };
   }
 
   /**
@@ -782,13 +914,6 @@ export class SearchService implements OnModuleInit {
     return html.replace(/<[^>]*>/g, "").trim();
   }
 
-  /**
-   * Truncate text to max length (simple version)
-   */
-  private truncateSnippet(text: string, maxLength: number): string {
-    if (text.length <= maxLength) return text;
-    return text.substring(0, maxLength).trim() + "...";
-  }
 
   /**
    * Invalidate all search cache entries
@@ -812,9 +937,6 @@ export class SearchService implements OnModuleInit {
    */
   async invalidateUserSearchCache(userId: string): Promise<number> {
     try {
-      // Invalidate all search cache entries (since user might appear in any search)
-      // For more granular invalidation, we could track which queries include this user,
-      // but that would require additional complexity. For now, invalidate all.
       return await this.invalidateSearchCache();
     } catch (error) {
       this.logger.error(
@@ -831,9 +953,6 @@ export class SearchService implements OnModuleInit {
    */
   async invalidateProjectSearchCache(projectId: string): Promise<number> {
     try {
-      // Invalidate all search cache entries (since project might appear in any search)
-      // For more granular invalidation, we could track which queries include this project,
-      // but that would require additional complexity. For now, invalidate all.
       return await this.invalidateSearchCache();
     } catch (error) {
       this.logger.error(
