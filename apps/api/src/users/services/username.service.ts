@@ -192,15 +192,13 @@ export class UsernameService {
     }
 
     // Queue profile indexing job (non-blocking) so user becomes searchable
-    this.profileService
-      .queueProfileIndex(userId)
-      .catch((error) => {
-        // Log but don't fail - indexing failure shouldn't break username setting
-        this.logger.error(
-          `Failed to queue profile index after username set for user ${userId}:`,
-          error,
-        );
-      });
+    this.profileService.queueProfileIndex(userId).catch((error) => {
+      // Log but don't fail - indexing failure shouldn't break username setting
+      this.logger.error(
+        `Failed to queue profile index after username set for user ${userId}:`,
+        error,
+      );
+    });
 
     // Return the username that was actually saved
     return finalUsername;

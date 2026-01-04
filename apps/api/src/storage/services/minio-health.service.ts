@@ -38,8 +38,12 @@ export class MinIOHealthService {
     secretKey: string;
   } {
     // Prefer dedicated health check credentials (read-only access)
-    const healthAccessKey = this.configService.get<string>("MINIO_HEALTH_ACCESS_KEY");
-    const healthSecretKey = this.configService.get<string>("MINIO_HEALTH_SECRET_KEY");
+    const healthAccessKey = this.configService.get<string>(
+      "MINIO_HEALTH_ACCESS_KEY",
+    );
+    const healthSecretKey = this.configService.get<string>(
+      "MINIO_HEALTH_SECRET_KEY",
+    );
 
     if (healthAccessKey && healthSecretKey) {
       return {
@@ -207,14 +211,15 @@ export class MinIOHealthService {
     );
 
     return healthChecks.map((result) =>
-      result.status === "fulfilled" ? result.value : {
-        healthy: false,
-        endpoint: "unknown",
-        port: 9000,
-        bucketExists: false,
-        error: result.reason?.message || "Unknown error",
-      } as MinIOHealthStatus,
+      result.status === "fulfilled"
+        ? result.value
+        : ({
+            healthy: false,
+            endpoint: "unknown",
+            port: 9000,
+            bucketExists: false,
+            error: result.reason?.message || "Unknown error",
+          } as MinIOHealthStatus),
     );
   }
 }
-

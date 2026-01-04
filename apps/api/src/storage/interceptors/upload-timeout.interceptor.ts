@@ -26,10 +26,10 @@ export class UploadTimeoutInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const request = context.switchToHttp().getRequest();
     const endpoint = request.url;
-    
+
     // Use longer timeout for document uploads (larger files)
-    const timeoutMs = endpoint.includes("/document") 
-      ? this.documentTimeoutMs 
+    const timeoutMs = endpoint.includes("/document")
+      ? this.documentTimeoutMs
       : this.defaultTimeoutMs;
 
     return next.handle().pipe(
@@ -53,4 +53,3 @@ export class UploadTimeoutInterceptor implements NestInterceptor {
     );
   }
 }
-

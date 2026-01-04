@@ -77,12 +77,20 @@ export class UploadProcessor implements OnModuleInit, OnModuleDestroy {
 
           if (normalizedFolder === "avatars") {
             // Use optimized upload for avatars
-            url = await this.storageService.uploadOptimizedAvatar(file, normalizedFolder);
+            url = await this.storageService.uploadOptimizedAvatar(
+              file,
+              normalizedFolder,
+            );
           } else if (normalizedFolder === "documents" || isDocumentMimeType) {
             // Use document upload for documents (includes PDF/DOC/DOCX validation)
             // If MIME type indicates a document, force folder to "documents" to override incorrect folder classification
-            const documentFolder = isDocumentMimeType ? "documents" : (normalizedFolder || "documents");
-            url = await this.storageService.uploadDocument(file, documentFolder);
+            const documentFolder = isDocumentMimeType
+              ? "documents"
+              : normalizedFolder || "documents";
+            url = await this.storageService.uploadDocument(
+              file,
+              documentFolder,
+            );
           } else {
             // Use regular upload for other folders (images, etc.)
             url = await this.storageService.uploadFile(file, normalizedFolder);
@@ -154,4 +162,3 @@ export class UploadProcessor implements OnModuleInit, OnModuleDestroy {
     }
   }
 }
-

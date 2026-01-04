@@ -32,7 +32,9 @@ export function SearchFilters({
     <div className="space-y-6">
       {/* Type Filter */}
       <div>
-        <h3 className="text-sm font-semibold text-foreground mb-3">Filter By</h3>
+        <h3 className="text-sm font-semibold text-foreground mb-3">
+          Filter By
+        </h3>
         <div className="space-y-1">
           <button
             onClick={() => handleTypeChange("profiles")}
@@ -114,23 +116,30 @@ export function SearchFilters({
 
       {/* Query-based Search Explanation */}
       <div>
-        <h3 className="text-sm font-semibold text-foreground mb-3">Advanced Search</h3>
+        <h3 className="text-sm font-semibold text-foreground mb-3">
+          Advanced Search
+        </h3>
         <div className="space-y-3 text-xs text-muted-foreground">
           <p className="leading-relaxed">
-            Use query qualifiers to perform targeted searches and navigate directly to specific profiles or projects.
+            Use query qualifiers to perform targeted searches and navigate
+            directly to specific profiles or projects.
           </p>
           <div className="space-y-2.5">
             <div className="flex flex-col gap-1">
               <code className="text-[#00AA00] font-mono text-xs bg-muted/50 px-2 py-1 rounded border border-border/50">
                 profile:username
               </code>
-              <span className="text-xs text-muted-foreground">Navigate directly to a user profile</span>
+              <span className="text-xs text-muted-foreground">
+                Navigate directly to a user profile
+              </span>
             </div>
             <div className="flex flex-col gap-1">
               <code className="text-[#00AA00] font-mono text-xs bg-muted/50 px-2 py-1 rounded border border-border/50">
                 project:username/project-name
               </code>
-              <span className="text-xs text-muted-foreground">Navigate directly to a specific project</span>
+              <span className="text-xs text-muted-foreground">
+                Navigate directly to a specific project
+              </span>
             </div>
           </div>
         </div>

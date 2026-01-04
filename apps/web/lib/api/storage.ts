@@ -177,7 +177,12 @@ export const storageApi = {
               statusResponse = await uploadClient.get<{
                 id: string;
                 state: string;
-                result?: { url: string; fileName: string; size: number; mimetype: string };
+                result?: {
+                  url: string;
+                  fileName: string;
+                  size: number;
+                  mimetype: string;
+                };
                 failedReason?: string;
               }>(`/upload/upload-status/${jobId}`);
             } catch (pollError: any) {
@@ -188,7 +193,10 @@ export const storageApi = {
               throw pollError;
             }
 
-            if (statusResponse.data.state === "completed" && statusResponse.data.result) {
+            if (
+              statusResponse.data.state === "completed" &&
+              statusResponse.data.result
+            ) {
               return statusResponse.data.result;
             }
 

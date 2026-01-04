@@ -95,8 +95,15 @@ export class StorageController {
   })
   @ApiResponse({ status: 400, description: "Invalid file type or size" })
   @ApiResponse({ status: 401, description: "Unauthorized" })
-  @ApiResponse({ status: 408, description: "Request timeout - upload took longer than 30 seconds" })
-  @ApiResponse({ status: 429, description: "Too many requests - rate limit exceeded (10 uploads per minute)" })
+  @ApiResponse({
+    status: 408,
+    description: "Request timeout - upload took longer than 30 seconds",
+  })
+  @ApiResponse({
+    status: 429,
+    description:
+      "Too many requests - rate limit exceeded (10 uploads per minute)",
+  })
   @ApiResponse({
     status: 202,
     description: "Upload queued for processing",
@@ -143,7 +150,10 @@ export class StorageController {
           mimetype: file.mimetype,
         };
       } catch (error: any) {
-        this.logger.error(`Failed to upload avatar: ${error.message}`, error.stack);
+        this.logger.error(
+          `Failed to upload avatar: ${error.message}`,
+          error.stack,
+        );
         throw new BadRequestException(
           `Failed to upload avatar: ${error.message}`,
         );
@@ -225,8 +235,15 @@ export class StorageController {
     description: "Invalid file type, size, or too many files",
   })
   @ApiResponse({ status: 401, description: "Unauthorized" })
-  @ApiResponse({ status: 408, description: "Request timeout - upload took longer than 30 seconds" })
-  @ApiResponse({ status: 429, description: "Too many requests - rate limit exceeded (10 uploads per minute)" })
+  @ApiResponse({
+    status: 408,
+    description: "Request timeout - upload took longer than 30 seconds",
+  })
+  @ApiResponse({
+    status: 429,
+    description:
+      "Too many requests - rate limit exceeded (10 uploads per minute)",
+  })
   async uploadImages(
     @UploadedFiles() files: Express.Multer.File[],
     @Body("folder") folder?: string,
@@ -285,8 +302,15 @@ export class StorageController {
   })
   @ApiResponse({ status: 400, description: "Invalid file type or size" })
   @ApiResponse({ status: 401, description: "Unauthorized" })
-  @ApiResponse({ status: 408, description: "Request timeout - upload took longer than 60 seconds" })
-  @ApiResponse({ status: 429, description: "Too many requests - rate limit exceeded (5 uploads per minute)" })
+  @ApiResponse({
+    status: 408,
+    description: "Request timeout - upload took longer than 60 seconds",
+  })
+  @ApiResponse({
+    status: 429,
+    description:
+      "Too many requests - rate limit exceeded (5 uploads per minute)",
+  })
   async uploadDocument(
     @UploadedFile() file: Express.Multer.File,
     @Body("folder") folder?: string,
@@ -496,7 +520,10 @@ export class StorageController {
     },
   })
   @ApiResponse({ status: 404, description: "Job not found" })
-  @ApiResponse({ status: 403, description: "Forbidden - job belongs to another user" })
+  @ApiResponse({
+    status: 403,
+    description: "Forbidden - job belongs to another user",
+  })
   @ApiResponse({ status: 401, description: "Unauthorized" })
   async getUploadStatus(
     @Param("jobId") jobId: string,

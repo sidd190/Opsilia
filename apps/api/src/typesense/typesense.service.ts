@@ -144,7 +144,7 @@ export class TypesenseService implements OnModuleInit {
         error.httpStatus === 404 ||
         error.status === 404 ||
         error.message?.includes("Schema mismatch");
-      
+
       if (isNotFound) {
         this.logger.log(`Creating collection '${collectionName}'`);
         await this.client.collections().create(schema as any);
@@ -300,7 +300,6 @@ export class TypesenseService implements OnModuleInit {
     );
   }
 
-
   private async createProjectsCollection() {
     await this.createCollectionIfNotExists(
       "projects",
@@ -347,7 +346,6 @@ export class TypesenseService implements OnModuleInit {
       ["readme"], // Check that readme field exists (required for search)
     );
   }
-
 
   async indexUser(user: {
     id: string;

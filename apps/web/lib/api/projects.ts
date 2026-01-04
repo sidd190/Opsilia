@@ -134,8 +134,8 @@ export const projectsApi = {
 
   async importFromGitHubBulk(
     repositories: ImportGitHubProjectRequest[],
-  ): Promise<{ 
-    imported: Project[]; 
+  ): Promise<{
+    imported: Project[];
     failed: Array<{ repositoryId: number; error: string }>;
     summary: { total: number; successful: number; failed: number };
   }> {

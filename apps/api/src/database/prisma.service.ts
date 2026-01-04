@@ -26,16 +26,14 @@ export class PrismaService
       urlParams.get("connection_limit") || "20",
       10,
     );
-    const poolTimeout = parseInt(
-      urlParams.get("pool_timeout") || "20",
-      10,
-    );
+    const poolTimeout = parseInt(urlParams.get("pool_timeout") || "20", 10);
 
     // Configure logging based on environment
     // Set PRISMA_LOG_QUERIES=true to enable query logging in any environment
-    const logQueries = 
+    const logQueries =
       process.env.PRISMA_LOG_QUERIES === "true" ||
-      (process.env.NODE_ENV === "development" && process.env.PRISMA_LOG_QUERIES !== "false");
+      (process.env.NODE_ENV === "development" &&
+        process.env.PRISMA_LOG_QUERIES !== "false");
 
     super({
       datasources: {
@@ -43,16 +41,15 @@ export class PrismaService
           url: databaseUrl,
         },
       },
-      log: logQueries 
-        ? ["query", "error", "warn"] 
-        : ["error", "warn"],
+      log: logQueries ? ["query", "error", "warn"] : ["error", "warn"],
     });
 
     // Initialize read replica if configured
     if (readReplicaUrl) {
-      const logQueries = 
+      const logQueries =
         process.env.PRISMA_LOG_QUERIES === "true" ||
-        (process.env.NODE_ENV === "development" && process.env.PRISMA_LOG_QUERIES !== "false");
+        (process.env.NODE_ENV === "development" &&
+          process.env.PRISMA_LOG_QUERIES !== "false");
 
       this.readReplica = new PrismaClient({
         datasources: {
@@ -60,9 +57,7 @@ export class PrismaService
             url: readReplicaUrl,
           },
         },
-        log: logQueries
-          ? ["query", "error", "warn"]
-          : ["error", "warn"],
+        log: logQueries ? ["query", "error", "warn"] : ["error", "warn"],
       });
 
       this.logger.log(
@@ -117,7 +112,10 @@ export class PrismaService
       } catch (replicaError) {
         replicaMetrics = {
           connected: false,
-          error: replicaError instanceof Error ? replicaError.message : String(replicaError),
+          error:
+            replicaError instanceof Error
+              ? replicaError.message
+              : String(replicaError),
         };
       }
     }

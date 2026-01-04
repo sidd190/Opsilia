@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { usePublicProjects, usePublicProfile } from "@/lib/hooks/use-public-data";
+import {
+  usePublicProjects,
+  usePublicProfile,
+} from "@/lib/hooks/use-public-data";
 import { PublicProjectCard } from "./public-project-card";
 import { PublicProfileSidebar } from "@/components/profile/public-profile-sidebar";
 import { Button, Skeleton } from "@repo/ui";
@@ -84,12 +87,10 @@ export function PublicProjectsClient({
     isLoading,
     error,
   } = usePublicProjects(username, currentPage, 20);
-  
-  const {
-    data: profile,
-    isLoading: profileLoading,
-  } = usePublicProfile(username);
-  
+
+  const { data: profile, isLoading: profileLoading } =
+    usePublicProfile(username);
+
   const isOwnProfile = user?.username === username;
 
   // Loading state with skeleton
@@ -208,7 +209,8 @@ export function PublicProjectsClient({
                 <div className="mb-6">
                   {result.meta.total > 0 && (
                     <p className="text-muted-foreground">
-                      {result.meta.total} project{result.meta.total !== 1 ? "s" : ""}
+                      {result.meta.total} project
+                      {result.meta.total !== 1 ? "s" : ""}
                     </p>
                   )}
                 </div>
@@ -237,7 +239,9 @@ export function PublicProjectsClient({
                           {currentPage > 1 && (
                             <Link
                               href={`/${username}/projects${
-                                currentPage - 1 > 1 ? `?page=${currentPage - 1}` : ""
+                                currentPage - 1 > 1
+                                  ? `?page=${currentPage - 1}`
+                                  : ""
                               }`}
                             >
                               <Button variant="outline">Previous</Button>

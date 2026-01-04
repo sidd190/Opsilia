@@ -418,7 +418,7 @@ export class SearchService implements OnModuleInit {
     try {
       // Only highlight README for meaningful queries (performance optimization)
       const shouldHighlightReadme = query.trim().length > 3;
-      
+
       const searchParams: any = {
         q: query,
         query_by: "name,description,readme,userName",
@@ -731,7 +731,7 @@ export class SearchService implements OnModuleInit {
 
     // Apply pagination to merged and sorted results
     let paginatedResults: SearchResult[];
-    
+
     if (useApproximateOrdering) {
       // For approximate ordering, we have a window of results (5x perPage)
       // For pages 11-20, we approximate by taking items from different parts of the window
@@ -739,9 +739,14 @@ export class SearchService implements OnModuleInit {
       const windowSize = allResults.length;
       // Linear progression through the window for pages 11-20
       // Map page 11-20 to positions 0 through windowSize-perPage
-      const pageOffset = page - SearchService.APPROXIMATE_ORDERING_THRESHOLD - 1; // 0-9 for pages 11-20
+      const pageOffset =
+        page - SearchService.APPROXIMATE_ORDERING_THRESHOLD - 1; // 0-9 for pages 11-20
       const maxOffset = Math.max(0, windowSize - perPage);
-      const progressionRatio = pageOffset / (SearchService.MAX_PAGE - SearchService.APPROXIMATE_ORDERING_THRESHOLD-1);
+      const progressionRatio =
+        pageOffset /
+        (SearchService.MAX_PAGE -
+          SearchService.APPROXIMATE_ORDERING_THRESHOLD -
+          1);
       const startIndex = Math.floor(progressionRatio * maxOffset);
       const endIndex = startIndex + perPage;
       paginatedResults = allResults.slice(startIndex, endIndex);
@@ -821,13 +826,13 @@ export class SearchService implements OnModuleInit {
     if (firstMarkIndex >= 0 && firstMarkIndex < maxLength) {
       // Start from beginning, include the highlighted section
       const snippet = cleaned.substring(0, maxLength);
-      
+
       // Properly balance mark tags using a stack-based approach
       // This handles nested tags correctly (e.g., <mark>foo <mark>bar</mark> baz</mark>)
       let result = "";
       let openTagStack: number[] = []; // Stack to track positions of open tags
       let i = 0;
-      
+
       while (i < snippet.length) {
         if (snippet.substring(i).startsWith("<mark>")) {
           // Opening tag - push position to stack
@@ -848,13 +853,13 @@ export class SearchService implements OnModuleInit {
           i++;
         }
       }
-      
+
       // Close any remaining open tags in reverse order
       while (openTagStack.length > 0) {
         result += "</mark>";
         openTagStack.pop();
       }
-      
+
       return result.trim() + "...";
     }
 
@@ -908,7 +913,6 @@ export class SearchService implements OnModuleInit {
   private stripHtmlTags(html: string): string {
     return html.replace(/<[^>]*>/g, "").trim();
   }
-
 
   /**
    * Invalidate all search cache entries

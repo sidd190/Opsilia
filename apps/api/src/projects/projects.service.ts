@@ -468,9 +468,7 @@ export class ProjectsService implements OnModuleDestroy {
       },
       select: { githubId: true, userId: true },
     });
-    const existingGithubIds = new Set(
-      existingProjects.map((p) => p.githubId),
-    );
+    const existingGithubIds = new Set(existingProjects.map((p) => p.githubId));
     const existingByUser = new Map<string, string>();
     existingProjects.forEach((p) => {
       existingByUser.set(p.githubId, p.userId);
@@ -539,8 +537,7 @@ export class ProjectsService implements OnModuleDestroy {
           );
           failed.push({
             repositoryId: repoDto.repositoryId,
-            error:
-              result.reason?.message || result.reason || "Unknown error",
+            error: result.reason?.message || result.reason || "Unknown error",
           });
         }
       });
@@ -615,7 +612,12 @@ export class ProjectsService implements OnModuleDestroy {
 
     const readme = importReadme
       ? await this.githubService
-          .getRepoReadme(userId, owner, repositoryName, repoDetails.defaultBranch)
+          .getRepoReadme(
+            userId,
+            owner,
+            repositoryName,
+            repoDetails.defaultBranch,
+          )
           .catch(() => null)
       : null;
 

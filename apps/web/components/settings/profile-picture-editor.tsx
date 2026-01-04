@@ -50,7 +50,9 @@ export function ProfilePictureEditor({
   const [hoverCorner, setHoverCorner] = useState<number>(-1);
   const [isUploading, setIsUploading] = useState(false);
   const [isLoadingGitHubAvatar, setIsLoadingGitHubAvatar] = useState(false);
-  const [compressionProgress, setCompressionProgress] = useState<number | null>(null);
+  const [compressionProgress, setCompressionProgress] = useState<number | null>(
+    null,
+  );
   const [isCompressing, setIsCompressing] = useState(false);
 
   const avatarUrl = user ? (user as ExtendedUser)?.avatar : undefined;
@@ -87,7 +89,9 @@ export function ProfilePictureEditor({
 
       const originalSize = (file.size / 1024 / 1024).toFixed(2);
       const compressedSize = (compressedFile.size / 1024 / 1024).toFixed(2);
-      const reduction = ((1 - compressedFile.size / file.size) * 100).toFixed(1);
+      const reduction = ((1 - compressedFile.size / file.size) * 100).toFixed(
+        1,
+      );
 
       console.log(
         `Image compressed: ${originalSize}MB → ${compressedSize}MB (${reduction}% reduction)`,
@@ -782,7 +786,9 @@ export function ProfilePictureEditor({
             {isCompressing && (
               <div className="w-full max-w-md space-y-2">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Compressing image...</span>
+                  <span className="text-muted-foreground">
+                    Compressing image...
+                  </span>
                   {compressionProgress !== null && (
                     <span className="text-muted-foreground">
                       {Math.round(compressionProgress)}%

@@ -5,6 +5,9 @@ const nextConfig = {
     optimizePackageImports: ["@repo/ui", "@radix-ui/react-icons"],
   },
 
+  // Server external packages configuration
+  serverExternalPackages: ["jsdom"],
+
   // Image optimization
   images: {
     formats: ["image/webp", "image/avif"],

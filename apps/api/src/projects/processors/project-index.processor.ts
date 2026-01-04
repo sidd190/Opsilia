@@ -26,12 +26,16 @@ export class ProjectIndexProcessor implements OnModuleInit, OnModuleDestroy {
       "project-index",
       async (job) => {
         const { projectId } = job.data;
-        if (!projectId || typeof projectId !== 'string') {
-          throw new PermanentJobError('Invalid job data: projectId is required and must be a string');
+        if (!projectId || typeof projectId !== "string") {
+          throw new PermanentJobError(
+            "Invalid job data: projectId is required and must be a string",
+          );
         }
         const startTime = Date.now();
 
-        this.logger.debug(`Processing project index job for project ${projectId}`);
+        this.logger.debug(
+          `Processing project index job for project ${projectId}`,
+        );
 
         try {
           // Fetch fresh data from database
@@ -140,4 +144,3 @@ export class ProjectIndexProcessor implements OnModuleInit, OnModuleDestroy {
     }
   }
 }
-

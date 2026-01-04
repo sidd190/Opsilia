@@ -9,7 +9,10 @@ import { ConfigService } from "@nestjs/config";
 import * as Minio from "minio";
 import { randomUUID } from "crypto";
 import { Queue } from "bullmq";
-import { ImageOptimizerService, OptimizedImages } from "./services/image-optimizer.service";
+import {
+  ImageOptimizerService,
+  OptimizedImages,
+} from "./services/image-optimizer.service";
 
 @Injectable()
 export class StorageService implements OnModuleInit, OnModuleDestroy {
@@ -68,7 +71,10 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
     // Initialize queue for file deletion
     const redisConnection = {
       host: this.configService.get<string>("REDIS_HOST") || "localhost",
-      port: parseInt(this.configService.get<string>("REDIS_PORT") || "6379", 10),
+      port: parseInt(
+        this.configService.get<string>("REDIS_PORT") || "6379",
+        10,
+      ),
       maxRetriesPerRequest: null,
     };
 
@@ -258,7 +264,11 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
    * Upload a single optimized image to MinIO
    */
   private async uploadOptimizedImage(
-    optimizedImage: { buffer: Buffer; fileName: string; format: "webp" | "jpeg" },
+    optimizedImage: {
+      buffer: Buffer;
+      fileName: string;
+      format: "webp" | "jpeg";
+    },
     folder: string,
   ): Promise<string> {
     const contentType =
@@ -384,7 +394,9 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
           },
         },
       );
-      this.logger.debug(`Queued file deletion for URL: ${url}${userId ? ` (user: ${userId})` : ""}`);
+      this.logger.debug(
+        `Queued file deletion for URL: ${url}${userId ? ` (user: ${userId})` : ""}`,
+      );
     } catch (error) {
       this.logger.error(
         `Failed to queue file deletion for URL ${url}: ${error instanceof Error ? error.message : String(error)}`,

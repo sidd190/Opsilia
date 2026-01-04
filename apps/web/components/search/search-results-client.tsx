@@ -179,16 +179,24 @@ export function SearchResultsClient({
               <div className="flex items-center justify-between mb-4">
                 <div>
                   {isLoading ? (
-                    <span className="text-sm text-muted-foreground">Searching...</span>
+                    <span className="text-sm text-muted-foreground">
+                      Searching...
+                    </span>
                   ) : error ? (
-                    <span className="text-sm text-muted-foreground">Error loading results</span>
+                    <span className="text-sm text-muted-foreground">
+                      Error loading results
+                    </span>
                   ) : (
                     <span>
                       <span className="text-base text-white font-medium">
-                        {formatResultCount(total)} result{total !== 1 ? "s" : ""}
+                        {formatResultCount(total)} result
+                        {total !== 1 ? "s" : ""}
                       </span>
                       {queryTime > 0 && (
-                        <span className="text-sm text-muted-foreground"> ({queryTime} ms)</span>
+                        <span className="text-sm text-muted-foreground">
+                          {" "}
+                          ({queryTime} ms)
+                        </span>
                       )}
                     </span>
                   )}
@@ -260,9 +268,13 @@ export function SearchResultsClient({
                           {total !== 1 ? "s" : ""}
                         </span>
                         {queryTime > 0 && (
-                          <span className="text-sm text-muted-foreground ml-2">({queryTime} ms)</span>
+                          <span className="text-sm text-muted-foreground ml-2">
+                            ({queryTime} ms)
+                          </span>
                         )}
-                        <span className="text-sm text-muted-foreground mx-2">•</span>
+                        <span className="text-sm text-muted-foreground mx-2">
+                          •
+                        </span>
                         <span className="text-sm text-muted-foreground">
                           Page {page} of {totalPages}
                         </span>

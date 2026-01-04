@@ -1,5 +1,16 @@
-import { Controller, Get, HttpStatus, HttpException, UseGuards } from "@nestjs/common";
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from "@nestjs/swagger";
+import {
+  Controller,
+  Get,
+  HttpStatus,
+  HttpException,
+  UseGuards,
+} from "@nestjs/common";
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from "@nestjs/swagger";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { MinIOHealthService } from "../storage/services/minio-health.service";
@@ -21,14 +32,16 @@ export class HealthController {
   @Roles("ADMIN")
   @Get("database/pool")
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Get database connection pool metrics (admin only)" })
+  @ApiOperation({
+    summary: "Get database connection pool metrics (admin only)",
+  })
   @ApiResponse({
-   status: 401,
-   description: "Unauthorized - Invalid or missing authentication token",
- })
+    status: 401,
+    description: "Unauthorized - Invalid or missing authentication token",
+  })
   @ApiResponse({
-   status: 403,
-   description: "Forbidden - Requires ADMIN role",
+    status: 403,
+    description: "Forbidden - Requires ADMIN role",
   })
   @ApiResponse({
     status: 404,
@@ -137,53 +150,53 @@ export class HealthController {
                     },
                   ],
                 },
-            redis: {
-              oneOf: [
-                {
-                  type: "object",
-                  required: ["status", "error"],
-                  properties: {
-                    status: { type: "string", example: "unhealthy" },
-                    error: {
-                      type: "string",
-                      example: "Connection refused",
+                redis: {
+                  oneOf: [
+                    {
+                      type: "object",
+                      required: ["status", "error"],
+                      properties: {
+                        status: { type: "string", example: "unhealthy" },
+                        error: {
+                          type: "string",
+                          example: "Connection refused",
+                        },
+                      },
                     },
-                  },
-                },
-                {
-                  type: "object",
-                  required: ["status", "responseTime"],
-                  properties: {
-                    status: { type: "string", example: "healthy" },
-                    responseTime: { type: "string", example: "2ms" },
-                  },
-                },
-              ],
-            },
-            storage: {
-              oneOf: [
-                {
-                  type: "object",
-                  required: ["status", "error"],
-                  properties: {
-                    status: { type: "string", example: "unhealthy" },
-                    error: {
-                      type: "string",
-                      example: "Connection timeout",
+                    {
+                      type: "object",
+                      required: ["status", "responseTime"],
+                      properties: {
+                        status: { type: "string", example: "healthy" },
+                        responseTime: { type: "string", example: "2ms" },
+                      },
                     },
-                  },
+                  ],
                 },
-                {
-                  type: "object",
-                  required: ["status", "responseTime"],
-                  properties: {
-                    status: { type: "string", example: "healthy" },
-                    responseTime: { type: "string", example: "10ms" },
-                    bucketExists: { type: "boolean", example: true },
-                  },
+                storage: {
+                  oneOf: [
+                    {
+                      type: "object",
+                      required: ["status", "error"],
+                      properties: {
+                        status: { type: "string", example: "unhealthy" },
+                        error: {
+                          type: "string",
+                          example: "Connection timeout",
+                        },
+                      },
+                    },
+                    {
+                      type: "object",
+                      required: ["status", "responseTime"],
+                      properties: {
+                        status: { type: "string", example: "healthy" },
+                        responseTime: { type: "string", example: "10ms" },
+                        bucketExists: { type: "boolean", example: true },
+                      },
+                    },
+                  ],
                 },
-              ],
-            },
               },
             },
           },

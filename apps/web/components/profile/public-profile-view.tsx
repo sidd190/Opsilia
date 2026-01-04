@@ -14,19 +14,19 @@ export function PublicProfileView({ profile }: PublicProfileViewProps) {
 
   return (
     <div className="p-4 sm:p-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
-            {/* Sidebar - matches existing profile page layout */}
-            <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0">
-              <PublicProfileSidebar
-                profile={profile}
-                showEditButton={isOwnProfile}
-              />
-            </aside>
+      <div className="max-w-7xl mx-auto">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
+          {/* Sidebar - matches existing profile page layout */}
+          <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0">
+            <PublicProfileSidebar
+              profile={profile}
+              showEditButton={isOwnProfile}
+            />
+          </aside>
 
-            {/* Main content */}
-            <main className="flex-1 min-w-0">
-              <div className="space-y-6">
+          {/* Main content */}
+          <main className="flex-1 min-w-0">
+            <div className="space-y-6">
               {/* Skills */}
               {profile.developerProfile &&
                 profile.developerProfile.skills &&
@@ -109,10 +109,10 @@ export function PublicProfileView({ profile }: PublicProfileViewProps) {
                   </p>
                 </div>
               )}
-              </div>
-            </main>
-          </div>
+            </div>
+          </main>
         </div>
+      </div>
     </div>
   );
 }

@@ -4,12 +4,13 @@
  */
 
 import DOMPurify from "isomorphic-dompurify";
+import type { Config } from "dompurify";
 
 /**
  * Configuration for DOMPurify to only allow <mark> tags
  * This prevents XSS while preserving search highlighting
  */
-const SANITIZE_CONFIG: DOMPurify.Config = {
+const SANITIZE_CONFIG: Config = {
   ALLOWED_TAGS: ["mark"],
   ALLOWED_ATTR: [], // No attributes allowed, not even on <mark>
   KEEP_CONTENT: true, // Keep text content even if tags are removed

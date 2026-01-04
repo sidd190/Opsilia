@@ -32,7 +32,10 @@ export class UploadQueue implements OnModuleDestroy {
   constructor(private configService: ConfigService) {
     const redisConnection = {
       host: this.configService.get<string>("REDIS_HOST") || "localhost",
-      port: parseInt(this.configService.get<string>("REDIS_PORT") || "6379", 10),
+      port: parseInt(
+        this.configService.get<string>("REDIS_PORT") || "6379",
+        10,
+      ),
       maxRetriesPerRequest: null,
     };
 
@@ -51,31 +54,30 @@ export class UploadQueue implements OnModuleDestroy {
       // Ensure buffer is properly serialized (convert to array for JSON serialization)
       const serializedData = {
         ...data,
-        fileBuffer: data.fileBuffer instanceof Buffer 
-          ? Array.from(data.fileBuffer) // Convert Buffer to array for serialization
-          : data.fileBuffer,
+        fileBuffer:
+          data.fileBuffer instanceof Buffer
+            ? Array.from(data.fileBuffer) // Convert Buffer to array for serialization
+            : data.fileBuffer,
       };
 
-      const job = await this.queue.add(
-        "process-upload",
-        serializedData,
-        {
-          attempts: 3,
-          backoff: {
-            type: "exponential",
-            delay: 2000,
-          },
-          removeOnComplete: {
-            age: 3600, // Keep completed jobs for 1 hour
-            count: 1000, // Keep last 1000 completed jobs
-          },
-          removeOnFail: {
-            age: 86400, // Keep failed jobs for 24 hours for debugging
-          },
+      const job = await this.queue.add("process-upload", serializedData, {
+        attempts: 3,
+        backoff: {
+          type: "exponential",
+          delay: 2000,
         },
-      );
+        removeOnComplete: {
+          age: 3600, // Keep completed jobs for 1 hour
+          count: 1000, // Keep last 1000 completed jobs
+        },
+        removeOnFail: {
+          age: 86400, // Keep failed jobs for 24 hours for debugging
+        },
+      });
 
-      this.logger.debug(`Upload job ${job.id} queued for file: ${data.fileName}`);
+      this.logger.debug(
+        `Upload job ${job.id} queued for file: ${data.fileName}`,
+      );
       return job.id;
     } catch (error) {
       this.logger.error(
@@ -129,4 +131,3 @@ export class UploadQueue implements OnModuleDestroy {
     }
   }
 }
-

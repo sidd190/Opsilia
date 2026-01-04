@@ -114,16 +114,16 @@ export function useUpdateProject() {
 }
 
 // Delete Project Hook
-export function useDeleteProject(
-  router?: { push: (href: string) => void },
-) {
+export function useDeleteProject(router?: { push: (href: string) => void }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   return useMutation({
     mutationFn: (id: string) => projectsApi.deleteProject(id),
     onMutate: async (deletedId) => {
-      await queryClient.cancelQueries({ queryKey: projectsKeys.detail(deletedId) });
+      await queryClient.cancelQueries({
+        queryKey: projectsKeys.detail(deletedId),
+      });
       queryClient.removeQueries({ queryKey: projectsKeys.detail(deletedId) });
     },
     onSuccess: (_, deletedId) => {
@@ -167,7 +167,7 @@ export function useBulkImportFromGitHub() {
 
       toast({
         title: "Success",
-        description: `Imported ${count} project${count !== 1 ? 's' : ''} from GitHub`,
+        description: `Imported ${count} project${count !== 1 ? "s" : ""} from GitHub`,
       });
     },
     onError: (error: unknown) => {

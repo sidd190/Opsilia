@@ -40,7 +40,8 @@ export class SearchQueryDto {
   type?: "profiles" | "projects";
 
   @ApiProperty({
-    description: "Page number (maximum: 20, pages 11-20 use approximate ordering)",
+    description:
+      "Page number (maximum: 20, pages 11-20 use approximate ordering)",
     required: false,
     minimum: 1,
     maximum: 20,

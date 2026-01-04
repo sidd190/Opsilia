@@ -13,13 +13,17 @@ export function Header() {
   const pathname = usePathname();
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  
+
   // Remove border only on public profile page (/{username}) or public projects page (/{username}/projects)
   // Exclude routes like /search, /login, /signup, /dashboard that should have borders
-  const isPublicProfilePage = pathname && (
-    (/^\/[^\/]+$/.test(pathname) && !pathname.startsWith('/search') && !pathname.startsWith('/login') && !pathname.startsWith('/signup') && !pathname.startsWith('/dashboard')) || // Exact match: /{username} (but not /search, /login, etc.)
-    /^\/[^\/]+\/projects(\?.*)?$/.test(pathname) // Match: /{username}/projects or /{username}/projects?page=1
-  );
+  const isPublicProfilePage =
+    pathname &&
+    ((/^\/[^\/]+$/.test(pathname) &&
+      !pathname.startsWith("/search") &&
+      !pathname.startsWith("/login") &&
+      !pathname.startsWith("/signup") &&
+      !pathname.startsWith("/dashboard")) || // Exact match: /{username} (but not /search, /login, etc.)
+      /^\/[^\/]+\/projects(\?.*)?$/.test(pathname)); // Match: /{username}/projects or /{username}/projects?page=1
 
   // Keyboard shortcut: press "/" to open search
   useEffect(() => {
@@ -41,7 +45,9 @@ export function Header() {
   }, [isSearchOpen]);
 
   return (
-    <header className={`bg-[#f9fafb] dark:bg-[#010409] ${!isPublicProfilePage ? 'border-b border-border' : ''} px-3 sm:px-4 md:px-6 py-3 sm:py-4 relative z-40`}>
+    <header
+      className={`bg-[#f9fafb] dark:bg-[#010409] ${!isPublicProfilePage ? "border-b border-border" : ""} px-3 sm:px-4 md:px-6 py-3 sm:py-4 relative z-40`}
+    >
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center">
           <button

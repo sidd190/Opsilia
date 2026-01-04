@@ -3,10 +3,7 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import FocusLock from "react-focus-lock";
-import {
-  isDirectLookup,
-  parseQuery,
-} from "@/lib/utils/query-parser";
+import { isDirectLookup, parseQuery } from "@/lib/utils/query-parser";
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -95,7 +92,7 @@ export function SearchModal({
       // Check if it's a direct lookup query
       if (isDirectLookup(trimmedQuery)) {
         const parsed = parseQuery(trimmedQuery);
-        
+
         // For profile:username, redirect directly to profile page
         if (parsed.filters.type === "profile" && parsed.filters.username) {
           // Validate username doesn't contain path traversal or other dangerous characters
@@ -115,7 +112,7 @@ export function SearchModal({
           onClose();
           return;
         }
-        
+
         // For project lookups, call API directly and redirect immediately
         if (
           parsed.filters.type === "project" &&
@@ -149,7 +146,7 @@ export function SearchModal({
           } catch (error) {
             console.error("Failed to lookup project directly:", error);
           }
-          
+
           // Fallback: go to search page if direct lookup fails
           onSearchChange(trimmedQuery);
           addRecentSearch(trimmedQuery);
@@ -221,7 +218,7 @@ export function SearchModal({
       if (e.key === "Enter") {
         e.preventDefault();
         const trimmedQuery = searchQuery.trim();
-        
+
         // If a recent search is selected, use it; otherwise use current query
         if (
           showRecentSearches &&
@@ -273,7 +270,6 @@ export function SearchModal({
     }
   }, [selectedIndex]);
 
-
   if (!isOpen) return null;
 
   return (
@@ -317,8 +313,9 @@ export function SearchModal({
                   const qualifier = match?.[1] || "";
                   const value = match?.[2] || "";
                   // Only show syntax highlighting if we have both qualifier and a non-empty value
-                  const hasSyntax = !!match && qualifier && value.trim().length > 0;
-                  
+                  const hasSyntax =
+                    !!match && qualifier && value.trim().length > 0;
+
                   return (
                     <>
                       <input
@@ -331,18 +328,23 @@ export function SearchModal({
                           setShowRecentSearches(false);
                         }}
                         onFocus={() => {
-                          if (searchQuery.length === 0 && recentSearches.length > 0) {
+                          if (
+                            searchQuery.length === 0 &&
+                            recentSearches.length > 0
+                          ) {
                             setShowRecentSearches(true);
                           }
                         }}
                         aria-label="Search profiles and projects"
-                        aria-describedby={hasSyntax ? "search-syntax-hint" : undefined}
+                        aria-describedby={
+                          hasSyntax ? "search-syntax-hint" : undefined
+                        }
                         // Keep text visible for accessibility - screen readers and copy-paste need the actual value
                         // Use text-transparent only for visual overlay, but ensure caret is visible
                         className={`w-full pl-10 pr-4 py-3 bg-background border border-border rounded-md placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#00AA00] focus:border-[#00AA00] ${
-                          hasSyntax 
-                            ? 'text-transparent caret-foreground' 
-                            : 'text-foreground'
+                          hasSyntax
+                            ? "text-transparent caret-foreground"
+                            : "text-foreground"
                         }`}
                         autoFocus
                         autoComplete="off"
@@ -350,14 +352,14 @@ export function SearchModal({
                       />
                       {hasSyntax && (
                         <>
-                          <div 
+                          <div
                             className="absolute inset-0 flex items-center pl-10 pr-4 py-3 pointer-events-none"
                             aria-hidden="true"
                             id="search-syntax-hint"
                           >
-                          <span className="text-foreground">{qualifier}</span>
-                          <span className="text-[#00AA00]">{value}</span>
-                        </div>
+                            <span className="text-foreground">{qualifier}</span>
+                            <span className="text-[#00AA00]">{value}</span>
+                          </div>
                           {/* Screen reader announcement for syntax highlighting context */}
                           <span className="sr-only" aria-live="polite">
                             Search syntax detected: {qualifier} {value}
@@ -418,7 +420,9 @@ export function SearchModal({
                         </svg>
                         <span className="text-foreground">{query}</span>
                       </div>
-                      <span className="text-xs text-muted-foreground">Search all over Opsilia</span>
+                      <span className="text-xs text-muted-foreground">
+                        Search all over Opsilia
+                      </span>
                     </div>
                   </div>
                 ))}

@@ -68,7 +68,9 @@ export class ImageOptimizerService {
       // Validate that the file is an image
       const metadata = await sharp(file.buffer).metadata();
       if (!metadata.width || !metadata.height) {
-        throw new BadRequestException("Invalid image file: unable to read dimensions");
+        throw new BadRequestException(
+          "Invalid image file: unable to read dimensions",
+        );
       }
 
       this.logger.debug(
@@ -76,8 +78,8 @@ export class ImageOptimizerService {
       );
 
       // Process all sizes in parallel for better performance
-      const optimizationPromises = ImageOptimizerService.IMAGE_SIZES.map((size) =>
-        this.processImageSize(file.buffer, size, baseFileName),
+      const optimizationPromises = ImageOptimizerService.IMAGE_SIZES.map(
+        (size) => this.processImageSize(file.buffer, size, baseFileName),
       );
 
       const [thumb, medium, full] = await Promise.all(optimizationPromises);
@@ -162,17 +164,26 @@ export class ImageOptimizerService {
   /**
    * Get the recommended size for a given use case
    */
-  static getSizeForUseCase(useCase: "avatar" | "thumbnail" | "full"): ImageSizes {
+  static getSizeForUseCase(
+    useCase: "avatar" | "thumbnail" | "full",
+  ): ImageSizes {
     switch (useCase) {
       case "avatar":
-        return ImageOptimizerService.IMAGE_SIZES.find((s) => s.name === "medium")!;
+        return ImageOptimizerService.IMAGE_SIZES.find(
+          (s) => s.name === "medium",
+        )!;
       case "thumbnail":
-        return ImageOptimizerService.IMAGE_SIZES.find((s) => s.name === "thumb")!;
+        return ImageOptimizerService.IMAGE_SIZES.find(
+          (s) => s.name === "thumb",
+        )!;
       case "full":
-        return ImageOptimizerService.IMAGE_SIZES.find((s) => s.name === "full")!;
+        return ImageOptimizerService.IMAGE_SIZES.find(
+          (s) => s.name === "full",
+        )!;
       default:
-        return ImageOptimizerService.IMAGE_SIZES.find((s) => s.name === "medium")!;
+        return ImageOptimizerService.IMAGE_SIZES.find(
+          (s) => s.name === "medium",
+        )!;
     }
   }
 }
-

@@ -415,7 +415,12 @@ export class ProfileService implements OnModuleDestroy {
           }
 
           // Return profile, username, and old resume URL for cache invalidation and file deletion
-          return { profile, username: user.username, oldResumeUrl, oldAvatarUrl };
+          return {
+            profile,
+            username: user.username,
+            oldResumeUrl,
+            oldAvatarUrl,
+          };
         },
         {
           isolationLevel: "ReadCommitted", // Prevent dirty reads

@@ -32,7 +32,11 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
   const deleteProject = useDeleteProject(router);
   // Disable query when deletion is in progress or successful
   const isDeleting = deleteProject.isPending || deleteProject.isSuccess;
-  const { data: project, isLoading, error } = useProject(projectId, !isDeleting);
+  const {
+    data: project,
+    isLoading,
+    error,
+  } = useProject(projectId, !isDeleting);
 
   const handleDelete = async () => {
     if (!window.confirm("Are you sure you want to delete this project?")) {
