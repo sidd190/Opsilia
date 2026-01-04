@@ -11,7 +11,8 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: "Opsilia - Developer Community & Hiring Platform",
-  description: "Connect with developers and build amazing things",
+  description:
+    "Connect developers with opportunities. A modern platform where developers showcase their work and employers find the perfect talent.",
 };
 
 export default function RootLayout({
@@ -40,6 +41,26 @@ export default function RootLayout({
                   } else {
                     root.classList.remove("dark");
                   }
+                }
+                
+                // Hide landing header immediately if user is logged in (on any profile page)
+                try {
+                  const pathname = window.location.pathname;
+                  const pathSegments = pathname.split("/").filter(Boolean);
+                  const username = pathSegments[0];
+                  
+                  // If we're on a profile page (has username in path)
+                  if (username && pathSegments.length >= 1) {
+                    const storedUser = localStorage.getItem("user");
+                    const accessToken = localStorage.getItem("access_token");
+                    
+                    // If user is logged in, hide landing header (they'll see dashboard header)
+                    if (storedUser && accessToken) {
+                      root.classList.add("hide-landing-header");
+                    }
+                  }
+                } catch (e) {
+                  // Ignore errors
                 }
               })();
             `,

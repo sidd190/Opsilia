@@ -32,12 +32,9 @@ export class GoogleStrategy extends PassportStrategy(Strategy, "google") {
   ): Promise<void> {
     const { id, name, emails, photos, _json } = profile;
 
+    // Google OAuth doesn't guarantee email verification status
+    // We'll verify email ownership separately in findOrCreateOAuthUser
     const emailVerified = false;
-
-    this.logger.log(
-      `Google OAuth: Requiring our own email verification for ${emails[0]?.value?.substring(0, 3)}***. ` +
-        `Verification email will be sent.`,
-    );
 
     const user = {
       googleId: id,

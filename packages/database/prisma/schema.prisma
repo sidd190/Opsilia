@@ -305,6 +305,8 @@ model Project {
   @@index([githubId])
   @@index([featured])
   @@index([sourceType])
+  @@index([userId, status]) // Composite index for filtering by user and status
+  @@index([createdAt(sort: Desc)]) // Index for ordering by creation date
 }
 
 model Job {

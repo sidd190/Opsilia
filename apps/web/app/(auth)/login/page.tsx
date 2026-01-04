@@ -127,13 +127,13 @@ function LoginPageContent() {
   const handleGoogleLogin = () => {
     const apiUrl =
       process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-    window.location.href = `${apiUrl}/auth/google?intent=login`;
+    window.location.href = `${apiUrl}/auth/google`;
   };
 
   const handleGitHubLogin = () => {
     const apiUrl =
       process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-    window.location.href = `${apiUrl}/auth/github?intent=login`;
+    window.location.href = `${apiUrl}/auth/github`;
   };
 
   const isFormValid =
@@ -295,7 +295,7 @@ function LoginPageContent() {
 
               {/* API Error */}
               {apiError && (
-                <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-600 dark:text-red-400">
+                <div className="mb-4 p-3 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-600 dark:text-red-400">
                   {apiError}
                 </div>
               )}

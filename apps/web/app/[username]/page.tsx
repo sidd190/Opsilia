@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { profileApi } from "@/lib/api/profile";
-import { PublicProfileView } from "@/components/profile/public-profile-view";
+import { PublicProfileClient } from "@/components/profile/public-profile-client";
 
 interface PageProps {
   params: Promise<{
@@ -17,27 +17,8 @@ export default async function PublicProfilePage({ params }: PageProps) {
     notFound();
   }
 
-  try {
-    const profile = await profileApi.getPublicProfileByUsername(username);
-
-    if (!profile) {
-      notFound();
-    }
-
-    return <PublicProfileView profile={profile} />;
-  } catch (error) {
-    // Only log unexpected errors, not 404s (which are handled by notFound())
-    // Check for status property instead of string matching
-    if (
-      error &&
-      typeof error === "object" &&
-      "status" in error &&
-      error.status !== 404
-    ) {
-      console.error("Error fetching public profile:", error);
-    }
-    notFound();
-  }
+  // Use client component with React Query hooks for client-side caching
+  return <PublicProfileClient username={username} />;
 }
 
 // Generate metadata for SEO

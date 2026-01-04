@@ -38,11 +38,11 @@ export function useProjects(params?: {
 }
 
 // Get Single Project Hook
-export function useProject(id: string) {
+export function useProject(id: string, enabled: boolean = true) {
   return useQuery({
     queryKey: projectsKeys.detail(id),
     queryFn: () => projectsApi.getProject(id),
-    enabled: !!id,
+    enabled: !!id && enabled,
     staleTime: 5 * 60 * 1000,
   });
 }
@@ -114,23 +114,31 @@ export function useUpdateProject() {
 }
 
 // Delete Project Hook
-export function useDeleteProject() {
+export function useDeleteProject(router?: { push: (href: string) => void }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   return useMutation({
     mutationFn: (id: string) => projectsApi.deleteProject(id),
-    onSuccess: (_, deletedId) => {
-      // Remove from cache
+    onMutate: async (deletedId) => {
+      await queryClient.cancelQueries({
+        queryKey: projectsKeys.detail(deletedId),
+      });
       queryClient.removeQueries({ queryKey: projectsKeys.detail(deletedId) });
-
-      // Invalidate lists
+    },
+    onSuccess: (_, deletedId) => {
+      queryClient.removeQueries({ queryKey: projectsKeys.detail(deletedId) });
       queryClient.invalidateQueries({ queryKey: projectsKeys.lists() });
 
       toast({
         title: "Success",
         description: "Project deleted successfully!",
       });
+
+      // Navigate after successful deletion
+      if (router) {
+        router.push("/dashboard/developer/projects");
+      }
     },
     onError: (error: unknown) => {
       const message =
@@ -155,9 +163,11 @@ export function useBulkImportFromGitHub() {
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: projectsKeys.lists() });
 
+      const count = result.summary?.successful ?? result.imported?.length ?? 0;
+
       toast({
         title: "Success",
-        description: `Successfully imported ${result.imported || 0} projects from GitHub!`,
+        description: `Imported ${count} project${count !== 1 ? "s" : ""} from GitHub`,
       });
     },
     onError: (error: unknown) => {

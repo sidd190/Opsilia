@@ -17,6 +17,7 @@
     "start:fresh": "./start-fresh.sh"
   },
   "devDependencies": {
+    "@swc/helpers": "^0.5.18",
     "husky": "^9.1.7",
     "lint-staged": "^16.2.7",
     "prettier": "^3.6.2",
@@ -31,5 +32,11 @@
     "@prisma/client": "^5.8.0",
     "axios": "^1.13.2",
     "ioredis": "^5.8.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "glob": "^10.0.0",
+      "inflight": "npm:once@^1.4.0"
+    }
   }
 }

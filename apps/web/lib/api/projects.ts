@@ -1,6 +1,60 @@
 import { apiClient } from "./client";
 import { type Project } from "@repo/types";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+
+/**
+ * Public project with additional user and readme fields
+ * This matches what the API returns for public project endpoints
+ */
+export type PublicProject = Project & {
+  user?: {
+    id: string;
+    name: string | null;
+    username: string | null;
+    avatar: string | null;
+  };
+  readme?: string | null;
+};
+
+/**
+ * Shared helper function for fetching public API endpoints with consistent error handling
+ */
+async function fetchPublicAPI<T>(
+  endpoint: string,
+  notFoundMessage: string,
+): Promise<T> {
+  try {
+    const response = await fetch(`${API_URL}${endpoint}`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        const error = new Error(notFoundMessage);
+        (error as any).status = 404;
+        throw error;
+      }
+      const error = new Error(`Failed to fetch: ${response.statusText}`);
+      (error as any).status = response.status;
+      throw error;
+    }
+
+    return await response.json();
+  } catch (error) {
+    // Re-throw with status if it's a fetch error
+    if (error instanceof Error && !("status" in error)) {
+      // Network or other fetch errors (including JSON parsing errors)
+      (error as any).status = 0; // 0 indicates network error
+    }
+    throw error;
+  }
+}
+
 export interface ProjectsResponse {
   data: Project[];
   meta: {
@@ -80,10 +134,41 @@ export const projectsApi = {
 
   async importFromGitHubBulk(
     repositories: ImportGitHubProjectRequest[],
-  ): Promise<{ imported: number; failed: number }> {
+  ): Promise<{
+    imported: Project[];
+    failed: Array<{ repositoryId: number; error: string }>;
+    summary: { total: number; successful: number; failed: number };
+  }> {
     const response = await apiClient.post("/projects/import-github/bulk", {
       repositories,
     });
     return response.data;
   },
 };
+
+/**
+ * Get public project by username and project ID
+ */
+export async function getPublicProjectByUsernameAndId(
+  username: string,
+  projectId: string,
+): Promise<PublicProject> {
+  return fetchPublicAPI<PublicProject>(
+    `/projects/public/${encodeURIComponent(username)}/${encodeURIComponent(projectId)}`,
+    "Project not found",
+  );
+}
+
+/**
+ * Get all public projects by username
+ */
+export async function getPublicProjectsByUsername(
+  username: string,
+  page: number = 1,
+  limit: number = 20,
+): Promise<ProjectsResponse> {
+  return fetchPublicAPI<ProjectsResponse>(
+    `/projects/public/${encodeURIComponent(username)}?page=${page}&limit=${limit}`,
+    "User not found",
+  );
+}

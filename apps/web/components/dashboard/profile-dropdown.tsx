@@ -102,7 +102,11 @@ export function ProfileDropdown() {
           {/* Menu Items */}
           <div className="py-1">
             <Link
-              href="/dashboard/developer/profile"
+              href={
+                user?.username
+                  ? `/${user.username}`
+                  : "/dashboard/developer/profile"
+              }
               onClick={() => setIsDropdownOpen(false)}
               className="flex items-center space-x-3 px-4 py-2 text-sm text-foreground hover:bg-muted transition-colors"
             >

@@ -8,6 +8,22 @@ export class TypesenseService implements OnModuleInit {
   private client: Typesense.Client;
 
   constructor(private configService: ConfigService) {
+    // Validate API key - fail fast in production if missing
+    const apiKey = this.configService.get<string>("TYPESENSE_API_KEY");
+    const nodeEnv = this.configService.get<string>("NODE_ENV") || "development";
+
+    if (!apiKey) {
+      if (nodeEnv === "production") {
+        throw new Error(
+          "TYPESENSE_API_KEY must be set in production environment",
+        );
+      }
+      // In development, log a warning and use fallback
+      this.logger.warn(
+        "TYPESENSE_API_KEY not set, using development fallback key. This should not be used in production.",
+      );
+    }
+
     this.client = new Typesense.Client({
       nodes: [
         {
@@ -20,9 +36,7 @@ export class TypesenseService implements OnModuleInit {
             this.configService.get<string>("TYPESENSE_PROTOCOL") || "http",
         },
       ],
-      apiKey:
-        this.configService.get<string>("TYPESENSE_API_KEY") ||
-        "opsilia_typesense_dev_key",
+      apiKey: apiKey || "opsilia_typesense_dev_key",
       connectionTimeoutSeconds: 2,
     });
   }
@@ -55,6 +69,10 @@ export class TypesenseService implements OnModuleInit {
 
   /**
    * Generic method to create or validate a Typesense collection
+   *
+   * Note: Typesense does not support schema updates. Adding new fields requires
+   * recreating the collection, which causes data loss. In production, schema
+   * mismatches will cause the service to fail rather than delete data.
    */
   private async createCollectionIfNotExists(
     collectionName: string,
@@ -64,7 +82,11 @@ export class TypesenseService implements OnModuleInit {
       default_sorting_field: string;
     },
     requiredFieldForSorting: string,
+    requiredFields?: string[], // Additional required fields to check
   ): Promise<void> {
+    const nodeEnv = this.configService.get<string>("NODE_ENV") || "development";
+    const isProduction = nodeEnv === "production";
+
     try {
       const existing = await this.client.collections(collectionName).retrieve();
       this.logger.log(`Collection '${collectionName}' already exists`);
@@ -73,15 +95,57 @@ export class TypesenseService implements OnModuleInit {
         (f: any) => f.name === requiredFieldForSorting && !f.optional,
       );
 
-      if (!hasRequiredField) {
+      // Check for additional required fields (like username for users collection)
+      const hasAllRequiredFields =
+        !requiredFields ||
+        requiredFields.every((fieldName) =>
+          existing.fields?.some((f: any) => f.name === fieldName),
+        );
+
+      if (!hasRequiredField || !hasAllRequiredFields) {
+        const missingFields: string[] = [];
+        if (!hasRequiredField) {
+          missingFields.push(requiredFieldForSorting);
+        }
+        if (!hasAllRequiredFields && requiredFields) {
+          missingFields.push(
+            ...requiredFields.filter(
+              (fieldName) =>
+                !existing.fields?.some((f: any) => f.name === fieldName),
+            ),
+          );
+        }
+
+        const errorMessage = `Collection '${collectionName}' has schema mismatch. Missing required fields: ${missingFields.join(", ")}.`;
+
+        if (isProduction) {
+          // In production, fail rather than delete data
+          this.logger.error(
+            `${errorMessage} Schema changes require manual migration. Service will not start to prevent data loss.`,
+          );
+          throw new Error(
+            `Schema mismatch in production: ${collectionName}. Missing fields: ${missingFields.join(", ")}. Manual migration required.`,
+          );
+        }
+
+        // In development, warn and delete (with clear data loss warning)
+        this.logger.error(
+          `⚠️  DATA LOSS WARNING: ${errorMessage} Deleting and recreating collection will cause ALL indexed documents to be lost.`,
+        );
         this.logger.warn(
-          `Collection '${collectionName}' has incorrect schema. Deleting and recreating...`,
+          `Deleting collection '${collectionName}' to recreate with correct schema. All indexed data will be lost.`,
         );
         await this.client.collections(collectionName).delete();
         throw new Error("Schema mismatch - will recreate");
       }
     } catch (error: any) {
-      if (error.message?.includes("Schema mismatch") || error.status === 404) {
+      // Check for 404 or schema mismatch - both indicate collection doesn't exist
+      const isNotFound =
+        error.httpStatus === 404 ||
+        error.status === 404 ||
+        error.message?.includes("Schema mismatch");
+
+      if (isNotFound) {
         this.logger.log(`Creating collection '${collectionName}'`);
         await this.client.collections().create(schema as any);
         this.logger.log(`Collection '${collectionName}' created successfully`);
@@ -122,7 +186,13 @@ export class TypesenseService implements OnModuleInit {
         fields: [
           { name: "id", type: "string" },
           { name: "name", type: "string", optional: true },
-          { name: "email", type: "string" },
+          { name: "username", type: "string", optional: true }, // Opsilia username (required for public profiles)
+          {
+            name: "email",
+            type: "string",
+            index: false,
+          }, // Stored but NOT indexed/searchable to prevent email exposure in search results (privacy protection)
+          { name: "avatar", type: "string", optional: true, index: false }, // Avatar URL (stored but not searchable)
           { name: "role", type: "string", facet: true },
           { name: "bio", type: "string", optional: true },
           { name: "location", type: "string", optional: true, facet: true },
@@ -162,7 +232,30 @@ export class TypesenseService implements OnModuleInit {
         default_sorting_field: "combinedScore",
       },
       "combinedScore",
+      ["username"], // Check that username field exists (required for search)
     );
+  }
+
+  /**
+   * Generic method to ensure a collection exists before indexing
+   * This is a defensive check in case initialization failed silently
+   */
+  private async ensureCollectionExists(
+    collectionName: string,
+    createCollectionFn: () => Promise<void>,
+  ): Promise<void> {
+    try {
+      await this.client.collections(collectionName).retrieve();
+    } catch (error: any) {
+      if (error.httpStatus === 404 || error.status === 404) {
+        this.logger.warn(
+          `${collectionName} collection not found, attempting to create it`,
+        );
+        await createCollectionFn();
+      } else {
+        throw error;
+      }
+    }
   }
 
   private async createJobsCollection() {
@@ -216,10 +309,12 @@ export class TypesenseService implements OnModuleInit {
           { name: "id", type: "string" },
           { name: "name", type: "string" },
           { name: "description", type: "string", optional: true },
+          { name: "readme", type: "string", optional: true }, // README content for discoverability
 
           // Owner
           { name: "userId", type: "string" },
           { name: "userName", type: "string", optional: true },
+          { name: "userAvatar", type: "string", optional: true, index: false }, // Project owner's avatar URL
 
           // Links
           { name: "url", type: "string", optional: true },
@@ -248,21 +343,24 @@ export class TypesenseService implements OnModuleInit {
         default_sorting_field: "stars",
       },
       "stars",
+      ["readme"], // Check that readme field exists (required for search)
     );
   }
 
   async indexUser(user: {
     id: string;
     name?: string;
+    username?: string; // Opsilia username (required for public profiles)
     email: string;
     role: string;
+    avatar?: string; // Avatar URL
     bio?: string;
     location?: string;
     skills?: string[];
     title?: string;
     experience?: number;
     availability?: string;
-    githubUsername?: string;
+    githubUsername?: string; // Display only, NOT used for search
     targetRoles?: string[];
     githubScore?: number;
     leetcodeUsername?: string;
@@ -272,14 +370,27 @@ export class TypesenseService implements OnModuleInit {
     isPremium?: boolean;
     createdAt: Date;
   }) {
+    // CRITICAL: Only index users with username set (public profiles only)
+    if (!user.username) {
+      this.logger.debug(`Skipping user ${user.id} - no username set`);
+      return;
+    }
+
     try {
+      // Ensure collection exists before indexing (defensive check)
+      await this.ensureCollectionExists("users", () =>
+        this.createUsersCollection(),
+      );
+
       await this.client
         .collections("users")
         .documents()
         .upsert({
           id: user.id,
           name: user.name || "",
+          username: user.username || "", // Opsilia username for search
           email: user.email,
+          avatar: user.avatar || "", // Avatar URL
           role: user.role,
           bio: user.bio || "",
           location: user.location || "",
@@ -287,7 +398,7 @@ export class TypesenseService implements OnModuleInit {
           title: user.title || "",
           experience: user.experience || 0,
           availability: user.availability || "",
-          githubUsername: user.githubUsername || "",
+          githubUsername: user.githubUsername || "", // Display only, NOT for search
           targetRoles: user.targetRoles || [],
           githubScore: user.githubScore || 0,
           leetcodeUsername: user.leetcodeUsername || "",
@@ -297,7 +408,9 @@ export class TypesenseService implements OnModuleInit {
           isPremium: user.isPremium || false,
           createdAt: this.toUnixTimestamp(user.createdAt),
         });
-      this.logger.debug(`Indexed user: ${user.id}`);
+      this.logger.debug(
+        `Indexed user: ${user.id} (username: ${user.username})`,
+      );
     } catch (error) {
       this.logger.error(`Failed to index user ${user.id}`, error);
       throw error;
@@ -324,6 +437,11 @@ export class TypesenseService implements OnModuleInit {
     createdAt: Date;
   }) {
     try {
+      // Ensure collection exists before indexing (defensive check)
+      await this.ensureCollectionExists("jobs", () =>
+        this.createJobsCollection(),
+      );
+
       await this.client
         .collections("jobs")
         .documents()
@@ -359,8 +477,10 @@ export class TypesenseService implements OnModuleInit {
     id: string;
     name: string;
     description?: string;
+    readme?: string; // README content for discoverability
     userId: string;
     userName?: string;
+    userAvatar?: string; // Project owner's avatar URL
     url?: string;
     repoUrl?: string;
     languages: string[];
@@ -375,6 +495,11 @@ export class TypesenseService implements OnModuleInit {
     createdAt: Date;
   }) {
     try {
+      // Ensure collection exists before indexing (defensive check)
+      await this.ensureCollectionExists("projects", () =>
+        this.createProjectsCollection(),
+      );
+
       await this.client
         .collections("projects")
         .documents()
@@ -382,8 +507,10 @@ export class TypesenseService implements OnModuleInit {
           id: project.id,
           name: project.name,
           description: project.description || "",
+          readme: project.readme || "", // README content for search
           userId: project.userId,
           userName: project.userName || "",
+          userAvatar: project.userAvatar || "",
           url: project.url || "",
           repoUrl: project.repoUrl || "",
           languages: project.languages,

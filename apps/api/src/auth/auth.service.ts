@@ -189,7 +189,6 @@ export class AuthService {
   async googleLogin(
     googleUser: GoogleUser,
     ipAddress?: string,
-    intent?: string,
   ): Promise<AuthResponseDto> {
     const { email, name, googleId, picture, emailVerified } = googleUser;
 
@@ -200,7 +199,6 @@ export class AuthService {
       "google",
       ipAddress || "unknown",
       emailVerified, // Pass email verification status
-      intent,
     );
 
     // Check if merge is required
@@ -225,7 +223,6 @@ export class AuthService {
   async githubLogin(
     githubUser: GithubUser,
     ipAddress?: string,
-    intent?: string,
   ): Promise<AuthResponseDto> {
     const {
       email,
@@ -244,7 +241,6 @@ export class AuthService {
       "github",
       ipAddress || "unknown",
       emailVerified, // Pass email verification status
-      intent,
     );
 
     // Check if merge is required
@@ -359,7 +355,6 @@ export class AuthService {
     provider: "google" | "github",
     ipAddress: string,
     providerEmailVerified?: boolean,
-    intent?: string,
   ): Promise<{
     user: {
       id: string;
@@ -391,14 +386,7 @@ export class AuthService {
     });
 
     if (!user) {
-      // If intent is "login" and user doesn't exist, reject account creation
-      if (intent === "login") {
-        throw new NotFoundException(
-          "Account not found. Please sign up first to create an account.",
-        );
-      }
-
-      // New user - create account (intent is "signup" or undefined)
+      // New user - create account
       // Security: Only set emailVerified to true if explicitly verified by provider
       // Default to false if verification status is missing/undefined (defense in depth)
       const emailVerified = providerEmailVerified === true;
@@ -428,6 +416,10 @@ export class AuthService {
       // Send verification email if user is not verified (non-blocking)
       // This ensures users can verify their email even if OAuth provider didn't confirm verification
       if (!emailVerified) {
+        this.logger.log(
+          `${provider} OAuth: Requiring our own email verification for ${email.substring(0, 3)}***. ` +
+            `Verification email will be sent.`,
+        );
         this.emailVerificationService
           .sendVerificationEmail(createdUser.id, ipAddress)
           .catch((error) => {
@@ -435,6 +427,10 @@ export class AuthService {
               `Failed to send verification email to new ${provider} OAuth user ${createdUser.id}: ${error.message}`,
             );
           });
+      } else {
+        this.logger.debug(
+          `${provider} OAuth: Email already verified by provider for ${email.substring(0, 3)}***`,
+        );
       }
 
       return { user: createdUser };
@@ -445,7 +441,43 @@ export class AuthService {
     const isProviderLinked = !!user[providerId];
 
     if (isProviderLinked) {
-      // Provider already linked - return existing user (normal login)
+      const oldAvatar = user.avatar;
+      const newAvatar = oauthData.avatar;
+
+      const isUserUploadedAvatar =
+        oldAvatar &&
+        (oldAvatar.includes("/opsilia/avatars/") ||
+          oldAvatar.includes("localhost:9000") ||
+          oldAvatar.includes("/avatars/"));
+
+      const isOAuthAvatar =
+        oldAvatar &&
+        !isUserUploadedAvatar &&
+        (oldAvatar.includes("googleusercontent.com") ||
+          oldAvatar.includes("github.com") ||
+          oldAvatar.includes("githubusercontent.com") ||
+          oldAvatar.startsWith("https://") ||
+          oldAvatar.startsWith("http://"));
+
+      if (newAvatar && !oldAvatar) {
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: { avatar: newAvatar },
+        });
+
+        this.logger.debug(
+          `Set initial avatar for user ${user.id} from ${provider} OAuth: ${newAvatar}`,
+        );
+      } else if (isUserUploadedAvatar && newAvatar) {
+        this.logger.debug(
+          `Preserving user-uploaded avatar for user ${user.id} (OAuth avatar ignored)`,
+        );
+      } else if (isOAuthAvatar && newAvatar) {
+        this.logger.debug(
+          `Preserving existing OAuth avatar for user ${user.id} (${provider} avatar ignored for consistency)`,
+        );
+      }
+
       // Use public select - sensitive fields available via getCurrentUser
       const freshUser = await this.prisma.user.findUnique({
         where: { id: user.id },

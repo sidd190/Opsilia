@@ -29,25 +29,35 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
   const { user } = useAuth();
   const [showEditForm, setShowEditForm] = useState(false);
 
-  const { data: project, isLoading, error } = useProject(projectId);
-  const deleteProject = useDeleteProject();
+  const deleteProject = useDeleteProject(router);
+  // Disable query when deletion is in progress or successful
+  const isDeleting = deleteProject.isPending || deleteProject.isSuccess;
+  const {
+    data: project,
+    isLoading,
+    error,
+  } = useProject(projectId, !isDeleting);
 
   const handleDelete = async () => {
     if (!window.confirm("Are you sure you want to delete this project?")) {
       return;
     }
-
-    try {
-      await deleteProject.mutateAsync(projectId);
-      router.push("/dashboard/developer/projects");
-    } catch {
-      // Error is handled by the mutation hook
-    }
+    deleteProject.mutate(projectId);
   };
 
   const handleEdit = () => {
     setShowEditForm(true);
   };
+
+  if (isDeleting) {
+    return (
+      <div className="min-h-[400px] flex items-center justify-center">
+        <div className="text-white">
+          {deleteProject.isPending ? "Deleting project..." : "Redirecting..."}
+        </div>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -57,6 +67,7 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
     );
   }
 
+  // Only show error if there's an actual error and we're not deleting
   if (error || !project) {
     return (
       <div className="min-h-[400px] flex items-center justify-center">

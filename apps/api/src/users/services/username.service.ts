@@ -3,17 +3,25 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  Inject,
+  forwardRef,
+  Logger,
 } from "@nestjs/common";
 import { PrismaService } from "../../database/prisma.service";
 import { UsernameValidationService } from "./username-validation.service";
 import { UsernameSource } from "@prisma/client";
 import { PrismaClientKnownRequestError } from "@prisma/client/runtime/library";
+import { ProfileService } from "../../profile/profile.service";
 
 @Injectable()
 export class UsernameService {
+  private readonly logger = new Logger(UsernameService.name);
+
   constructor(
     private prisma: PrismaService,
     private validationService: UsernameValidationService,
+    @Inject(forwardRef(() => ProfileService))
+    private profileService: ProfileService,
   ) {}
 
   async getUsernameStatus(userId: string) {
@@ -182,6 +190,15 @@ export class UsernameService {
       // Re-throw other errors
       throw error;
     }
+
+    // Queue profile indexing job (non-blocking) so user becomes searchable
+    this.profileService.queueProfileIndex(userId).catch((error) => {
+      // Log but don't fail - indexing failure shouldn't break username setting
+      this.logger.error(
+        `Failed to queue profile index after username set for user ${userId}:`,
+        error,
+      );
+    });
 
     // Return the username that was actually saved
     return finalUsername;

@@ -1,8 +1,23 @@
-import { Controller, Get, HttpStatus, HttpException } from "@nestjs/common";
-import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
+import {
+  Controller,
+  Get,
+  HttpStatus,
+  HttpException,
+  UseGuards,
+} from "@nestjs/common";
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from "@nestjs/swagger";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
+import { MinIOHealthService } from "../storage/services/minio-health.service";
 import { Public } from "../auth/decorators/public.decorator";
+import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { RolesGuard } from "../auth/guards/roles.guard";
+import { Roles } from "../auth/decorators/roles.decorator";
 
 @ApiTags("health")
 @Controller("health")
@@ -10,7 +25,57 @@ export class HealthController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly minioHealth: MinIOHealthService,
   ) {}
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("ADMIN")
+  @Get("database/pool")
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Get database connection pool metrics (admin only)",
+  })
+  @ApiResponse({
+    status: 401,
+    description: "Unauthorized - Invalid or missing authentication token",
+  })
+  @ApiResponse({
+    status: 403,
+    description: "Forbidden - Requires ADMIN role",
+  })
+  @ApiResponse({
+    status: 404,
+    description: "Database connection pool metrics not available",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Connection pool metrics",
+    schema: {
+      type: "object",
+      properties: {
+        primary: {
+          type: "object",
+          properties: {
+            connected: { type: "boolean" },
+            responseTime: { type: "string" },
+            error: { type: "string" },
+          },
+        },
+        readReplica: {
+          type: "object",
+          nullable: true,
+          properties: {
+            connected: { type: "boolean" },
+            responseTime: { type: "string" },
+            error: { type: "string" },
+          },
+        },
+      },
+    },
+  })
+  async getConnectionPoolMetrics() {
+    return await this.prisma.getConnectionPoolMetrics();
+  }
 
   @Public()
   @Get()
@@ -108,6 +173,30 @@ export class HealthController {
                     },
                   ],
                 },
+                storage: {
+                  oneOf: [
+                    {
+                      type: "object",
+                      required: ["status", "error"],
+                      properties: {
+                        status: { type: "string", example: "unhealthy" },
+                        error: {
+                          type: "string",
+                          example: "Connection timeout",
+                        },
+                      },
+                    },
+                    {
+                      type: "object",
+                      required: ["status", "responseTime"],
+                      properties: {
+                        status: { type: "string", example: "healthy" },
+                        responseTime: { type: "string", example: "10ms" },
+                        bucketExists: { type: "boolean", example: true },
+                      },
+                    },
+                  ],
+                },
               },
             },
           },
@@ -137,9 +226,15 @@ export class HealthController {
 
     try {
       const checks = await Promise.race([
-        Promise.all([this.checkDatabase(), this.checkRedis()]).then(
-          ([database, redis]) => ({ database, redis }),
-        ),
+        Promise.all([
+          this.checkDatabase(),
+          this.checkRedis(),
+          this.checkStorage(),
+        ]).then(([database, redis, storage]) => ({
+          database,
+          redis,
+          storage,
+        })),
         timeoutPromise,
       ]);
 
@@ -182,6 +277,32 @@ export class HealthController {
 
   private async checkRedis() {
     return this.checkService(() => this.redis.getClient().ping());
+  }
+
+  private async checkStorage() {
+    try {
+      const start = Date.now();
+      const healthStatus = await this.minioHealth.checkHealth();
+      const responseTime = Date.now() - start;
+
+      if (!healthStatus.healthy) {
+        return {
+          status: "unhealthy",
+          error: healthStatus.error || "MinIO health check failed",
+        };
+      }
+
+      return {
+        status: "healthy",
+        responseTime: `${responseTime}ms`,
+        bucketExists: healthStatus.bucketExists,
+      };
+    } catch (error) {
+      return {
+        status: "unhealthy",
+        error: error instanceof Error ? error.message : "Unknown error",
+      };
+    }
   }
 
   private async checkService(checkFn: () => Promise<unknown>) {

@@ -37,7 +37,9 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    if (isDevelopment) {
+    // Don't log 404 errors in development - they're often expected (e.g., after deletion)
+    // Only log if it's not a 404 or if it's a server error
+    if (isDevelopment && error.response?.status !== 404) {
       logError("API Error", error, {
         url: error.config?.url,
         method: error.config?.method,
@@ -46,7 +48,16 @@ apiClient.interceptors.response.use(
     }
 
     // Handle 401 with token refresh
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    // Skip token refresh for auth endpoints (login/signup) - these are expected to return 401
+    const isAuthEndpoint =
+      originalRequest.url?.includes("/auth/login") ||
+      originalRequest.url?.includes("/auth/signup");
+
+    if (
+      error.response?.status === 401 &&
+      !originalRequest._retry &&
+      !isAuthEndpoint
+    ) {
       originalRequest._retry = true;
 
       try {
