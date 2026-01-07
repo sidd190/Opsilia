@@ -9,6 +9,7 @@ import { storageApi } from "@/lib/api/storage";
 import { profileApi } from "@/lib/api/profile";
 import { useToast } from "@repo/ui";
 import type { User } from "@repo/types";
+import { TopLoadingBar } from "@/components/ui/top-loading-bar";
 
 // ExtendedUser interface removed - not used
 
@@ -123,6 +124,8 @@ export default function PublicProfileSettingsPage() {
   }
 
   return (
+    <>
+      <TopLoadingBar isLoading={isSaving || isUploadingResume} />
     <div className="space-y-6 w-full">
       <header className="pb-3 border-b border-border">
         <div>
@@ -793,5 +796,6 @@ export default function PublicProfileSettingsPage() {
         </div>
       </div>
     </div>
+    </>
   );
 }

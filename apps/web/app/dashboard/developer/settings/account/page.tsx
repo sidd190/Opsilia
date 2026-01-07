@@ -7,6 +7,7 @@ import { Button, useToast, Input, Label } from "@repo/ui";
 import { CheckCircledIcon, CrossCircledIcon } from "@radix-ui/react-icons";
 import Link from "next/link";
 import { usernameApi } from "@/lib/api/username";
+import { TopLoadingBar } from "@/components/ui/top-loading-bar";
 
 export default function AccountSettingsPage() {
   const { user, refreshUser } = useAuth();
@@ -22,25 +23,29 @@ export default function AccountSettingsPage() {
 
   if (!user || !syncStatus) {
     return (
-      <div className="space-y-6 w-full">
-        <header className="pb-3 border-b border-border">
-          <h2 className="text-xl sm:text-2xl font-semibold text-foreground mb-1">
-            Account
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Manage your platform connections and account settings.
-          </p>
-        </header>
-        <div className="animate-pulse space-y-4">
-          <div className="h-48 bg-muted rounded-lg"></div>
-          <div className="h-48 bg-muted rounded-lg"></div>
+      <>
+        <TopLoadingBar isLoading={true} />
+        <div className="space-y-6 w-full">
+          <header className="pb-3 border-b border-border">
+            <h2 className="text-xl sm:text-2xl font-semibold text-foreground mb-1">
+              Account
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Manage your platform connections and account settings.
+            </p>
+          </header>
+          <div className="animate-pulse space-y-4">
+            <div className="h-48 bg-muted rounded-lg"></div>
+            <div className="h-48 bg-muted rounded-lg"></div>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
   return (
     <>
+      <TopLoadingBar isLoading={isSettingUsername} />
       <div className="space-y-6 w-full">
         <header className="pb-3 border-b border-border">
           <h2 className="text-xl sm:text-2xl font-semibold text-foreground mb-1">

@@ -14,6 +14,8 @@ import { CreateProfileDto } from "./dto";
 import { JobSeekingStatus } from "@prisma/client";
 import { Queue } from "bullmq";
 import { SearchService } from "../search/search.service";
+import { UserEmbeddingQueue } from "../ai/queues/user-embedding.queue";
+import { UserEmbeddingService } from "../ai/services/user-embedding.service";
 
 @Injectable()
 export class ProfileService implements OnModuleDestroy {
@@ -25,6 +27,8 @@ export class ProfileService implements OnModuleDestroy {
     private prisma: PrismaService,
     private typesense: TypesenseService,
     private redisService: RedisService,
+    private userEmbeddingQueue: UserEmbeddingQueue,
+    private userEmbeddingService: UserEmbeddingService,
     @Inject(forwardRef(() => SearchService))
     private searchService?: SearchService,
   ) {
@@ -529,6 +533,17 @@ export class ProfileService implements OnModuleDestroy {
           // Don't throw - indexing failure shouldn't break profile update
         });
 
+      // Queue embedding regeneration if user has username (public profile)
+      // Priority 5 (medium) since this is an update, not initial generation
+      if (username) {
+        this.userEmbeddingQueue.addEmbeddingJob(userId, 5).catch((error) => {
+          this.logger.error(
+            `Failed to queue embedding regeneration for user ${userId}: ${error.message}`,
+          );
+          // Don't throw - embedding failure shouldn't break profile update
+        });
+      }
+
       // Invalidate caches (outside transaction)
       // Invalidate both profile cache keys (my and view)
       const myProfileCacheKey = `profile:my:${userId}`;
@@ -545,6 +560,17 @@ export class ProfileService implements OnModuleDestroy {
           error,
         );
       });
+      
+      // Invalidate embedding cache if user has username (public profile)
+      if (username) {
+        this.userEmbeddingService.invalidateCache(userId).catch((error) => {
+          this.logger.error(
+            `Failed to invalidate embedding cache for user ${userId}`,
+            error,
+          );
+        });
+      }
+      
       this.logger.debug(`Profile caches invalidated: ${userId}`);
 
       // Invalidate public profile cache
@@ -648,6 +674,18 @@ export class ProfileService implements OnModuleDestroy {
           error,
         );
       });
+      
+      // Invalidate embedding cache if user has username (public profile)
+      // Target roles affect embeddings
+      if (user?.username) {
+        this.userEmbeddingService.invalidateCache(userId).catch((error) => {
+          this.logger.error(
+            `Failed to invalidate embedding cache for user ${userId}`,
+            error,
+          );
+        });
+      }
+      
       this.logger.debug(`Profile caches invalidated: ${userId}`);
 
       // Invalidate public profile cache

@@ -6,6 +6,7 @@ import { Button, Input, Label } from "@repo/ui";
 import { useToast } from "@repo/ui";
 import { isGitHubConnected } from "@/lib/utils/github-utils";
 import { authApi } from "@/lib/api/auth";
+import { TopLoadingBar } from "@/components/ui/top-loading-bar";
 
 // Email validation helper
 const isValidEmail = (email: string): boolean => {
@@ -160,12 +161,14 @@ export default function EmailSettingsPage() {
   };
 
   return (
-    <div className="space-y-6 w-full">
-      <header className="pb-3 border-b border-border">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-semibold text-foreground mb-1 break-words">
-            Emails
-          </h2>
+    <>
+      <TopLoadingBar isLoading={isAddingEmail || isResendingVerification} />
+      <div className="space-y-6 w-full">
+        <header className="pb-3 border-b border-border">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-semibold text-foreground mb-1 break-words">
+              Emails
+            </h2>
           <p className="text-muted-foreground text-sm break-words mt-2">
             Emails you can use to sign in to your account. Verified emails can
             be used as the author or committer addresses for web-based Git
@@ -482,5 +485,6 @@ export default function EmailSettingsPage() {
         </div>
       </div>
     </div>
+    </>
   );
 }

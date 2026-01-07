@@ -30,7 +30,7 @@ export class PrismaService
 
     // Configure logging based on environment
     // Set PRISMA_LOG_QUERIES=true to enable query logging in any environment
-    const logQueries =
+    const logQueries = 
       process.env.PRISMA_LOG_QUERIES === "true" ||
       (process.env.NODE_ENV === "development" &&
         process.env.PRISMA_LOG_QUERIES !== "false");

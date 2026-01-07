@@ -12,6 +12,7 @@ import { UsernameValidationService } from "./username-validation.service";
 import { UsernameSource } from "@prisma/client";
 import { PrismaClientKnownRequestError } from "@prisma/client/runtime/library";
 import { ProfileService } from "../../profile/profile.service";
+import { UserEmbeddingQueue } from "../../ai/queues/user-embedding.queue";
 
 @Injectable()
 export class UsernameService {
@@ -22,6 +23,7 @@ export class UsernameService {
     private validationService: UsernameValidationService,
     @Inject(forwardRef(() => ProfileService))
     private profileService: ProfileService,
+    private userEmbeddingQueue: UserEmbeddingQueue,
   ) {}
 
   async getUsernameStatus(userId: string) {
@@ -196,6 +198,16 @@ export class UsernameService {
       // Log but don't fail - indexing failure shouldn't break username setting
       this.logger.error(
         `Failed to queue profile index after username set for user ${userId}:`,
+        error,
+      );
+    });
+
+    // Queue embedding generation job (non-blocking) for AI-powered matching
+    // Priority 1 (highest) since this is a new public profile
+    this.userEmbeddingQueue.addEmbeddingJob(userId, 1).catch((error) => {
+      // Log but don't fail - embedding failure shouldn't break username setting
+      this.logger.error(
+        `Failed to queue embedding generation after username set for user ${userId}:`,
         error,
       );
     });

@@ -17,6 +17,7 @@ import { useToast } from "@repo/ui";
 import { isGitHubConnected } from "@/lib/utils/github-utils";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authApi } from "@/lib/api/auth";
+import { TopLoadingBar } from "@/components/ui/top-loading-bar";
 
 function PasswordAuthenticationSettingsPageContent() {
   const { user, refreshUser } = useAuth();
@@ -201,11 +202,13 @@ function PasswordAuthenticationSettingsPageContent() {
   };
 
   return (
-    <div className="space-y-6 w-full">
-      <header className="pb-3 border-b border-border">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-semibold text-foreground mb-1 break-words">
-            Sign in methods
+    <>
+      <TopLoadingBar isLoading={isUpdating || isUnlinking} />
+      <div className="space-y-6 w-full">
+        <header className="pb-3 border-b border-border">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-semibold text-foreground mb-1 break-words">
+              Sign in methods
           </h2>
         </div>
       </header>
@@ -674,6 +677,7 @@ function PasswordAuthenticationSettingsPageContent() {
         </DialogContent>
       </Dialog>
     </div>
+    </>
   );
 }
 

@@ -16,6 +16,7 @@ import { DashboardModule } from "./dashboard/dashboard.module";
 import { ValidationModule } from "./validation/validation.module";
 import { UsersModule } from "./users/users.module";
 import { SearchModule } from "./search/search.module";
+import { AiModule } from "./ai/ai.module";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { HealthController } from "./health/health.controller";
 import { LoggerMiddleware } from "./common/middleware/logger.middleware";
@@ -59,6 +60,7 @@ import { SessionService } from "./common/services/session.service";
     ValidationModule,
     UsersModule,
     SearchModule,
+    AiModule,
   ],
   controllers: [HealthController],
   providers: [

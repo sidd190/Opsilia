@@ -71,6 +71,20 @@ services:
       timeout: 5s
       retries: 5
 
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: opsilia-chromadb
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - chromadb_data:/chroma/chroma
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # MinIO Distributed Cluster - 4 nodes with erasure coding (EC:2, 2 data + 2 parity)
   # This provides high availability and fault tolerance
   minio1:
@@ -184,6 +198,7 @@ volumes:
   minio2-data:
   minio3-data:
   minio4-data:
+  chromadb_data:
 
 networks:
   default:
