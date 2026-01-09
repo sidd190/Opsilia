@@ -1,6 +1,7 @@
 import { Module, NestModule, MiddlewareConsumer } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
-import { ThrottlerModule } from "@nestjs/throttler";
+import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
+import { EventEmitterModule } from "@nestjs/event-emitter";
 import { APP_GUARD } from "@nestjs/core";
 import { PrismaModule } from "./database/prisma.module";
 import { RedisModule } from "./redis/redis.module";
@@ -15,6 +16,7 @@ import { DashboardModule } from "./dashboard/dashboard.module";
 import { ValidationModule } from "./validation/validation.module";
 import { UsersModule } from "./users/users.module";
 import { HireabilityModule } from "./hireability/hireability.module";
+import { SearchModule } from "./search/search.module";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { HealthController } from "./health/health.controller";
 import { LoggerMiddleware } from "./common/middleware/logger.middleware";
@@ -26,6 +28,18 @@ import { SessionService } from "./common/services/session.service";
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: "../../.env",
+    }),
+    EventEmitterModule.forRoot({
+      // Use wildcard to allow any event name
+      wildcard: false,
+      // Delimiter for namespaced events (e.g., 'project.created')
+      delimiter: ".",
+      // Maximum number of listeners per event
+      maxListeners: 10,
+      // Show warnings when listener count exceeds maxListeners
+      verboseMemoryLeak: true,
+      // Ignore errors thrown by event listeners
+      ignoreErrors: false,
     }),
     ThrottlerModule.forRoot([
       {
@@ -46,12 +60,17 @@ import { SessionService } from "./common/services/session.service";
     ValidationModule,
     UsersModule,
     HireabilityModule,
+    SearchModule,
   ],
   controllers: [HealthController],
   providers: [
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
     },
     SessionService,
     ActivityTrackerMiddleware,

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage, Button } from "@repo/ui";
 import { useAuth } from "@/contexts/auth-context";
 
-type ProfileSidebarProps = {
+export type ProfileSidebarProps = {
   name?: string;
   username?: string;
   pronouns?: string;
@@ -68,8 +68,8 @@ export function ProfileSidebar({
           type="button"
           onClick={handleEditClick}
           className="rounded-full focus:outline-none"
-          aria-label="Edit public profile picture"
-          title="Change your avatar"
+          aria-label="Edit profile"
+          title="Edit your profile"
         >
           <Avatar className="w-20 h-20 sm:w-28 sm:h-28 md:w-48 md:h-48 lg:w-64 lg:h-64 border-2 border-border/70 cursor-pointer">
             <AvatarImage src={displayAvatar} alt={displayName} />

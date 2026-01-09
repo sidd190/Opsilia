@@ -13,9 +13,9 @@ export function PublicProfileView({ profile }: PublicProfileViewProps) {
   const isOwnProfile = user?.id === profile.id;
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="p-4 sm:p-6">
-        <div className="max-w-7xl mx-auto flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
+    <div className="p-4 sm:p-6">
+      <div className="max-w-7xl mx-auto">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
           {/* Sidebar - matches existing profile page layout */}
           <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0">
             <PublicProfileSidebar

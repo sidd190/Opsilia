@@ -1,36 +1,61 @@
 "use client";
 
 import { useAuth } from "@/contexts/auth-context";
-import { ProfileSidebar } from "@/components/profile/profile-sidebar";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import Link from "next/link";
+import { Button } from "@repo/ui";
 
 export default function DeveloperProfilePage() {
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isLoading && user) {
+      // Redirect to public profile if username exists
+      if (user.username) {
+        router.replace(`/${user.username}`);
+      }
+    }
+  }, [user, isLoading, router]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-foreground">Loading...</div>
+      </div>
+    );
+  }
 
   if (!user) {
     return null;
   }
 
-  return (
-    <div className="p-4 sm:p-6">
-      <div className="max-w-7xl mx-auto flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
-        <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0">
-          <ProfileSidebar />
-        </aside>
-
-        <main className="flex-1 min-w-0">
-          <div className="space-y-6">
-            <div>
-              <h1 className="text-3xl font-bold text-foreground dark:text-white mb-2">
-                Profile
-              </h1>
-              <p className="text-muted-foreground dark:text-gray-400">
-                View your public profile
-              </p>
-            </div>
-            {/* Additional profile content can be added here */}
-          </div>
-        </main>
+  // Show message if username is not set
+  if (!user.username) {
+    return (
+      <div className="p-4 sm:p-6">
+        <div className="max-w-2xl mx-auto text-center border border-border p-8">
+          <h1 className="text-4xl sm:text-5xl font-bold text-foreground mb-4">
+            Set Your Username
+          </h1>
+          <p className="text-muted-foreground mb-6">
+            Your public profile will be visible after you set your username.
+          </p>
+          <Link href="/dashboard/developer/settings/account">
+            <Button className="bg-[#00AA00] hover:bg-[#00AA00]/90 text-white">
+              Set Username
+            </Button>
+          </Link>
+        </div>
       </div>
+    );
+  }
+
+  // This should not render if username exists (redirect happens in useEffect)
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="text-foreground">Redirecting...</div>
     </div>
   );
 }

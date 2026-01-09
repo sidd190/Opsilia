@@ -7,6 +7,7 @@ import {
   Param,
   UseGuards,
   Request,
+  Header,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -34,6 +35,10 @@ export class ProfileController {
   @Get("public/:username")
   @Public()
   @Throttle({ default: { limit: 60, ttl: 60000 } }) // 60 requests per minute for public endpoint
+  @Header(
+    "Cache-Control",
+    "public, s-maxage=300, max-age=60, stale-while-revalidate=600",
+  )
   @ApiOperation({ summary: "Get public profile by username" })
   @ApiResponse({
     status: 200,
@@ -70,6 +75,7 @@ export class ProfileController {
   }
 
   @Post()
+  @Throttle({ default: { limit: 10, ttl: 60000 } }) // 10 requests per minute
   @ApiOperation({ summary: "Create or update profile" })
   @ApiResponse({
     status: 200,
@@ -80,6 +86,7 @@ export class ProfileController {
   }
 
   @Patch("target-roles")
+  @Throttle({ default: { limit: 10, ttl: 60000 } }) // 10 requests per minute
   @ApiOperation({ summary: "Update target job roles" })
   @ApiResponse({
     status: 200,

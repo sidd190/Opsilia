@@ -9,6 +9,7 @@ import { HireabilityScore } from "@/components/dashboard/hireability-score";
 import { StrengthsWeaknessesCard } from "@/components/dashboard/strengths-weaknesses-card";
 import { NotificationsCard } from "@/components/dashboard/notifications-card";
 import { Card, CardContent } from "@repo/ui";
+import { TopLoadingBar } from "@/components/ui/top-loading-bar";
 
 // Connection Banner Component
 function ConnectionBanner({ syncStatus }: { syncStatus: any }) {
@@ -82,55 +83,58 @@ export default function DeveloperDashboard() {
 
   if (isInitialLoad) {
     return (
-      <div className="px-0 py-0">
-        <div className="w-full">
-          <div className="animate-pulse">
-            <div className="block lg:hidden px-4 py-4 space-y-4">
-              <div className="h-24 lg:h-32 bg-muted rounded-lg"></div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="h-32 bg-muted rounded-lg"></div>
-                <div className="h-32 bg-muted rounded-lg"></div>
-              </div>
-              <div className="h-48 bg-muted rounded-lg"></div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="h-32 bg-muted rounded-lg"></div>
-                <div className="h-32 bg-muted rounded-lg"></div>
-              </div>
-            </div>
-
-            <div className="hidden lg:grid lg:grid-cols-[23%_3%_44%_3%_19%_8%] xl:grid-cols-[25%_2.5%_42.5%_2.5%_19.5%_8%] gap-0">
-              <div className="bg-card border-r border-border p-4 lg:p-6 sticky top-0 min-h-[calc(100vh-80px)] h-full overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                <div className="space-y-4">
-                  <div className="bg-muted border border-border rounded-md px-3 py-2">
-                    <div className="h-4 bg-muted-foreground/20 rounded w-3/4 mx-auto"></div>
-                  </div>
-                  <div className="space-y-2">
-                    {[1, 2, 3].map((i) => (
-                      <div key={i} className="h-12 bg-muted rounded"></div>
-                    ))}
-                  </div>
+      <>
+        <TopLoadingBar isLoading={dashboardLoading || syncLoading} />
+        <div className="px-0 py-0">
+          <div className="w-full">
+            <div className="animate-pulse">
+              <div className="block lg:hidden px-4 py-4 space-y-4">
+                <div className="h-24 lg:h-32 bg-muted rounded-lg"></div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="h-32 bg-muted rounded-lg"></div>
+                  <div className="h-32 bg-muted rounded-lg"></div>
+                </div>
+                <div className="h-48 bg-muted rounded-lg"></div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="h-32 bg-muted rounded-lg"></div>
+                  <div className="h-32 bg-muted rounded-lg"></div>
                 </div>
               </div>
 
-              <div></div>
+              <div className="hidden lg:grid lg:grid-cols-[23%_3%_44%_3%_19%_8%] xl:grid-cols-[25%_2.5%_42.5%_2.5%_19.5%_8%] gap-0">
+                <div className="bg-card border-r border-border p-4 lg:p-6 sticky top-0 min-h-[calc(100vh-80px)] h-full overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                  <div className="space-y-4">
+                    <div className="bg-muted border border-border rounded-md px-3 py-2">
+                      <div className="h-4 bg-muted-foreground/20 rounded w-3/4 mx-auto"></div>
+                    </div>
+                    <div className="space-y-2">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="h-12 bg-muted rounded"></div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
 
-              <div className="space-y-6 py-4 lg:py-8 -mt-8">
-                <div className="h-32 bg-muted rounded-lg"></div>
-                <div className="h-64 bg-muted rounded-lg"></div>
+                <div></div>
+
+                <div className="space-y-6 py-4 lg:py-8 -mt-8">
+                  <div className="h-32 bg-muted rounded-lg"></div>
+                  <div className="h-64 bg-muted rounded-lg"></div>
+                </div>
+
+                <div></div>
+
+                <div className="space-y-6 pt-16 lg:pt-32 py-4 lg:py-8">
+                  <div className="h-48 bg-muted rounded-lg"></div>
+                  <div className="h-32 bg-muted rounded-lg"></div>
+                </div>
+
+                <div></div>
               </div>
-
-              <div></div>
-
-              <div className="space-y-6 pt-16 lg:pt-32 py-4 lg:py-8">
-                <div className="h-48 bg-muted rounded-lg"></div>
-                <div className="h-32 bg-muted rounded-lg"></div>
-              </div>
-
-              <div></div>
             </div>
           </div>
         </div>
-      </div>
+      </>
     );
   }
 
@@ -182,6 +186,7 @@ export default function DeveloperDashboard() {
 
   return (
     <>
+      <TopLoadingBar isLoading={false} />
       <div className="px-0 py-0">
         <div className="w-full">
           <div className="block lg:hidden px-4 py-4 space-y-4">

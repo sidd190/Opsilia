@@ -58,14 +58,6 @@ import { maskIpAddress, maskUserId } from "../common/utils/ip-mask";
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
   private readonly frontendUrl: string;
-  private readonly OAUTH_INTENT_COOKIE = "oauth_intent";
-  private readonly OAUTH_COOKIE_CONFIG = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
-    signed: true, // Sign cookie to prevent tampering
-    maxAge: 60000, // 1 minute
-  };
 
   constructor(
     private readonly authService: AuthService,
@@ -78,16 +70,6 @@ export class AuthController {
     private readonly emailService: EmailService,
   ) {
     this.frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
-  }
-
-  /**
-   * Validate and sanitize OAuth intent parameter
-   * Only allows "login" or "signup", defaults to "signup" for invalid values
-   */
-  private validateIntent(rawIntent: string | undefined): "login" | "signup" {
-    return rawIntent === "login" || rawIntent === "signup"
-      ? rawIntent
-      : "signup";
   }
 
   private buildSuccessUrl(
@@ -295,10 +277,6 @@ export class AuthController {
   @UseGuards(GoogleAuthGuard)
   @ApiOperation({ summary: "Initiate Google OAuth login" })
   async googleAuth(@Request() req, @Res() res) {
-    // Validate and store intent (login/signup) in cookie before OAuth redirect
-    const rawIntent = req.query.intent as string | undefined;
-    const intent = this.validateIntent(rawIntent);
-    res.cookie(this.OAUTH_INTENT_COOKIE, intent, this.OAUTH_COOKIE_CONFIG);
     // Passport will handle the redirect
   }
 
@@ -309,20 +287,10 @@ export class AuthController {
   async googleAuthCallback(@Request() req, @Res() res) {
     try {
       const ipAddress = this.extractIpAddress(req);
-      // Validate intent from signed cookie to prevent injection/tampering
-      // Signed cookies are in req.signedCookies; if tampered, they won't appear there
-      const rawIntent =
-        req.signedCookies?.[this.OAUTH_INTENT_COOKIE] ||
-        req.cookies?.[this.OAUTH_INTENT_COOKIE]; // Fallback for unsigned (dev)
-      const intent = this.validateIntent(rawIntent);
-
-      // Clear the intent cookie (must match original cookie options)
-      res.clearCookie(this.OAUTH_INTENT_COOKIE, this.OAUTH_COOKIE_CONFIG);
 
       const authResponse = await this.authService.googleLogin(
         req.user,
         ipAddress,
-        intent,
       );
       return res.redirect(
         this.buildSuccessUrl(
@@ -333,23 +301,6 @@ export class AuthController {
       );
     } catch (error) {
       this.logger.error("Google OAuth callback error", error);
-
-      // Clear the intent cookie on error (must match original cookie options)
-      res.clearCookie(this.OAUTH_INTENT_COOKIE, this.OAUTH_COOKIE_CONFIG);
-
-      // Handle account not found from login page
-      if (
-        error instanceof HttpException &&
-        error.getStatus() === HttpStatus.NOT_FOUND &&
-        error.message.includes("Account not found")
-      ) {
-        return res.redirect(
-          this.buildErrorUrl(
-            "account_not_found",
-            "No account found with this email. Please sign up first.",
-          ),
-        );
-      }
 
       // Handle email verification failure
       if (
@@ -375,10 +326,6 @@ export class AuthController {
   @UseGuards(GithubAuthGuard)
   @ApiOperation({ summary: "Initiate GitHub OAuth login" })
   async githubAuth(@Request() req, @Res() res) {
-    // Validate and store intent (login/signup) in cookie before OAuth redirect
-    const rawIntent = req.query.intent as string | undefined;
-    const intent = this.validateIntent(rawIntent);
-    res.cookie(this.OAUTH_INTENT_COOKIE, intent, this.OAUTH_COOKIE_CONFIG);
     // Passport will handle the redirect
   }
 
@@ -403,9 +350,6 @@ export class AuthController {
       if (error) {
         this.logger.warn(`GitHub OAuth error: ${error} - ${errorDescription}`);
 
-        // Clear the intent cookie on error (must match original cookie options)
-        res.clearCookie(this.OAUTH_INTENT_COOKIE, this.OAUTH_COOKIE_CONFIG);
-
         if (error === "access_denied") {
           return res.redirect(
             this.buildErrorUrl(
@@ -425,7 +369,6 @@ export class AuthController {
 
       if (!req.user) {
         this.logger.error("GitHub OAuth callback: No user data received");
-        res.clearCookie(this.OAUTH_INTENT_COOKIE, this.OAUTH_COOKIE_CONFIG);
         return res.redirect(
           this.buildErrorUrl(
             "no_user",
@@ -435,20 +378,10 @@ export class AuthController {
       }
 
       const ipAddress = this.extractIpAddress(req);
-      // Validate intent from signed cookie to prevent injection/tampering
-      // Signed cookies are in req.signedCookies; if tampered, they won't appear there
-      const rawIntent =
-        req.signedCookies?.[this.OAUTH_INTENT_COOKIE] ||
-        req.cookies?.[this.OAUTH_INTENT_COOKIE]; // Fallback for unsigned (dev)
-      const intent = this.validateIntent(rawIntent);
-
-      // Clear the intent cookie (must match original cookie options)
-      res.clearCookie(this.OAUTH_INTENT_COOKIE, this.OAUTH_COOKIE_CONFIG);
 
       const authResponse = await this.authService.githubLogin(
         req.user,
         ipAddress,
-        intent,
       );
       return res.redirect(
         this.buildSuccessUrl(
@@ -459,23 +392,6 @@ export class AuthController {
       );
     } catch (error) {
       this.logger.error("GitHub OAuth callback error", error);
-
-      // Clear the intent cookie on error (must match original cookie options)
-      res.clearCookie(this.OAUTH_INTENT_COOKIE, this.OAUTH_COOKIE_CONFIG);
-
-      // Handle account not found from login page
-      if (
-        error instanceof HttpException &&
-        error.getStatus() === HttpStatus.NOT_FOUND &&
-        error.message.includes("Account not found")
-      ) {
-        return res.redirect(
-          this.buildErrorUrl(
-            "account_not_found",
-            "No account found with this email. Please sign up first.",
-          ),
-        );
-      }
 
       // Handle email verification failure
       if (

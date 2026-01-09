@@ -5,6 +5,9 @@ const nextConfig = {
     optimizePackageImports: ["@repo/ui", "@radix-ui/react-icons"],
   },
 
+  // Server external packages configuration
+  serverExternalPackages: ["jsdom"],
+
   // Image optimization
   images: {
     formats: ["image/webp", "image/avif"],
@@ -23,6 +26,40 @@ const nextConfig = {
         port: "",
         pathname: "/**",
       },
+      {
+        protocol: "http",
+        hostname: "localhost",
+        port: "9000",
+        pathname: "/opsilia/**",
+      },
+      {
+        protocol: "https",
+        hostname: "localhost",
+        port: "9000",
+        pathname: "/opsilia/**",
+      },
+      // Support production MinIO endpoints (configure via environment variables if needed)
+      ...(process.env.NEXT_PUBLIC_MINIO_ENDPOINT
+        ? (() => {
+            try {
+              const minioUrl = new URL(process.env.NEXT_PUBLIC_MINIO_ENDPOINT);
+              return [
+                {
+                  protocol: minioUrl.protocol.replace(":", ""),
+                  hostname: minioUrl.hostname,
+                  port: minioUrl.port || undefined,
+                  pathname: "/opsilia/**",
+                },
+              ];
+            } catch (error) {
+              console.warn(
+                "Invalid NEXT_PUBLIC_MINIO_ENDPOINT URL:",
+                error instanceof Error ? error.message : String(error),
+              );
+              return [];
+            }
+          })()
+        : []),
     ],
   },
 

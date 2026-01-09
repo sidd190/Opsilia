@@ -151,13 +151,13 @@ export default function SignupPage() {
   const handleGoogleSignup = () => {
     const apiUrl =
       process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-    window.location.href = `${apiUrl}/auth/google?intent=signup`;
+    window.location.href = `${apiUrl}/auth/google`;
   };
 
   const handleGitHubSignup = () => {
     const apiUrl =
       process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
-    window.location.href = `${apiUrl}/auth/github?intent=signup`;
+    window.location.href = `${apiUrl}/auth/github`;
   };
 
   const isFormValid =
@@ -533,7 +533,7 @@ export default function SignupPage() {
                 <Form onSubmit={(e) => handleSignup(e, "DEVELOPER")}>
                   <div className="space-y-3 lg:space-y-4">
                     {apiError && (
-                      <div className="p-2.5 sm:p-3 bg-red-50 border border-red-200 rounded-lg text-xs sm:text-sm text-red-600">
+                      <div className="p-2.5 sm:p-3 border border-red-200 rounded-lg text-xs sm:text-sm text-red-600">
                         {apiError}
                       </div>
                     )}
@@ -675,7 +675,7 @@ export default function SignupPage() {
                 <Form onSubmit={(e) => handleSignup(e, "EMPLOYER")}>
                   <div className="space-y-3 lg:space-y-4">
                     {apiError && (
-                      <div className="p-2.5 sm:p-3 bg-red-50 border border-red-200 rounded-lg text-xs sm:text-sm text-red-600">
+                      <div className="p-2.5 sm:p-3 border border-red-200 rounded-lg text-xs sm:text-sm text-red-600">
                         {apiError}
                       </div>
                     )}
