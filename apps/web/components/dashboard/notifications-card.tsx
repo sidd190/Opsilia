@@ -6,7 +6,7 @@ import { useSyncStatus } from "@/hooks/use-sync-status";
 
 export function NotificationsCard() {
   const { isLoading } = useDashboardData();
-  const { syncStatus, isSyncing } = useSyncStatus();
+  const { syncStatus } = useSyncStatus();
 
   // Check if user has OAuth connected (premium tier)
   const hasGitHubOAuth = syncStatus?.github?.hasToken;
@@ -27,81 +27,6 @@ export function NotificationsCard() {
               {[1, 2, 3].map((i) => (
                 <div key={i} className="h-4 bg-muted rounded w-full"></div>
               ))}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  // Show sync progress if currently syncing
-  if (isSyncing && isConnected) {
-    return (
-      <Card className="bg-card border-border h-48 lg:h-64">
-        <CardHeader className="pb-3 lg:pb-6">
-          <CardTitle className="text-foreground text-base lg:text-lg font-semibold flex items-center gap-2">
-            Recent Activity & Recommendations
-            <svg
-              className="animate-spin h-4 w-4 text-blue-400"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              ></circle>
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex-1 flex items-center justify-center p-4 lg:p-6">
-          <div className="text-center">
-            <div className="w-12 h-12 bg-blue-900 rounded-full flex items-center justify-center mx-auto mb-3">
-              <svg
-                className="animate-spin w-6 h-6 text-blue-400"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                ></circle>
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
-              </svg>
-            </div>
-            <p className="text-foreground text-sm font-medium mb-2">
-              Syncing Your Data
-            </p>
-            <p className="text-muted-foreground text-xs mb-3">
-              {syncStatus?.github?.needsSync && syncStatus?.leetcode?.needsSync
-                ? "Fetching GitHub and LeetCode data..."
-                : syncStatus?.github?.needsSync
-                  ? "Fetching GitHub data..."
-                  : "Fetching LeetCode data..."}
-            </p>
-            <div className="w-full bg-muted rounded-full h-2">
-              <div
-                className="bg-blue-600 h-2 rounded-full animate-pulse"
-                style={{ width: "60%" }}
-              ></div>
             </div>
           </div>
         </CardContent>

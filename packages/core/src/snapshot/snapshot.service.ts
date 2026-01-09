@@ -112,7 +112,8 @@ export class SnapshotService {
         return null;
       }
 
-      return profile.dataSnapshot as UserDataSnapshot;
+      // Type assertion: dataSnapshot is stored as JSON in Prisma
+      return profile.dataSnapshot as unknown as UserDataSnapshot;
     } catch (error) {
       console.error(`Failed to get snapshot for user ${userId}:`, error);
       return null;
@@ -215,10 +216,13 @@ export class SnapshotService {
         languages: true,
         stars: true,
         sourceType: true,
-        readme: true,
+        readme: true, // Full README content
         url: true,
+        repoUrl: true, // GitHub repo URL
         demoUrl: true,
         status: true,
+        createdAt: true,
+        updatedAt: true,
       },
       orderBy: { stars: "desc" },
       take: 20, // Limit to top 20 projects
@@ -349,6 +353,14 @@ export class SnapshotService {
       complexity: this.assessProjectComplexity(project),
       hasReadme: !!project.readme,
       hasDemo: !!(project.url || project.demoUrl),
+      githubUrl: project.repoUrl || project.url, // Use repoUrl for GitHub, fallback to url
+      // Include full README content for LLM analysis
+      readmeContent: project.readme || null,
+      readmeAnalysis: project.readme
+        ? this.analyzeReadmeContent(project.readme)
+        : null,
+      createdAt: project.createdAt,
+      updatedAt: project.updatedAt,
     }));
   }
 
@@ -611,5 +623,254 @@ export class SnapshotService {
         /^[a-z][a-z0-9]*$/.test(name)
       );
     });
+  }
+
+  /**
+   * Analyze README content to extract structured information
+   */
+  private analyzeReadmeContent(readmeContent: string) {
+    if (!readmeContent || readmeContent.length < 50) {
+      return null;
+    }
+
+    const content = readmeContent.toLowerCase();
+    const lines = readmeContent.split("\n");
+
+    // Extract sections
+    const sections = this.extractReadmeSections(lines);
+
+    // Analyze technical depth
+    const technicalKeywords = [
+      "api",
+      "database",
+      "authentication",
+      "authorization",
+      "microservices",
+      "docker",
+      "kubernetes",
+      "aws",
+      "gcp",
+      "azure",
+      "redis",
+      "mongodb",
+      "postgresql",
+      "mysql",
+      "graphql",
+      "rest",
+      "websocket",
+      "oauth",
+      "jwt",
+      "encryption",
+      "security",
+      "testing",
+      "ci/cd",
+      "deployment",
+    ];
+
+    const architecturalPatterns = [
+      "mvc",
+      "mvvm",
+      "clean architecture",
+      "hexagonal",
+      "microservices",
+      "event-driven",
+      "cqrs",
+      "saga",
+      "repository pattern",
+      "factory pattern",
+      "observer pattern",
+      "singleton",
+      "dependency injection",
+    ];
+
+    const technicalDepth = technicalKeywords.filter((keyword) =>
+      content.includes(keyword),
+    ).length;
+
+    const architecturalMaturity = architecturalPatterns.filter((pattern) =>
+      content.includes(pattern),
+    ).length;
+
+    // Extract code examples count
+    const codeBlocks = (readmeContent.match(/```/g) || []).length / 2;
+
+    // Extract installation/setup complexity
+    const setupComplexity = this.assessSetupComplexity(content);
+
+    // Extract unique technologies mentioned
+    const uniqueTechnologies = this.extractTechnologiesFromReadme(content);
+
+    return {
+      sections,
+      wordCount: readmeContent.split(/\s+/).length,
+      technicalDepth,
+      architecturalMaturity,
+      codeExamples: Math.floor(codeBlocks),
+      setupComplexity,
+      uniqueTechnologies,
+      hasInstallationInstructions:
+        content.includes("install") || content.includes("setup"),
+      hasApiDocumentation:
+        content.includes("api") &&
+        (content.includes("endpoint") || content.includes("route")),
+      hasTestingInstructions:
+        content.includes("test") &&
+        (content.includes("run") || content.includes("npm test")),
+      hasDeploymentInstructions:
+        content.includes("deploy") || content.includes("production"),
+      hasContributionGuidelines:
+        content.includes("contribut") || content.includes("pull request"),
+      documentationQuality: this.calculateDocumentationQuality(
+        content,
+        sections,
+        codeBlocks,
+      ),
+    };
+  }
+
+  private extractReadmeSections(lines: string[]): string[] {
+    const sections: string[] = [];
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      // Match markdown headers (# ## ### etc.)
+      if (trimmed.match(/^#{1,6}\s+/)) {
+        const sectionName = trimmed.replace(/^#{1,6}\s+/, "").trim();
+        if (sectionName) {
+          sections.push(sectionName);
+        }
+      }
+    }
+
+    return sections;
+  }
+
+  private assessSetupComplexity(
+    content: string,
+  ): "simple" | "medium" | "complex" {
+    const complexityIndicators = [
+      "docker",
+      "kubernetes",
+      "environment variables",
+      "database setup",
+      "migration",
+      "seed",
+      "configuration",
+      "build",
+      "compile",
+    ];
+
+    const matches = complexityIndicators.filter((indicator) =>
+      content.includes(indicator),
+    ).length;
+
+    if (matches >= 4) return "complex";
+    if (matches >= 2) return "medium";
+    return "simple";
+  }
+
+  private extractTechnologiesFromReadme(content: string): string[] {
+    const technologies = [
+      // Frontend
+      "react",
+      "vue",
+      "angular",
+      "svelte",
+      "nextjs",
+      "nuxt",
+      "gatsby",
+      "typescript",
+      "javascript",
+      "html",
+      "css",
+      "sass",
+      "tailwind",
+
+      // Backend
+      "nodejs",
+      "express",
+      "nestjs",
+      "fastify",
+      "koa",
+      "python",
+      "django",
+      "flask",
+      "fastapi",
+      "java",
+      "spring",
+      "go",
+      "gin",
+      "rust",
+      "actix",
+
+      // Databases
+      "postgresql",
+      "mysql",
+      "mongodb",
+      "redis",
+      "elasticsearch",
+      "sqlite",
+
+      // Cloud & DevOps
+      "aws",
+      "gcp",
+      "azure",
+      "docker",
+      "kubernetes",
+      "terraform",
+      "ansible",
+
+      // Tools & Frameworks
+      "graphql",
+      "prisma",
+      "typeorm",
+      "sequelize",
+      "mongoose",
+      "jest",
+      "cypress",
+      "playwright",
+      "webpack",
+      "vite",
+      "rollup",
+    ];
+
+    return technologies.filter((tech) => content.includes(tech));
+  }
+
+  private calculateDocumentationQuality(
+    content: string,
+    sections: string[],
+    codeBlocks: number,
+  ): number {
+    let score = 0;
+
+    // Base score for having content
+    if (content.length > 100) score += 20;
+    if (content.length > 500) score += 10;
+    if (content.length > 1000) score += 10;
+
+    // Section completeness
+    const importantSections = [
+      "installation",
+      "usage",
+      "api",
+      "contributing",
+      "license",
+    ];
+    const sectionMatches = importantSections.filter((section) =>
+      sections.some((s) => s.toLowerCase().includes(section)),
+    ).length;
+    score += sectionMatches * 8;
+
+    // Code examples
+    score += Math.min(20, codeBlocks * 5);
+
+    // Technical depth
+    if (content.includes("architecture")) score += 5;
+    if (content.includes("design pattern")) score += 5;
+    if (content.includes("performance")) score += 5;
+    if (content.includes("security")) score += 5;
+
+    return Math.min(100, score);
   }
 }

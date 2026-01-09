@@ -36,14 +36,14 @@ export class AutoSyncSchedulerJob {
 
   private async processAutoSync(): Promise<void> {
     try {
-      logger.debug("🔍 Processing automatic sync jobs...");
+      logger.debug(" Processing automatic sync jobs...");
 
       // Get stale data statistics for monitoring
       const stats = await this.staleDataDetector.getStaleDataStats();
 
       if (stats.github.total > 0 || stats.leetcode.total > 0) {
         logger.info(
-          `📊 Stale data found - GitHub: ${stats.github.total} users (${stats.github.oauth} OAuth, ${stats.github.essential} Essential) | LeetCode: ${stats.leetcode.total} users (${stats.leetcode.premium} Premium, ${stats.leetcode.essential} Essential)`,
+          ` Stale data found - GitHub: ${stats.github.total} users (${stats.github.oauth} OAuth, ${stats.github.essential} Essential) | LeetCode: ${stats.leetcode.total} users (${stats.leetcode.premium} Premium, ${stats.leetcode.essential} Essential)`,
         );
       }
 
@@ -54,11 +54,11 @@ export class AutoSyncSchedulerJob {
       );
 
       if (staleUsers.length === 0) {
-        logger.debug("✅ No stale data found, all users are up to date");
+        logger.debug(" No stale data found, all users are up to date");
         return;
       }
 
-      logger.info(`🚀 Queuing ${staleUsers.length} auto-sync jobs`);
+      logger.info(` Queuing ${staleUsers.length} auto-sync jobs`);
 
       // Group users by platform for batch processing
       const githubUsers = staleUsers.filter(
@@ -76,10 +76,10 @@ export class AutoSyncSchedulerJob {
 
       // Log completion
       logger.info(
-        `✅ Auto-sync batch completed: ${githubUsers.length} GitHub + ${leetcodeUsers.length} LeetCode jobs queued`,
+        ` Auto-sync batch completed: ${githubUsers.length} GitHub + ${leetcodeUsers.length} LeetCode jobs queued`,
       );
     } catch (error: any) {
-      logger.error("❌ Auto-sync scheduler processing failed:", error);
+      logger.error(" Auto-sync scheduler processing failed:", error);
     }
   }
 

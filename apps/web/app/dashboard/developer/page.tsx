@@ -3,12 +3,11 @@
 import { useAuth } from "@/contexts/auth-context";
 import { useDashboardData } from "@/hooks/use-dashboard-data";
 import { useSyncStatus } from "@/hooks/use-sync-status";
+import { useProjects } from "@/lib/hooks/use-projects";
 import { WelcomeSection } from "@/components/dashboard/welcome-section";
 import { HireabilityScore } from "@/components/dashboard/hireability-score";
-import { StatsCard } from "@/components/dashboard/stats-card";
+import { StrengthsWeaknessesCard } from "@/components/dashboard/strengths-weaknesses-card";
 import { NotificationsCard } from "@/components/dashboard/notifications-card";
-import { SyncStatusBanner } from "@/components/dashboard/sync-status-banner";
-import { OAuthUpgradeBanner } from "@/components/dashboard/oauth-upgrade-banner";
 import { Card, CardContent } from "@repo/ui";
 
 // Connection Banner Component
@@ -69,7 +68,19 @@ export default function DeveloperDashboard() {
   const { overview, isLoading: dashboardLoading } = useDashboardData();
   const { syncStatus, isLoading: syncLoading } = useSyncStatus();
 
-  if (dashboardLoading || syncLoading) {
+  // Fetch recent projects using the projects API
+  const { data: projectsData, isLoading: projectsLoading } = useProjects({
+    limit: 3,
+    status: "ACTIVE",
+  });
+
+  // Smart loading logic: Only show loading on initial load, not on background updates
+  const isInitialLoad =
+    (dashboardLoading && !overview) ||
+    (syncLoading && !syncStatus) ||
+    (projectsLoading && !projectsData);
+
+  if (isInitialLoad) {
     return (
       <div className="px-0 py-0">
         <div className="w-full">
@@ -140,13 +151,13 @@ export default function DeveloperDashboard() {
     hard: syncStatus?.leetcode?.stats?.hardSolved || 0,
   };
 
-  // Extract REAL GitHub repository data from sync status
+  // Extract REAL GitHub repository data from sync status (for top repos by stars)
   const githubRepos = (syncStatus?.github?.stats as any)?.topRepos || [];
 
-  // Recent projects (latest repositories) - use real data
-  const recentProjects = githubRepos.slice(0, 3);
+  // Get recent projects from the projects API
+  const recentProjects = projectsData?.data || [];
 
-  // Top repos by stars - use real data (already sorted by stars in API)
+  // Top repos by stars - use sync status data (already sorted by stars)
   const topRepos = githubRepos.slice(0, 3);
 
   // Limit display to 3 items in each section
@@ -169,21 +180,11 @@ export default function DeveloperDashboard() {
     contestRating: syncStatus?.leetcode?.stats?.contestRating || null,
   };
 
-  // Hardcoded strengths/weaknesses for right sidebar
-  const strengthsWeaknesses = [
-    { label: "Frontend Development", value: "92%", color: "#10b981" },
-    { label: "Problem Solving", value: "88%", color: "#3b82f6" },
-    { label: "System Design", value: "85%", color: "#f59e0b" },
-    { label: "Backend Development", value: "80%", color: "#8b5cf6" },
-  ];
-
   return (
     <>
       <div className="px-0 py-0">
         <div className="w-full">
           <div className="block lg:hidden px-4 py-4 space-y-4">
-            <OAuthUpgradeBanner />
-            <SyncStatusBanner />
             <ConnectionBanner syncStatus={syncStatus} />
 
             <WelcomeSection
@@ -195,9 +196,11 @@ export default function DeveloperDashboard() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <HireabilityScore score={hireabilityScore} areasToImprove={[]} />
-              <StatsCard
-                title="Top Strengths"
-                items={strengthsWeaknesses.slice(0, 2)}
+              <StrengthsWeaknessesCard
+                title="Top Strengths / Growth Areas"
+                onRunAnalysis={() =>
+                  (window.location.href = "/dashboard/developer/hireability")
+                }
               />
             </div>
 
@@ -209,8 +212,8 @@ export default function DeveloperDashboard() {
                   Recent Projects
                 </h3>
                 <div className="space-y-2">
-                  {recentProjects.length > 0 ? (
-                    recentProjects.map((project: any, index: number) => (
+                  {displayRecentProjects.length > 0 ? (
+                    displayRecentProjects.map((project: any, index: number) => (
                       <div
                         key={index}
                         className="flex items-center justify-between py-1"
@@ -220,27 +223,37 @@ export default function DeveloperDashboard() {
                             {project.name}
                           </div>
                           <div className="text-muted-foreground text-xs">
-                            {project.language || "Unknown"}
+                            {project.languages?.[0] ||
+                              project.language ||
+                              "Unknown"}
                           </div>
                         </div>
-                        <div className="flex items-center space-x-1 text-yellow-400 ml-2">
+                        <div className="flex items-center space-x-1 text-blue-400 ml-2">
                           <svg
                             className="w-3 h-3"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
                           >
-                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                            />
                           </svg>
-                          <span className="text-xs">{project.stars}</span>
+                          <span className="text-xs">
+                            {project.status || "Active"}
+                          </span>
                         </div>
                       </div>
                     ))
                   ) : (
                     <div className="text-center py-2">
                       <div className="text-muted-foreground text-xs">
-                        {syncStatus?.github?.connected
-                          ? "No projects found"
-                          : "Connect GitHub"}
+                        {projectsLoading
+                          ? "Loading projects..."
+                          : "No projects found"}
                       </div>
                     </div>
                   )}
@@ -342,39 +355,38 @@ export default function DeveloperDashboard() {
                             {project.name}
                           </div>
                           <div className="text-muted-foreground text-xs">
-                            {project.language || "Unknown"}
+                            {project.languages?.[0] ||
+                              project.language ||
+                              "Unknown"}
                           </div>
                         </div>
-                        <div className="flex items-center space-x-1 text-yellow-400 ml-2">
+                        <div className="flex items-center space-x-1 text-blue-400 ml-2">
                           <svg
                             className="w-3 h-3"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
                           >
-                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                            />
                           </svg>
-                          <span className="text-xs">{project.stars}</span>
+                          <span className="text-xs">
+                            {project.status || "Active"}
+                          </span>
                         </div>
                       </div>
                     ))
                   ) : (
                     <div className="text-center py-4">
                       <div className="text-muted-foreground text-xs mb-2">
-                        {syncStatus?.github?.connected
-                          ? "No repositories found"
-                          : "Connect GitHub to see projects"}
+                        {projectsLoading
+                          ? "Loading projects..."
+                          : "No projects found"}
                       </div>
-                      {!syncStatus?.github?.connected && (
-                        <button
-                          onClick={() =>
-                            (window.location.href =
-                              "/dashboard/developer/settings/account")
-                          }
-                          className="text-blue-400 text-xs hover:text-blue-300"
-                        >
-                          Connect GitHub
-                        </button>
-                      )}
                     </div>
                   )}
                 </div>
@@ -550,8 +562,6 @@ export default function DeveloperDashboard() {
             <div></div>
 
             <div className="space-y-6 py-4 lg:py-8 -mt-8">
-              <OAuthUpgradeBanner />
-              <SyncStatusBanner />
               <ConnectionBanner syncStatus={syncStatus} />
 
               <WelcomeSection
@@ -569,9 +579,11 @@ export default function DeveloperDashboard() {
             <div className="space-y-4 lg:space-y-6 pt-16 lg:pt-32 py-4 lg:py-8">
               <HireabilityScore score={hireabilityScore} areasToImprove={[]} />
 
-              <StatsCard
-                title="Top Strengths / Weaknesses"
-                items={strengthsWeaknesses}
+              <StrengthsWeaknessesCard
+                title="Top Strengths / Growth Areas"
+                onRunAnalysis={() =>
+                  (window.location.href = "/dashboard/developer/hireability")
+                }
               />
             </div>
 

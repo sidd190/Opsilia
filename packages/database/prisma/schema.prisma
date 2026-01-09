@@ -198,6 +198,10 @@ model DeveloperProfile {
   jobsViewedToday    Int      @default(0)
   lastJobViewReset   DateTime @default(now())
 
+  // Hireability Analysis Limits (reset monthly)
+  hireabilityAnalysesThisMonth Int      @default(0)
+  lastAnalysisResetAt          DateTime @default(now())
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

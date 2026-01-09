@@ -26,9 +26,6 @@ export function WelcomeSection({
 }: WelcomeSectionProps) {
   const isGitHubConnected = syncStatus?.github?.connected;
   const isLeetCodeConnected = syncStatus?.leetcode?.connected;
-  const isGitHubSyncing = syncStatus?.github?.needsSync && isGitHubConnected;
-  const isLeetCodeSyncing =
-    syncStatus?.leetcode?.needsSync && isLeetCodeConnected;
 
   // Keep previous data during updates (progressive loading)
   const [cachedGithubStats, setCachedGithubStats] = useState(githubStats);
@@ -84,54 +81,24 @@ export function WelcomeSection({
                   Not connected
                 </span>
               )}
-              {isGitHubSyncing && (
-                <span className="text-xs text-blue-400 bg-blue-900/30 px-2 py-1 rounded flex items-center gap-1">
-                  <svg
-                    className="animate-spin h-3 w-3"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    ></circle>
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  Syncing...
-                </span>
-              )}
+              {/* Removed syncing indicator for silent updates */}
             </div>
 
             <div className="grid grid-cols-3 gap-4">
               <div className="text-center">
-                <div
-                  className={`text-2xl font-bold text-foreground ${isGitHubSyncing ? "opacity-60" : ""}`}
-                >
+                <div className="text-2xl font-bold text-foreground">
                   {isGitHubConnected ? displayGithubStats?.commits || 0 : "--"}
                 </div>
                 <div className="text-sm text-muted-foreground">commits</div>
               </div>
               <div className="text-center">
-                <div
-                  className={`text-2xl font-bold text-foreground ${isGitHubSyncing ? "opacity-60" : ""}`}
-                >
+                <div className="text-2xl font-bold text-foreground">
                   {isGitHubConnected ? displayGithubStats?.prs || 0 : "--"}
                 </div>
                 <div className="text-sm text-muted-foreground">PRs</div>
               </div>
               <div className="text-center">
-                <div
-                  className={`text-2xl font-bold text-foreground ${isGitHubSyncing ? "opacity-60" : ""}`}
-                >
+                <div className="text-2xl font-bold text-foreground">
                   {isGitHubConnected ? displayGithubStats?.issues || 0 : "--"}
                 </div>
                 <div className="text-sm text-muted-foreground">issues</div>
@@ -159,46 +126,18 @@ export function WelcomeSection({
                   Not connected
                 </span>
               )}
-              {isLeetCodeSyncing && (
-                <span className="text-xs text-orange-400 bg-orange-900/30 px-2 py-1 rounded flex items-center gap-1">
-                  <svg
-                    className="animate-spin h-3 w-3"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    ></circle>
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  Syncing...
-                </span>
-              )}
+              {/* Removed syncing indicator for silent updates */}
             </div>
 
             <div className="grid grid-cols-3 gap-4">
               <div className="text-center">
-                <div
-                  className={`text-2xl font-bold text-green-400 ${isLeetCodeSyncing ? "opacity-60" : ""}`}
-                >
+                <div className="text-2xl font-bold text-green-400">
                   {isLeetCodeConnected ? displayLeetcodeStats?.easy || 0 : "--"}
                 </div>
                 <div className="text-sm text-muted-foreground">easy</div>
               </div>
               <div className="text-center">
-                <div
-                  className={`text-2xl font-bold text-yellow-400 ${isLeetCodeSyncing ? "opacity-60" : ""}`}
-                >
+                <div className="text-2xl font-bold text-yellow-400">
                   {isLeetCodeConnected
                     ? displayLeetcodeStats?.medium || 0
                     : "--"}
@@ -206,9 +145,7 @@ export function WelcomeSection({
                 <div className="text-sm text-muted-foreground">med</div>
               </div>
               <div className="text-center">
-                <div
-                  className={`text-2xl font-bold text-red-400 ${isLeetCodeSyncing ? "opacity-60" : ""}`}
-                >
+                <div className="text-2xl font-bold text-red-400">
                   {isLeetCodeConnected ? displayLeetcodeStats?.hard || 0 : "--"}
                 </div>
                 <div className="text-sm text-muted-foreground">hard</div>

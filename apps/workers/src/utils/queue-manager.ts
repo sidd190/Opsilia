@@ -2,15 +2,19 @@ import {
   githubQueue,
   leetcodeQueue,
   scoreQueue,
+  hireabilityQueue,
   ProcessingTier,
+  HireabilityAnalysisJob,
 } from "../queues";
 import { logger } from "../config/logger";
 import { QueueBackpressureManager } from "./queue-backpressure";
 import { BatchProcessorService } from "../services/batch-processor";
+import { HireabilityEligibilityService } from "../services/hireability-eligibility.service";
 
 export class QueueManager {
   private static backpressureManager = QueueBackpressureManager.getInstance();
   private static batchProcessor = BatchProcessorService.getInstance();
+  private static eligibilityService = new HireabilityEligibilityService();
 
   // Add GitHub sync job with backpressure control
   static async syncGitHub(
@@ -216,32 +220,113 @@ export class QueueManager {
     }
   }
 
+  // Add Hireability Analysis job with eligibility checks
+  static async analyzeHireability(
+    userId: string,
+    analysisDepth: "detailed" | "basic" = "detailed",
+    includeMarketData: boolean = true,
+  ) {
+    try {
+      // Check eligibility first
+      const eligibility =
+        await this.eligibilityService.checkEligibility(userId);
+
+      if (!eligibility.isEligible) {
+        throw new Error(
+          `Hireability analysis not available: ${eligibility.reason}`,
+        );
+      }
+
+      // Increment analysis count
+      await this.eligibilityService.incrementAnalysisCount(userId);
+
+      // Queue the analysis job
+      const job = await hireabilityQueue.add(
+        "analyze-hireability",
+        {
+          userId,
+          requestedAt: new Date(),
+          analysisDepth,
+          includeMarketData,
+          hasGithubOAuth: eligibility.hasGithubOAuth,
+          hasLeetcodePremium: eligibility.hasLeetcodePremium,
+        } as HireabilityAnalysisJob,
+        {
+          removeOnComplete: 50,
+          removeOnFail: 25,
+        },
+      );
+
+      logger.info(
+        `Hireability analysis job queued for user ${userId}, job ID: ${job.id}`,
+        {
+          analysisDepth,
+          includeMarketData,
+          analysesRemaining: eligibility.analysesRemaining - 1,
+        },
+      );
+
+      return {
+        jobId: job.id,
+        analysesRemaining: eligibility.analysesRemaining - 1,
+        nextResetDate: eligibility.nextResetDate,
+      };
+    } catch (error: any) {
+      logger.error(
+        `Failed to queue hireability analysis for user ${userId}:`,
+        error,
+      );
+      throw error;
+    }
+  }
+
+  // Check hireability analysis eligibility without queuing
+  static async checkHireabilityEligibility(userId: string) {
+    try {
+      return await this.eligibilityService.checkEligibility(userId);
+    } catch (error: any) {
+      logger.error(
+        `Failed to check hireability eligibility for user ${userId}:`,
+        error,
+      );
+      throw error;
+    }
+  }
+
   // Get queue statistics
   static async getQueueStats() {
     try {
-      const [githubStats, leetcodeStats, scoreStats] = await Promise.all([
-        {
-          name: "github-sync",
-          waiting: await githubQueue.getWaiting(),
-          active: await githubQueue.getActive(),
-          completed: await githubQueue.getCompleted(),
-          failed: await githubQueue.getFailed(),
-        },
-        {
-          name: "leetcode-sync",
-          waiting: await leetcodeQueue.getWaiting(),
-          active: await leetcodeQueue.getActive(),
-          completed: await leetcodeQueue.getCompleted(),
-          failed: await leetcodeQueue.getFailed(),
-        },
-        {
-          name: "score-calculation",
-          waiting: await scoreQueue.getWaiting(),
-          active: await scoreQueue.getActive(),
-          completed: await scoreQueue.getCompleted(),
-          failed: await scoreQueue.getFailed(),
-        },
-      ]);
+      const [githubStats, leetcodeStats, scoreStats, hireabilityStats] =
+        await Promise.all([
+          {
+            name: "github-sync",
+            waiting: await githubQueue.getWaiting(),
+            active: await githubQueue.getActive(),
+            completed: await githubQueue.getCompleted(),
+            failed: await githubQueue.getFailed(),
+          },
+          {
+            name: "leetcode-sync",
+            waiting: await leetcodeQueue.getWaiting(),
+            active: await leetcodeQueue.getActive(),
+            completed: await leetcodeQueue.getCompleted(),
+            failed: await leetcodeQueue.getFailed(),
+          },
+          {
+            name: "score-calculation",
+            waiting: await scoreQueue.getWaiting(),
+            active: await scoreQueue.getActive(),
+            completed: await scoreQueue.getCompleted(),
+            failed: await scoreQueue.getFailed(),
+          },
+          {
+            name: "hireability-analysis",
+            waiting: await hireabilityQueue.getWaiting(),
+            active: await hireabilityQueue.getActive(),
+            completed: await hireabilityQueue.getCompleted(),
+            failed: await hireabilityQueue.getFailed(),
+          },
+        ]);
 
       return {
         github: {
@@ -265,6 +350,13 @@ export class QueueManager {
           completed: scoreStats.completed.length,
           failed: scoreStats.failed.length,
         },
+        hireability: {
+          ...hireabilityStats,
+          waiting: hireabilityStats.waiting.length,
+          active: hireabilityStats.active.length,
+          completed: hireabilityStats.completed.length,
+          failed: hireabilityStats.failed.length,
+        },
       };
     } catch (error: any) {
       logger.error("Failed to get queue stats:", error);
@@ -282,6 +374,8 @@ export class QueueManager {
         leetcodeQueue.clean(7 * 24 * 60 * 60 * 1000, 50, "failed"),
         scoreQueue.clean(24 * 60 * 60 * 1000, 50, "completed"),
         scoreQueue.clean(7 * 24 * 60 * 60 * 1000, 25, "failed"),
+        hireabilityQueue.clean(24 * 60 * 60 * 1000, 50, "completed"),
+        hireabilityQueue.clean(7 * 24 * 60 * 60 * 1000, 25, "failed"),
       ]);
 
       logger.debug("Queue cleanup completed");

@@ -34,7 +34,6 @@ export function useSyncStatus(): UseSyncStatusReturn {
   } = useQuery({
     queryKey: queryKeys.syncStatus(),
     queryFn: () => {
-      console.log("🔄 Fetching sync status from API...");
       return syncApi.getSyncStatus();
     },
     enabled: isAuthenticated,
@@ -57,45 +56,20 @@ export function useSyncStatus(): UseSyncStatusReturn {
     placeholderData: (previousData) => previousData,
   });
 
-  // Debug logging for sync status
-  useEffect(() => {
-    console.log("📊 Sync Status Hook - Data received:", {
-      isLoading,
-      error: error?.message,
-      syncStatus,
-      isAuthenticated,
-    });
-  }, [syncStatus, isLoading, error, isAuthenticated]);
+  // Debug logging for sync status (removed for silent updates)
+  // useEffect(() => {
+  //   console.log(" Sync Status Hook - Data received:", {
+  //     isLoading,
+  //     error: error?.message,
+  //     syncStatus,
+  //     isAuthenticated,
+  //   });
+  // }, [syncStatus, isLoading, error, isAuthenticated]);
 
-  // Track sync completion and show notifications
+  // Track sync completion silently (no toasts)
   useEffect(() => {
     if (syncStatus && previousSyncStatus.current) {
-      const prev = previousSyncStatus.current;
-      const current = syncStatus;
-
-      // Check if GitHub sync completed
-      if (
-        prev.github?.needsSync &&
-        !current.github?.needsSync &&
-        current.github?.connected
-      ) {
-        toast({
-          title: "GitHub Sync Complete",
-          description: "Your GitHub data has been updated successfully!",
-        });
-      }
-
-      // Check if LeetCode sync completed
-      if (
-        prev.leetcode?.needsSync &&
-        !current.leetcode?.needsSync &&
-        current.leetcode?.connected
-      ) {
-        toast({
-          title: "LeetCode Sync Complete",
-          description: "Your LeetCode data has been updated successfully!",
-        });
-      }
+      // Just track completion silently - no user notifications or console logs
     }
 
     previousSyncStatus.current = syncStatus || null;
@@ -134,21 +108,7 @@ export function useSyncStatus(): UseSyncStatusReturn {
       }
     },
     onSuccess: (data) => {
-      // Only show success toast if sync was actually started
-      if (data.success && !data.message?.includes("already in progress")) {
-        toast({
-          title: "Sync Started",
-          description:
-            data.message || "Your data sync has been queued successfully.",
-        });
-      } else if (data.message?.includes("already in progress")) {
-        toast({
-          title: "Sync In Progress",
-          description: "A sync is already running for this platform.",
-        });
-      }
-
-      // Invalidate sync status to refetch
+      // Silently invalidate sync status to refetch - no user notifications
       queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus() });
     },
     onError: (error: any) => {
@@ -204,10 +164,7 @@ export function useSyncStatus(): UseSyncStatusReturn {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus() });
-      toast({
-        title: "Instant Sync Started",
-        description: "High-priority sync has been triggered.",
-      });
+      // Silently trigger instant sync - no user notification
     },
     onError: (error: any) => {
       if (!error?.message?.includes("already in progress")) {

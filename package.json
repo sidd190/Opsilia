@@ -7,6 +7,11 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "test:watch": "turbo run test:watch",
+    "test:hireability": "cd apps/api && npm run test -- --testPathPattern=hireability",
+    "test:hireability:integration": "cd apps/api && npm run test -- src/hireability/tests/hireability-integration.spec.ts",
+    "test:hireability:performance": "cd apps/api && npm run test -- src/hireability/tests/hireability-performance.spec.ts",
+    "load-test:hireability": "node scripts/load-test-hireability.js",
+    "load-test:hireability:heavy": "node scripts/load-test-hireability.js --users=50 --duration=120 --rps=2",
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,md,json}\"",
     "check-types": "turbo run check-types",
@@ -31,6 +36,8 @@
   "dependencies": {
     "@prisma/client": "^5.8.0",
     "axios": "^1.13.2",
-    "ioredis": "^5.8.2"
+    "html2canvas": "^1.4.1",
+    "ioredis": "^5.8.2",
+    "jspdf": "^4.0.0"
   }
 }

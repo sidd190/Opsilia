@@ -57,4 +57,11 @@ export const queryKeys = {
       ["validation", "leetcode", username] as const,
     github: (username: string) => ["validation", "github", username] as const,
   },
+
+  // Hireability related
+  hireability: {
+    status: () => ["hireability", "status"] as const,
+    report: (options?: any) => ["hireability", "report", options] as const,
+    score: () => ["hireability", "score"] as const,
+  },
 } as const;

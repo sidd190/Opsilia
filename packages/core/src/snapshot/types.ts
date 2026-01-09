@@ -79,6 +79,26 @@ export interface UserDataSnapshot {
     complexity?: "simple" | "medium" | "complex";
     hasReadme: boolean;
     hasDemo: boolean;
+    githubUrl?: string;
+    createdAt?: Date;
+    updatedAt?: Date;
+    // Enhanced README analysis
+    readmeContent?: string;
+    readmeAnalysis?: {
+      sections: string[];
+      wordCount: number;
+      technicalDepth: number;
+      architecturalMaturity: number;
+      codeExamples: number;
+      setupComplexity: "simple" | "medium" | "complex";
+      uniqueTechnologies: string[];
+      hasInstallationInstructions: boolean;
+      hasApiDocumentation: boolean;
+      hasTestingInstructions: boolean;
+      hasDeploymentInstructions: boolean;
+      hasContributionGuidelines: boolean;
+      documentationQuality: number; // 0-100
+    };
   }>;
 
   // Activity Summary (from existing UserActivity)
