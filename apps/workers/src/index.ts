@@ -1,18 +1,20 @@
 // Register tsconfig-paths for runtime path resolution
 import "tsconfig-paths/register";
 import dotenv from "dotenv";
+
+// Load environment variables FIRST before any imports that might use them
+dotenv.config({ path: "../../.env" });
+
 import { GitHubWorker } from "./workers/github-worker";
 import { LeetCodeWorker } from "./workers/leetcode-worker";
 import { ScoreWorker } from "./workers/score-worker";
+import { hireabilityWorker } from "./workers/hireability-worker";
 import { QueueManager } from "./utils/queue-manager";
 import { EventDrivenWorker } from "./event-driven-worker";
 import { LeaderboardPrecomputeJob } from "./jobs/leaderboard-precompute.job";
 import { RetrySchedulerJob } from "./jobs/retry-scheduler.job";
 import { AutoSyncSchedulerJob } from "./jobs/auto-sync-scheduler.job";
 import { logger } from "./config/logger";
-
-// Load environment variables
-dotenv.config({ path: "../../.env" });
 
 class WorkerManager {
   private cleanupInterval: NodeJS.Timeout | null = null;
@@ -30,6 +32,8 @@ class WorkerManager {
     this.githubWorker = new GitHubWorker();
     this.leetcodeWorker = new LeetCodeWorker();
     this.scoreWorker = new ScoreWorker();
+    // Hireability worker is initialized in its own file
+    logger.info("Hireability worker initialized and listening...");
     this.eventDrivenWorker = new EventDrivenWorker();
     this.leaderboardJob = new LeaderboardPrecomputeJob();
     this.retryScheduler = new RetrySchedulerJob();
@@ -97,6 +101,7 @@ class WorkerManager {
           this.githubWorker.close(),
           this.leetcodeWorker.close(),
           this.scoreWorker.close(),
+          hireabilityWorker.close(),
           this.eventDrivenWorker.stop(),
         ]);
 

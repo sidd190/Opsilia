@@ -38,6 +38,7 @@ export function useDashboardData(options?: {
     enabled: isAuthenticated,
     staleTime: 2 * 60 * 1000, // 2 minutes
     refetchInterval: 2 * 60 * 1000, // Refetch every 2 minutes
+    placeholderData: (previousData) => previousData, // Keep previous data during background updates
   });
 
   // Activity summary query
@@ -51,6 +52,7 @@ export function useDashboardData(options?: {
     queryFn: () => dashboardApi.getActivitySummary(),
     enabled: isAuthenticated,
     staleTime: 5 * 60 * 1000, // 5 minutes
+    placeholderData: (previousData) => previousData, // Keep previous data during background updates
   });
 
   // Infinite query for activities with pagination

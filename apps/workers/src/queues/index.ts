@@ -7,6 +7,7 @@ export const QUEUE_NAMES = {
   LEETCODE_SYNC: "leetcode-sync",
   SCORE_CALCULATION: "score-calculation",
   BATCH_SYNC: "batch-sync",
+  HIREABILITY_ANALYSIS: "hireability-analysis",
 } as const;
 
 // Create queues
@@ -58,6 +59,19 @@ export const batchQueue = new Queue(QUEUE_NAMES.BATCH_SYNC, {
   },
 });
 
+export const hireabilityQueue = new Queue(QUEUE_NAMES.HIREABILITY_ANALYSIS, {
+  connection: redis,
+  defaultJobOptions: {
+    removeOnComplete: 50,
+    removeOnFail: 25,
+    attempts: 2,
+    backoff: {
+      type: "exponential",
+      delay: 5000, // 5s delay for retries
+    },
+  },
+});
+
 // Processing tiers for priority
 export enum ProcessingTier {
   INSTANT = 0, // New signups, premium users
@@ -86,4 +100,25 @@ export interface ScoreCalculationJob {
   userId: string;
   type: "github" | "leetcode" | "combined";
   data?: any;
+}
+
+export interface HireabilityAnalysisJob {
+  userId: string;
+  requestedAt: Date;
+  analysisDepth: "detailed" | "basic";
+  includeMarketData?: boolean;
+  // Validation flags (set during job creation)
+  hasGithubOAuth: boolean;
+  hasLeetcodePremium: boolean;
+}
+
+export interface HireabilityEligibilityCheck {
+  userId: string;
+  hasGithubOAuth: boolean;
+  hasLeetcodePremium: boolean;
+  analysesUsedThisMonth: number;
+  analysesRemaining: number;
+  isEligible: boolean;
+  reason?: string; // Why not eligible
+  nextResetDate: Date;
 }

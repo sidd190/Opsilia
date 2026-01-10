@@ -15,6 +15,7 @@ import { SyncModule } from "./sync/sync.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
 import { ValidationModule } from "./validation/validation.module";
 import { UsersModule } from "./users/users.module";
+import { HireabilityModule } from "./hireability/hireability.module";
 import { SearchModule } from "./search/search.module";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { HealthController } from "./health/health.controller";
@@ -58,6 +59,7 @@ import { SessionService } from "./common/services/session.service";
     DashboardModule,
     ValidationModule,
     UsersModule,
+    HireabilityModule,
     SearchModule,
   ],
   controllers: [HealthController],
