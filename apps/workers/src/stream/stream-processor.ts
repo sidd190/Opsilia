@@ -2,6 +2,7 @@ import { redis, CACHE_TTL } from "../config/redis";
 import { logger } from "../config/logger";
 import { DomainEvent, EventType } from "../events/event-types";
 import { EventConsumer, EventHandler } from "../events/event-consumer";
+import { generateToken } from "@repo/utils";
 
 export class StreamProcessor {
   private consumers: EventConsumer[] = [];
@@ -467,8 +468,8 @@ class NotificationHandler implements EventHandler {
     userId: string,
     notification: Notification,
   ): Promise<void> {
-    // Store notification
-    const notificationId = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    // Store notification with CUID2 (short-lived, better collision resistance)
+    const notificationId = generateToken();
 
     await redis.hset(`notification:${notificationId}`, {
       userId,

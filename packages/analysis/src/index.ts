@@ -1,3 +1,3 @@
-export { TechAnalyzerService } from './tech-analyzer.service';
-export * from './types';
-export * from './tech-definitions';
+export { TechAnalyzerService } from "./tech-analyzer.service";
+export * from "./types";
+export * from "./tech-definitions";

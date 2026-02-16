@@ -1,5 +1,10 @@
 import { Global, Module } from "@nestjs/common";
 import { RedisService } from "./redis.service";
+import {
+  OpsiliaProjectFeedCache,
+  BloomFilterService,
+  RateLimiterService,
+} from "@repo/redis";
 
 @Global()
 @Module({
@@ -14,7 +19,15 @@ import { RedisService } from "./redis.service";
         });
       },
     },
+    OpsiliaProjectFeedCache,
+    BloomFilterService,
+    RateLimiterService,
   ],
-  exports: [RedisService],
+  exports: [
+    RedisService,
+    OpsiliaProjectFeedCache,
+    BloomFilterService,
+    RateLimiterService,
+  ],
 })
 export class RedisModule {}

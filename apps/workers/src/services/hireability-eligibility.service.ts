@@ -1,22 +1,26 @@
-import { prisma } from "@repo/database";
+import { Injectable, Inject, Logger } from "@nestjs/common";
+import { PrismaService } from "../database/prisma.service";
 import { HireabilityEligibilityCheck } from "../queues";
-import { logger } from "../config/logger";
 
+@Injectable()
 export class HireabilityEligibilityService {
+  private readonly logger = new Logger(HireabilityEligibilityService.name);
+
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
   /**
    * Check if user is eligible for hireability analysis
    */
   async checkEligibility(userId: string): Promise<HireabilityEligibilityCheck> {
     try {
-      const user = await prisma.user.findUnique({
+      const user = await this.prisma.user.findUnique({
         where: { id: userId },
         select: {
           id: true,
           githubToken: true,
+          leetcodeUsername: true,
           developerProfile: {
             select: {
-              isPremium: true,
-              premiumUntil: true,
               hireabilityAnalysesThisMonth: true,
               lastAnalysisResetAt: true,
             },
@@ -28,7 +32,7 @@ export class HireabilityEligibilityService {
         return {
           userId,
           hasGithubOAuth: false,
-          hasLeetcodePremium: false,
+          hasLeetcodeConnected: false,
           analysesUsedThisMonth: 0,
           analysesRemaining: 0,
           isEligible: false,
@@ -40,8 +44,8 @@ export class HireabilityEligibilityService {
       // Check GitHub OAuth
       const hasGithubOAuth = !!user.githubToken;
 
-      // Check LeetCode Premium
-      const hasLeetcodePremium = this.isPremiumActive(user.developerProfile);
+      // Check LeetCode connection (just needs username, not premium)
+      const hasLeetcodeConnected = !!user.leetcodeUsername;
 
       // Check monthly limit (reset if needed)
       const monthlyData = await this.checkAndResetMonthlyLimit(
@@ -55,16 +59,13 @@ export class HireabilityEligibilityService {
       );
       const hasAnalysesRemaining = analysesRemaining > 0;
 
-      // Determine eligibility
+      // Determine eligibility - only GitHub is required, LeetCode is optional
       let isEligible = true;
       let reason: string | undefined;
 
       if (!hasGithubOAuth) {
         isEligible = false;
         reason = "GitHub OAuth connection required";
-      } else if (!hasLeetcodePremium) {
-        isEligible = false;
-        reason = "LeetCode Premium subscription required";
       } else if (!hasAnalysesRemaining) {
         isEligible = false;
         reason = "Monthly analysis limit reached (3/month)";
@@ -73,7 +74,7 @@ export class HireabilityEligibilityService {
       const result: HireabilityEligibilityCheck = {
         userId,
         hasGithubOAuth,
-        hasLeetcodePremium,
+        hasLeetcodeConnected,
         analysesUsedThisMonth: monthlyData.analysesUsedThisMonth,
         analysesRemaining,
         isEligible,
@@ -81,10 +82,10 @@ export class HireabilityEligibilityService {
         nextResetDate: monthlyData.nextResetDate,
       };
 
-      logger.info(`Eligibility check for user ${userId}:`, {
+      this.logger.log(`Eligibility check for user ${userId}:`, {
         isEligible,
         hasGithubOAuth,
-        hasLeetcodePremium,
+        hasLeetcodeConnected,
         analysesUsedThisMonth: monthlyData.analysesUsedThisMonth,
         analysesRemaining,
         reason,
@@ -92,7 +93,10 @@ export class HireabilityEligibilityService {
 
       return result;
     } catch (error) {
-      logger.error(`Failed to check eligibility for user ${userId}:`, error);
+      this.logger.error(
+        `Failed to check eligibility for user ${userId}:`,
+        error,
+      );
       throw error;
     }
   }
@@ -102,7 +106,7 @@ export class HireabilityEligibilityService {
    */
   async incrementAnalysisCount(userId: string): Promise<void> {
     try {
-      await prisma.developerProfile.update({
+      await this.prisma.developerProfile.update({
         where: { userId },
         data: {
           hireabilityAnalysesThisMonth: {
@@ -111,29 +115,14 @@ export class HireabilityEligibilityService {
         },
       });
 
-      logger.info(`Incremented analysis count for user ${userId}`);
+      this.logger.log(`Incremented analysis count for user ${userId}`);
     } catch (error) {
-      logger.error(
+      this.logger.error(
         `Failed to increment analysis count for user ${userId}:`,
         error,
       );
       throw error;
     }
-  }
-
-  /**
-   * Check if premium is active
-   */
-  private isPremiumActive(
-    profile: { isPremium: boolean; premiumUntil: Date | null } | null,
-  ): boolean {
-    if (!profile || !profile.isPremium) return false;
-
-    // If no expiration date, premium is active
-    if (!profile.premiumUntil) return true;
-
-    // Check if premium hasn't expired
-    return profile.premiumUntil > new Date();
   }
 
   /**
@@ -151,7 +140,7 @@ export class HireabilityEligibilityService {
   }> {
     if (!profile) {
       // Create profile if it doesn't exist
-      await prisma.developerProfile.upsert({
+      await this.prisma.developerProfile.upsert({
         where: { userId },
         create: {
           userId,
@@ -173,7 +162,7 @@ export class HireabilityEligibilityService {
 
     if (shouldReset) {
       // Reset monthly count
-      await prisma.developerProfile.update({
+      await this.prisma.developerProfile.update({
         where: { userId },
         data: {
           hireabilityAnalysesThisMonth: 0,
@@ -181,7 +170,7 @@ export class HireabilityEligibilityService {
         },
       });
 
-      logger.info(`Reset monthly analysis count for user ${userId}`);
+      this.logger.log(`Reset monthly analysis count for user ${userId}`);
 
       return {
         analysesUsedThisMonth: 0,

@@ -6,6 +6,7 @@ import {
   UseGuards,
   Request,
   ParseIntPipe,
+  Header,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -26,6 +27,7 @@ export class GitHubController {
   constructor(private readonly githubService: GitHubService) {}
 
   @Get("repos")
+  @Header("Cache-Control", "no-cache")
   @ApiOperation({
     summary: "Get user's GitHub repositories",
     description:

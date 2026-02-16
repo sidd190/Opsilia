@@ -276,7 +276,7 @@ export function SearchModal({
     <FocusLock>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/50 z-40"
+        className="fixed inset-0 bg-black/50 z-[100]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -286,7 +286,7 @@ export function SearchModal({
         role="dialog"
         aria-modal="true"
         aria-label="Search"
-        className="fixed top-0 left-1/2 transform -translate-x-1/2 w-full max-w-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-200"
+        className="fixed top-0 left-1/2 transform -translate-x-1/2 w-full max-w-2xl z-[110] animate-in fade-in slide-in-from-top-2 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="bg-card border border-gray-200 dark:border-gray-500 shadow-xl rounded-lg">

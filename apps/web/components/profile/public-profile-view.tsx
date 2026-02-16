@@ -3,6 +3,9 @@
 import { useAuth } from "@/contexts/auth-context";
 import { PublicProfile } from "@/lib/api/profile";
 import { PublicProfileSidebar } from "./public-profile-sidebar";
+import { ContributionHeatmap } from "./contribution-heatmap";
+import { ContributionStats } from "./contribution-stats";
+import { ActivityOverviewCombined } from "./activity-overview-combined";
 
 interface PublicProfileViewProps {
   profile: PublicProfile;
@@ -11,6 +14,20 @@ interface PublicProfileViewProps {
 export function PublicProfileView({ profile }: PublicProfileViewProps) {
   const { user } = useAuth();
   const isOwnProfile = user?.id === profile.id;
+
+  // Extract GitHub contribution data
+  const githubContributions = profile.developerProfile
+    ?.githubContributions as any;
+  const contributionData = githubContributions?.data || [];
+  const totalContributions = githubContributions?.totalContributions || 0;
+  const currentStreak = githubContributions?.streaks?.current || 0;
+  const longestStreak = githubContributions?.streaks?.longest || 0;
+  const years = githubContributions?.years || [];
+
+  // Calculate total active days (days with at least 1 contribution)
+  const totalActiveDays = contributionData.filter(
+    (day: any) => day.count > 0,
+  ).length;
 
   return (
     <div className="p-4 sm:p-6">
@@ -26,7 +43,36 @@ export function PublicProfileView({ profile }: PublicProfileViewProps) {
 
           {/* Main content */}
           <main className="flex-1 min-w-0">
-            <div className="space-y-6">
+            <div className="space-y-4">
+              {/* Bento Grid Layout for Contribution Section */}
+              <div className="grid grid-cols-[auto_1fr] gap-4">
+                {/* Left Column - Stats Cards (stacked) */}
+                <div className="flex flex-col gap-4">
+                  <ContributionStats
+                    lifetimeContributions={totalContributions}
+                    totalActiveDays={totalActiveDays}
+                  />
+                </div>
+
+                {/* Right Column - Heatmap */}
+                <div>
+                  <ContributionHeatmap
+                    data={contributionData}
+                    totalSubmissions={totalContributions}
+                    maxStreak={longestStreak}
+                    currentStreak={currentStreak}
+                    years={years}
+                  />
+                </div>
+              </div>
+
+              {/* Activity Overview - Full Width Below */}
+              <ActivityOverviewCombined
+                githubStats={profile.developerProfile?.githubStats}
+                organizations={githubContributions?.organizations}
+                githubUsername={profile.githubUsername}
+              />
+
               {/* Skills */}
               {profile.developerProfile &&
                 profile.developerProfile.skills &&

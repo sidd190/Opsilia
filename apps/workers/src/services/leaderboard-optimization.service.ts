@@ -1,12 +1,11 @@
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
-import { redis, CACHE_TTL } from "../config/redis";
-import { logger } from "../config/logger";
+import { Injectable, Inject, Logger } from "@nestjs/common";
+import { PrismaService } from "../database/prisma.service";
+import { RedisService } from "@repo/redis";
 
 export interface LeaderboardEntry {
   userId: string;
   name: string;
+  username: string;
   githubUsername?: string;
   leetcodeUsername?: string;
   combinedScore: number;
@@ -23,10 +22,23 @@ export interface LeaderboardData {
   userRank?: number;
 }
 
+/**
+ * NestJS-compatible Leaderboard optimization service with dependency injection
+ * Migrated from legacy LeaderboardOptimizationService
+ */
+@Injectable()
 export class LeaderboardOptimizationService {
+  private readonly logger = new Logger(LeaderboardOptimizationService.name);
   private readonly LEADERBOARD_CACHE_KEY = "leaderboard:global";
   private readonly USER_RANK_CACHE_KEY = "user:rank";
-  private readonly LEADERBOARD_SIZE = 100; // Top 100 for main leaderboard
+  private readonly LEADERBOARD_SIZE = 100;
+  private readonly CACHE_TTL_LEADERBOARD = 300; // 5 minutes
+  private readonly CACHE_TTL_USER_RANK = 60; // 1 minute
+
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(RedisService) private readonly redis: RedisService,
+  ) {}
 
   /**
    * Scan for keys matching pattern using SCAN instead of KEYS
@@ -36,7 +48,9 @@ export class LeaderboardOptimizationService {
     let cursor = "0";
 
     do {
-      const result = await redis.scan(cursor, "MATCH", pattern, "COUNT", 100);
+      const result = await this.redis
+        .getClient()
+        .scan(cursor, "MATCH", pattern, "COUNT", 100);
       cursor = result[0];
       keys.push(...result[1]);
     } while (cursor !== "0");
@@ -57,7 +71,7 @@ export class LeaderboardOptimizationService {
       const cacheKey = `${this.LEADERBOARD_CACHE_KEY}:page:${page}:limit:${limit}`;
 
       // Try cache first
-      const cached = await redis.get(cacheKey);
+      const cached = await this.redis.get(cacheKey);
       if (cached) {
         const data = JSON.parse(cached);
 
@@ -66,7 +80,7 @@ export class LeaderboardOptimizationService {
           data.userRank = await this.getUserRank(userId);
         }
 
-        logger.debug(`Cache hit for leaderboard page ${page}`);
+        this.logger.debug(`Cache hit for leaderboard page ${page}`);
         return data;
       }
 
@@ -74,9 +88,9 @@ export class LeaderboardOptimizationService {
       const leaderboardData = await this.generateLeaderboardData(page, limit);
 
       // Cache the result
-      await redis.setex(
+      await this.redis.setex(
         cacheKey,
-        CACHE_TTL.LEADERBOARD,
+        this.CACHE_TTL_LEADERBOARD,
         JSON.stringify(leaderboardData),
       );
 
@@ -87,7 +101,7 @@ export class LeaderboardOptimizationService {
 
       return leaderboardData;
     } catch (error: any) {
-      logger.error("Failed to get optimized leaderboard:", error);
+      this.logger.error("Failed to get optimized leaderboard:", error);
       throw error;
     }
   }
@@ -98,28 +112,26 @@ export class LeaderboardOptimizationService {
    */
   async preComputeLeaderboard(): Promise<void> {
     try {
-      logger.debug("Starting leaderboard pre-computation...");
+      this.logger.debug("Starting leaderboard pre-computation...");
 
-      // Get top users with all necessary data in one query
-      const topUsers = await prisma.developerProfile.findMany({
+      // Get top users for caching (limited for performance)
+      const topUsers = await this.prisma.developerProfile.findMany({
         where: {
-          combinedScore: {
-            gt: 0,
-          },
+          combinedScore: { gt: 0 },
+          user: { username: { not: null } },
         },
         include: {
           user: {
             select: {
               name: true,
+              username: true,
               githubUsername: true,
               leetcodeUsername: true,
               avatar: true,
             },
           },
         },
-        orderBy: {
-          combinedScore: "desc",
-        },
+        orderBy: { combinedScore: "desc" },
         take: this.LEADERBOARD_SIZE,
       });
 
@@ -127,6 +139,7 @@ export class LeaderboardOptimizationService {
       const entries: LeaderboardEntry[] = topUsers.map((profile, index) => ({
         userId: profile.userId,
         name: profile.user.name || "Anonymous",
+        username: profile.user.username!,
         githubUsername: profile.user.githubUsername || undefined,
         leetcodeUsername: profile.user.leetcodeUsername || undefined,
         combinedScore: profile.combinedScore || 0,
@@ -136,34 +149,135 @@ export class LeaderboardOptimizationService {
         avatar: profile.user.avatar || undefined,
       }));
 
-      // Get total user count
-      const totalUsers = await prisma.developerProfile.count({
-        where: {
-          combinedScore: {
-            gt: 0,
+      // Get total user counts for all leaderboard types
+      const [totalCombined, totalGithub, totalLeetcode] = await Promise.all([
+        this.prisma.developerProfile.count({
+          where: {
+            combinedScore: { gt: 0 },
+            user: { username: { not: null } },
           },
-        },
-      });
+        }),
+        this.prisma.developerProfile.count({
+          where: { githubScore: { gt: 0 }, user: { username: { not: null } } },
+        }),
+        this.prisma.developerProfile.count({
+          where: {
+            leetcodeScore: { gt: 0 },
+            user: { username: { not: null } },
+          },
+        }),
+      ]);
 
       const leaderboardData: LeaderboardData = {
         entries,
-        totalUsers,
+        totalUsers: totalCombined,
         lastUpdated: new Date(),
       };
 
+      // Update database ranks for ALL users (not just top 100)
+      await this.updateAllUserRanks();
+
       // Cache the full leaderboard
-      await redis.setex(
+      await this.redis.setex(
         this.LEADERBOARD_CACHE_KEY,
-        CACHE_TTL.LEADERBOARD,
+        this.CACHE_TTL_LEADERBOARD,
         JSON.stringify(leaderboardData),
+      );
+
+      // Cache total user counts
+      await this.redis.setex(
+        "leaderboard:total-counts",
+        600,
+        JSON.stringify({
+          combined: totalCombined,
+          github: totalGithub,
+          leetcode: totalLeetcode,
+        }),
       );
 
       // Cache individual user ranks for quick lookup
       await this.cacheUserRanks(entries);
 
-      logger.info(`Leaderboard pre-computed with ${entries.length} entries`);
+      this.logger.log(
+        `Leaderboard pre-computed with ${entries.length} cached entries, all user ranks updated`,
+      );
     } catch (error: any) {
-      logger.error("Failed to pre-compute leaderboard:", error);
+      this.logger.error("Failed to pre-compute leaderboard:", error);
+    }
+  }
+
+  /**
+   * Update database ranks AND percentiles for ALL users using efficient SQL
+   * Uses window functions to calculate ranks and percentiles in a single query
+   */
+  private async updateAllUserRanks(): Promise<void> {
+    try {
+      this.logger.debug(
+        "Updating ranks and percentiles for all users using SQL...",
+      );
+
+      // Combined leaderboard: Update both rank and percentile
+      await this.prisma.$executeRaw`
+        UPDATE "DeveloperProfile" dp
+        SET 
+          "leaderboardRank" = ranked.rank,
+          "leaderboardPercentile" = ranked.percentile
+        FROM (
+          SELECT 
+            dp2."userId", 
+            RANK() OVER (ORDER BY dp2."combinedScore" DESC) as rank,
+            ROUND(((COUNT(*) OVER () - RANK() OVER (ORDER BY dp2."combinedScore" DESC)) * 100.0 / COUNT(*) OVER ())::numeric, 0) as percentile
+          FROM "DeveloperProfile" dp2
+          INNER JOIN "User" u ON u.id = dp2."userId"
+          WHERE dp2."combinedScore" > 0 AND u.username IS NOT NULL
+        ) ranked
+        WHERE dp."userId" = ranked."userId"
+      `;
+
+      // GitHub leaderboard: Update both rank and percentile
+      await this.prisma.$executeRaw`
+        UPDATE "DeveloperProfile" dp
+        SET 
+          "githubRank" = ranked.rank,
+          "githubPercentile" = ranked.percentile
+        FROM (
+          SELECT 
+            dp2."userId", 
+            RANK() OVER (ORDER BY dp2."githubScore" DESC) as rank,
+            ROUND(((COUNT(*) OVER () - RANK() OVER (ORDER BY dp2."githubScore" DESC)) * 100.0 / COUNT(*) OVER ())::numeric, 0) as percentile
+          FROM "DeveloperProfile" dp2
+          INNER JOIN "User" u ON u.id = dp2."userId"
+          WHERE dp2."githubScore" > 0 AND u.username IS NOT NULL
+        ) ranked
+        WHERE dp."userId" = ranked."userId"
+      `;
+
+      // LeetCode leaderboard: Update both rank and percentile
+      await this.prisma.$executeRaw`
+        UPDATE "DeveloperProfile" dp
+        SET 
+          "leetcodeRank" = ranked.rank,
+          "leetcodePercentile" = ranked.percentile
+        FROM (
+          SELECT 
+            dp2."userId", 
+            RANK() OVER (ORDER BY dp2."leetcodeScore" DESC) as rank,
+            ROUND(((COUNT(*) OVER () - RANK() OVER (ORDER BY dp2."leetcodeScore" DESC)) * 100.0 / COUNT(*) OVER ())::numeric, 0) as percentile
+          FROM "DeveloperProfile" dp2
+          INNER JOIN "User" u ON u.id = dp2."userId"
+          WHERE dp2."leetcodeScore" > 0 AND u.username IS NOT NULL
+        ) ranked
+        WHERE dp."userId" = ranked."userId"
+      `;
+
+      this.logger.log(
+        "All user ranks and percentiles updated via SQL window functions",
+      );
+    } catch (error) {
+      this.logger.error(
+        "Failed to update all user ranks and percentiles:",
+        error,
+      );
     }
   }
 
@@ -175,36 +289,50 @@ export class LeaderboardOptimizationService {
       const cacheKey = `${this.USER_RANK_CACHE_KEY}:${userId}`;
 
       // Try cache first
-      const cached = await redis.get(cacheKey);
+      const cached = await this.redis.get(cacheKey);
       if (cached) {
         return parseInt(cached, 10);
       }
 
       // Calculate rank from database
-      const userProfile = await prisma.developerProfile.findUnique({
+      const userProfile = await this.prisma.developerProfile.findUnique({
         where: { userId },
-        select: { combinedScore: true },
+        select: {
+          combinedScore: true,
+          user: {
+            select: { username: true },
+          },
+        },
       });
 
-      if (!userProfile) {
-        return -1; // User not found
+      if (!userProfile || !userProfile.user.username) {
+        return -1; // User not found or no username
       }
 
       const rank =
-        (await prisma.developerProfile.count({
+        (await this.prisma.developerProfile.count({
           where: {
             combinedScore: {
               gt: userProfile.combinedScore || 0,
+            },
+            user: {
+              username: {
+                not: null,
+              },
             },
           },
         })) + 1;
 
       // Cache the rank
-      await redis.setex(cacheKey, CACHE_TTL.USER_RANK, rank.toString());
+      await this.redis.setex(
+        cacheKey,
+        this.CACHE_TTL_USER_RANK,
+        rank.toString(),
+      );
 
       return rank;
     } catch (error: any) {
-      logger.error(`Failed to get user rank for ${userId}:`, error);
+      this.logger.error(`Failed to get user rank for ${userId}:`, error);
       return -1;
     }
   }
@@ -216,18 +344,18 @@ export class LeaderboardOptimizationService {
   async updateUserRank(userId: string): Promise<void> {
     try {
       // Invalidate user's rank cache
-      await redis.del(`${this.USER_RANK_CACHE_KEY}:${userId}`);
+      await this.redis.del(`${this.USER_RANK_CACHE_KEY}:${userId}`);
 
       // Invalidate leaderboard cache (will be regenerated on next request)
       const pattern = `${this.LEADERBOARD_CACHE_KEY}*`;
       const keys = await this.scanKeys(pattern);
       if (keys.length > 0) {
-        await redis.del(...keys);
+        await Promise.all(keys.map((key) => this.redis.del(key)));
       }
 
-      logger.debug(`Invalidated caches for user ${userId} rank update`);
+      this.logger.debug(`Invalidated caches for user ${userId} rank update`);
     } catch (error: any) {
-      logger.error(`Failed to update user rank for ${userId}:`, error);
+      this.logger.error(`Failed to update user rank for ${userId}:`, error);
     }
   }
 
@@ -248,17 +376,23 @@ export class LeaderboardOptimizationService {
       const startRank = Math.max(1, userRank - context);
       const endRank = userRank + context;
 
-      // Get users in the rank range
-      const users = await prisma.developerProfile.findMany({
+      // Get users in the rank range (only those with usernames)
+      const users = await this.prisma.developerProfile.findMany({
         where: {
           combinedScore: {
             gt: 0,
+          },
+          user: {
+            username: {
+              not: null,
+            },
           },
         },
         include: {
           user: {
             select: {
               name: true,
+              username: true,
               githubUsername: true,
               leetcodeUsername: true,
               avatar: true,
@@ -275,6 +409,7 @@ export class LeaderboardOptimizationService {
       return users.map((profile, index) => ({
         userId: profile.userId,
         name: profile.user.name || "Anonymous",
+        username: profile.user.username!,
         githubUsername: profile.user.githubUsername || undefined,
         leetcodeUsername: profile.user.leetcodeUsername || undefined,
         combinedScore: profile.combinedScore || 0,
@@ -284,7 +419,10 @@ export class LeaderboardOptimizationService {
         avatar: profile.user.avatar || undefined,
       }));
     } catch (error: any) {
-      logger.error(`Failed to get leaderboard around user ${userId}:`, error);
+      this.logger.error(
+        `Failed to get leaderboard around user ${userId}:`,
+        error,
+      );
       return [];
     }
   }
@@ -296,16 +434,22 @@ export class LeaderboardOptimizationService {
     const offset = (page - 1) * limit;
 
     const [users, totalUsers] = await Promise.all([
-      prisma.developerProfile.findMany({
+      this.prisma.developerProfile.findMany({
         where: {
           combinedScore: {
             gt: 0,
+          },
+          user: {
+            username: {
+              not: null,
+            },
           },
         },
         include: {
           user: {
             select: {
               name: true,
+              username: true,
               githubUsername: true,
               leetcodeUsername: true,
               avatar: true,
@@ -318,10 +462,15 @@ export class LeaderboardOptimizationService {
         skip: offset,
         take: limit,
       }),
-      prisma.developerProfile.count({
+      this.prisma.developerProfile.count({
         where: {
           combinedScore: {
             gt: 0,
+          },
+          user: {
+            username: {
+              not: null,
+            },
           },
         },
       }),
@@ -330,6 +479,7 @@ export class LeaderboardOptimizationService {
     const entries: LeaderboardEntry[] = users.map((profile, index) => ({
       userId: profile.userId,
       name: profile.user.name || "Anonymous",
+      username: profile.user.username!,
       githubUsername: profile.user.githubUsername || undefined,
       leetcodeUsername: profile.user.leetcodeUsername || undefined,
       combinedScore: profile.combinedScore || 0,
@@ -347,11 +497,11 @@ export class LeaderboardOptimizationService {
   }
 
   private async cacheUserRanks(entries: LeaderboardEntry[]): Promise<void> {
-    const pipeline = redis.pipeline();
+    const pipeline = this.redis.getClient().pipeline();
 
     entries.forEach((entry) => {
       const cacheKey = `${this.USER_RANK_CACHE_KEY}:${entry.userId}`;
-      pipeline.setex(cacheKey, CACHE_TTL.USER_RANK, entry.rank.toString());
+      pipeline.setex(cacheKey, this.CACHE_TTL_USER_RANK, entry.rank.toString());
     });
 
     await pipeline.exec();

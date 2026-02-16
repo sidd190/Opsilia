@@ -2,7 +2,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   projectsApi,
   type CreateProjectRequest,
-  type UpdateProjectRequest,
   type ImportGitHubProjectRequest,
 } from "@/lib/api/projects";
 import { useToast } from "@repo/ui";
@@ -79,41 +78,6 @@ export function useCreateProject() {
   });
 }
 
-// Update Project Hook
-export function useUpdateProject() {
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
-
-  return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateProjectRequest }) =>
-      projectsApi.updateProject(id, data),
-    onSuccess: (updatedProject) => {
-      // Update the project in the cache
-      queryClient.setQueryData(
-        projectsKeys.detail(updatedProject.id),
-        updatedProject,
-      );
-
-      // Invalidate lists to ensure consistency
-      queryClient.invalidateQueries({ queryKey: projectsKeys.lists() });
-
-      toast({
-        title: "Success",
-        description: "Project updated successfully!",
-      });
-    },
-    onError: (error: unknown) => {
-      const message =
-        error instanceof Error ? error.message : "Failed to update project";
-      toast({
-        title: "Error",
-        description: message,
-        variant: "error",
-      });
-    },
-  });
-}
-
 // Delete Project Hook
 export function useDeleteProject(router?: { push: (href: string) => void }) {
   const queryClient = useQueryClient();
@@ -162,7 +126,11 @@ export function useBulkImportFromGitHub() {
     mutationFn: (repositories: ImportGitHubProjectRequest[]) =>
       projectsApi.importFromGitHubBulk(repositories),
     onSuccess: (result) => {
+      // Invalidate projects list to show newly imported projects
       queryClient.invalidateQueries({ queryKey: projectsKeys.lists() });
+
+      // Invalidate GitHub repos list to update import status
+      queryClient.invalidateQueries({ queryKey: ["github-repos"] });
 
       const count = result.summary?.successful ?? result.imported?.length ?? 0;
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@repo/ui";
 import { PublicProfile } from "@/lib/api/profile";
+import { LeaderboardCard } from "./leaderboard-card";
 
 type PublicProfileSidebarProps = {
   profile: PublicProfile;
@@ -255,6 +256,15 @@ export function PublicProfileSidebar({
           </div>
         )}
       </div>
+
+      {/* Leaderboard Card */}
+      {profile.id && profile.username && (
+        <LeaderboardCard
+          userId={profile.id}
+          username={profile.username}
+          profileData={profile.developerProfile}
+        />
+      )}
     </aside>
   );
 }

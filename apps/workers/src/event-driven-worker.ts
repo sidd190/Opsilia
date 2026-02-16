@@ -1,4 +1,9 @@
-import { logger } from "./config/logger";
+import {
+  Injectable,
+  Logger,
+  OnModuleInit,
+  OnModuleDestroy,
+} from "@nestjs/common";
 import { EventProducer } from "./events/event-producer";
 import {
   DashboardEventConsumer,
@@ -15,26 +20,37 @@ import { EventType } from "./events/event-types";
  *
  * Orchestrates the entire event-driven architecture for scalable processing
  * of 100k+ users with real-time updates and analytics.
+ *
+ * Migrated from standalone class to NestJS service with dependency injection
  */
-export class EventDrivenWorker {
-  private eventProducer: EventProducer;
+@Injectable()
+export class EventDrivenWorker implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(EventDrivenWorker.name);
   private consumers: any[] = [];
   private streamProcessor: StreamProcessor;
   private isRunning = false;
   private cleanupIntervals: NodeJS.Timeout[] = [];
 
-  constructor() {
-    this.eventProducer = EventProducer.getInstance();
+  constructor(private readonly eventProducer: EventProducer) {
     this.streamProcessor = new StreamProcessor();
+  }
+
+  async onModuleInit() {
+    // Auto-start on module initialization
+    await this.start();
+  }
+
+  async onModuleDestroy() {
+    await this.stop();
   }
 
   async start(): Promise<void> {
     if (this.isRunning) {
-      logger.warn("Event-driven worker is already running");
+      this.logger.warn("Event-driven worker is already running");
       return;
     }
 
-    logger.info("Starting Event-Driven Worker System...");
+    this.logger.log("Starting Event-Driven Worker System...");
     this.isRunning = true;
 
     try {
@@ -47,9 +63,9 @@ export class EventDrivenWorker {
       // Start cleanup tasks
       this.startCleanupTasks();
 
-      logger.info("Event-Driven Worker System started successfully");
+      this.logger.log("Event-Driven Worker System started successfully");
     } catch (error: any) {
-      logger.error("Failed to start Event-Driven Worker System:", error);
+      this.logger.error("Failed to start Event-Driven Worker System:", error);
       this.isRunning = false;
       throw error;
     }
@@ -58,7 +74,7 @@ export class EventDrivenWorker {
   async stop(): Promise<void> {
     if (!this.isRunning) return;
 
-    logger.info("🛑 Stopping Event-Driven Worker System...");
+    this.logger.log("🛑 Stopping Event-Driven Worker System...");
     this.isRunning = false;
 
     try {
@@ -72,14 +88,14 @@ export class EventDrivenWorker {
       // Stop stream processor
       await this.streamProcessor.stop();
 
-      logger.info("Event-Driven Worker System stopped successfully");
+      this.logger.log("Event-Driven Worker System stopped successfully");
     } catch (error: any) {
-      logger.error("Error stopping Event-Driven Worker System:", error);
+      this.logger.error("Error stopping Event-Driven Worker System:", error);
     }
   }
 
   private async initializeConsumers(): Promise<void> {
-    logger.debug("Initializing event consumers...");
+    this.logger.debug("Initializing event consumers...");
 
     // Dashboard projection consumer
     const dashboardConsumer = new DashboardEventConsumer();
@@ -112,11 +128,11 @@ export class EventDrivenWorker {
     // Start all consumers
     await Promise.all(this.consumers.map((consumer) => consumer.start()));
 
-    logger.debug("All event consumers initialized and started");
+    this.logger.debug("All event consumers initialized and started");
   }
 
   private startCleanupTasks(): void {
-    logger.debug("Starting cleanup tasks...");
+    this.logger.debug("Starting cleanup tasks...");
 
     // Cleanup old events every hour
     this.cleanupIntervals.push(
@@ -124,9 +140,9 @@ export class EventDrivenWorker {
         async () => {
           try {
             await this.eventProducer.cleanupOldEvents();
-            logger.debug("Old events cleaned up");
+            this.logger.debug("Old events cleaned up");
           } catch (error: any) {
-            logger.error("Failed to cleanup old events:", error);
+            this.logger.error("Failed to cleanup old events:", error);
           }
         },
         60 * 60 * 1000,
@@ -140,29 +156,16 @@ export class EventDrivenWorker {
           try {
             const dashboardHandler = new DashboardProjectionHandler();
             await dashboardHandler.cleanup();
-            logger.debug("Daily counters reset");
+            this.logger.debug("Daily counters reset");
           } catch (error: any) {
-            logger.error("Failed to reset daily counters:", error);
+            this.logger.error("Failed to reset daily counters:", error);
           }
         },
         24 * 60 * 60 * 1000,
       ),
     ); // 24 hours
 
-    // Memory cleanup every 30 minutes
-    this.cleanupIntervals.push(
-      setInterval(
-        () => {
-          if (global.gc) {
-            global.gc();
-            logger.debug("Garbage collection triggered");
-          }
-        },
-        30 * 60 * 1000,
-      ),
-    ); // 30 minutes
-
-    logger.debug("Cleanup tasks started");
+    this.logger.debug("Cleanup tasks started");
   }
 
   // Health check endpoint
@@ -195,7 +198,7 @@ export class EventDrivenWorker {
         },
       };
     } catch (error: any) {
-      logger.error("Failed to get metrics:", error);
+      this.logger.error("Failed to get metrics:", error);
       return { error: error.message };
     }
   }
@@ -217,7 +220,7 @@ export class EventDrivenWorker {
       },
     });
 
-    logger.info(`Test event published: ${eventType} for user ${userId}`);
+    this.logger.log(`Test event published: ${eventType} for user ${userId}`);
   }
 
   // Batch event publishing for high-throughput scenarios
@@ -229,22 +232,9 @@ export class EventDrivenWorker {
       await this.eventProducer.publishBatch(batch);
     }
 
-    logger.info(`Published ${events.length} events in batches`);
+    this.logger.log(`Published ${events.length} events in batches`);
   }
 }
-
-// Note: Graceful shutdown handling moved to index.ts to avoid global object mutation
-
-// Error handling
-process.on("uncaughtException", (error) => {
-  logger.error("Uncaught Exception:", error);
-  process.exit(1);
-});
-
-process.on("unhandledRejection", (reason, promise) => {
-  logger.error("Unhandled Rejection at:", promise, "reason:", reason);
-  process.exit(1);
-});
 
 // Export for use in other modules
 export default EventDrivenWorker;

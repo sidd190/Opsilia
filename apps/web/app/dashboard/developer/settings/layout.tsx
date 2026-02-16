@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { InlineSidebar } from "@/components/dashboard/sidebar";
 
 type SettingsNavItem =
   | {
@@ -161,9 +162,81 @@ function SettingsLayoutContent({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <div className="p-4 sm:p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
-          <aside className="w-full lg:w-64 flex-shrink-0">
+      {/* Mobile Layout */}
+      <div className="block lg:hidden">
+        <div className="p-4 sm:p-6">
+          <h1 className="text-2xl font-semibold text-foreground mb-4">
+            Settings
+          </h1>
+          {/* Settings Navigation Tabs */}
+          <nav className="space-y-1 mb-6" aria-label="Settings navigation">
+            {settingsNavItems.map((item, index) => {
+              const isSection = "section" in item;
+              if (isSection) {
+                return (
+                  <div
+                    key={`section-${item.section}-${index}`}
+                    className="pt-2"
+                  >
+                    <div className="border-t border-border" />
+                    <div className="px-3 mt-2 mb-2 text-[10px] font-medium text-muted-foreground">
+                      {item.section}
+                    </div>
+                  </div>
+                );
+              }
+
+              const active = pathname === item.href;
+              return (
+                <div key={item.href} className="space-y-1">
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={[
+                      "relative flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors w-full",
+                      active
+                        ? "bg-muted text-foreground font-medium"
+                        : "text-foreground hover:bg-muted",
+                    ].join(" ")}
+                  >
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-1/2 -translate-y-1/2 h-7 w-1.5 rounded-full bg-[#2563eb]"
+                      />
+                    )}
+                    {item.icon && (
+                      <span className="flex items-center justify-center">
+                        {item.icon}
+                      </span>
+                    )}
+                    <span>{item.label}</span>
+                  </Link>
+                </div>
+              );
+            })}
+          </nav>
+
+          {/* Main Content */}
+          {children}
+        </div>
+      </div>
+
+      {/* Desktop Layout */}
+      <div className="hidden lg:flex h-full overflow-hidden">
+        {/* Left Navigation Sidebar */}
+        <div className="w-[265px] flex-shrink-0 overflow-hidden">
+          <InlineSidebar />
+        </div>
+
+        {/* Main Content - Scrollable */}
+        <div className="flex-1 overflow-y-auto">
+          <div className="p-4 sm:p-6">{children}</div>
+        </div>
+
+        {/* Right Settings Navigation Sidebar - Fixed */}
+        <aside className="w-[280px] flex-shrink-0 border-l border-border overflow-hidden">
+          <div className="p-4 sm:p-6">
             <h1 className="text-2xl font-semibold text-foreground mb-4">
               Settings
             </h1>
@@ -214,10 +287,8 @@ function SettingsLayoutContent({ children }: { children: ReactNode }) {
                 );
               })}
             </nav>
-          </aside>
-
-          <main className="flex-1 min-w-0">{children}</main>
-        </div>
+          </div>
+        </aside>
       </div>
     </>
   );

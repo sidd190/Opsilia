@@ -368,7 +368,15 @@ export class DashboardService {
   }
 
   async getLeaderboardPosition(userId: string) {
+    const cacheKey = `leaderboard:position:${userId}`;
+
     try {
+      // Check cache first
+      const cached = await this.redis.get(cacheKey);
+      if (cached) {
+        return JSON.parse(cached);
+      }
+
       const profile = await this.prisma.developerProfile.findUnique({
         where: { userId },
         select: {
@@ -378,6 +386,11 @@ export class DashboardService {
           leaderboardRank: true,
           githubRank: true,
           leetcodeRank: true,
+          user: {
+            select: {
+              username: true,
+            },
+          },
         },
       });
 
@@ -389,56 +402,180 @@ export class DashboardService {
         };
       }
 
-      // Calculate percentiles
-      const [totalUsers, githubUsers, leetcodeUsers] = await Promise.all([
-        this.prisma.developerProfile.count(),
-        this.prisma.developerProfile.count({
-          where: { githubScore: { gt: 0 } },
-        }),
-        this.prisma.developerProfile.count({
-          where: { leetcodeScore: { gt: 0 } },
-        }),
-      ]);
+      // If user doesn't have a username, they're not eligible for public leaderboard
+      if (!profile.user.username) {
+        return {
+          overall: {
+            rank: null,
+            score: profile.combinedScore || 0,
+            percentile: null,
+          },
+          github: {
+            rank: null,
+            score: profile.githubScore || 0,
+            percentile: null,
+          },
+          leetcode: {
+            rank: null,
+            score: profile.leetcodeScore || 0,
+            percentile: null,
+          },
+        };
+      }
 
-      return {
+      // Use pre-calculated ranks from profile - they're updated by the worker
+      const combinedRank = profile.leaderboardRank;
+      const githubRank = profile.githubRank;
+      const leetcodeRank = profile.leetcodeRank;
+
+      // Get cached total user counts (updated periodically by worker)
+      const totalCounts = await this.getCachedTotalUserCounts();
+
+      const result = {
         overall: {
-          rank: profile.leaderboardRank,
+          rank: combinedRank,
           score: profile.combinedScore,
           percentile:
-            profile.leaderboardRank && totalUsers > 0
+            combinedRank && totalCounts.combined > 0
               ? Math.round(
-                  ((totalUsers - profile.leaderboardRank) / totalUsers) * 100,
+                  ((totalCounts.combined - combinedRank) /
+                    totalCounts.combined) *
+                    100,
                 )
               : null,
         },
         github: {
-          rank: profile.githubRank,
+          rank: githubRank,
           score: profile.githubScore,
           percentile:
-            profile.githubRank && githubUsers > 0
+            githubRank && totalCounts.github > 0
               ? Math.round(
-                  ((githubUsers - profile.githubRank) / githubUsers) * 100,
+                  ((totalCounts.github - githubRank) / totalCounts.github) *
+                    100,
                 )
               : null,
         },
         leetcode: {
-          rank: profile.leetcodeRank,
+          rank: leetcodeRank,
           score: profile.leetcodeScore,
           percentile:
-            profile.leetcodeRank && leetcodeUsers > 0
+            leetcodeRank && totalCounts.leetcode > 0
               ? Math.round(
-                  ((leetcodeUsers - profile.leetcodeRank) / leetcodeUsers) *
+                  ((totalCounts.leetcode - leetcodeRank) /
+                    totalCounts.leetcode) *
                     100,
                 )
               : null,
         },
       };
+
+      // Cache for 5 minutes
+      await this.redis.setex(cacheKey, 300, JSON.stringify(result));
+
+      return result;
     } catch (error: any) {
       this.logger.error(
         `Failed to get leaderboard position for user ${userId}:`,
         error,
       );
       throw error;
+    }
+  }
+
+  // Get cached total user counts - updated by worker every few minutes
+  private async getCachedTotalUserCounts(): Promise<{
+    combined: number;
+    github: number;
+    leetcode: number;
+  }> {
+    const cacheKey = "leaderboard:total-counts";
+
+    try {
+      const cached = await this.redis.get(cacheKey);
+      if (cached) {
+        return JSON.parse(cached);
+      }
+
+      // Fallback: calculate and cache if not available
+      const [combined, github, leetcode] = await Promise.all([
+        this.prisma.developerProfile.count({
+          where: {
+            combinedScore: { gt: 0 },
+            user: { username: { not: null } },
+          },
+        }),
+        this.prisma.developerProfile.count({
+          where: {
+            githubScore: { gt: 0 },
+            user: { username: { not: null } },
+          },
+        }),
+        this.prisma.developerProfile.count({
+          where: {
+            leetcodeScore: { gt: 0 },
+            user: { username: { not: null } },
+          },
+        }),
+      ]);
+
+      const counts = { combined, github, leetcode };
+
+      // Cache for 10 minutes
+      await this.redis.setex(cacheKey, 600, JSON.stringify(counts));
+
+      return counts;
+    } catch (error) {
+      this.logger.error("Failed to get total user counts:", error);
+      return { combined: 0, github: 0, leetcode: 0 };
+    }
+  }
+
+  // Helper method to calculate user rank on-demand
+  private async calculateUserRank(
+    userId: string,
+    type: "combined" | "github" | "leetcode",
+  ): Promise<number | null> {
+    try {
+      const profile = await this.prisma.developerProfile.findUnique({
+        where: { userId },
+        select: {
+          combinedScore: true,
+          githubScore: true,
+          leetcodeScore: true,
+          user: {
+            select: { username: true },
+          },
+        },
+      });
+
+      if (!profile || !profile.user.username) {
+        return null;
+      }
+
+      const scoreField =
+        type === "github"
+          ? "githubScore"
+          : type === "leetcode"
+            ? "leetcodeScore"
+            : "combinedScore";
+      const userScore = profile[scoreField] || 0;
+
+      if (userScore === 0) {
+        return null;
+      }
+
+      // Count users with higher scores (only those with usernames)
+      const higherScoreCount = await this.prisma.developerProfile.count({
+        where: {
+          [scoreField]: { gt: userScore },
+          user: { username: { not: null } },
+        },
+      });
+
+      return higherScoreCount + 1;
+    } catch (error) {
+      this.logger.error(`Failed to calculate rank for user ${userId}:`, error);
+      return null;
     }
   }
 
@@ -456,13 +593,37 @@ export class DashboardService {
       let orderBy: any = {};
 
       if (type === "github") {
-        whereClause = { githubScore: { gt: 0 } };
+        whereClause = {
+          githubScore: { gt: 0 },
+          // Only show users with usernames (public profiles)
+          user: {
+            username: {
+              not: null,
+            },
+          },
+        };
         orderBy = { githubScore: "desc" };
       } else if (type === "leetcode") {
-        whereClause = { leetcodeScore: { gt: 0 } };
+        whereClause = {
+          leetcodeScore: { gt: 0 },
+          // Only show users with usernames (public profiles)
+          user: {
+            username: {
+              not: null,
+            },
+          },
+        };
         orderBy = { leetcodeScore: "desc" };
       } else {
-        whereClause = { combinedScore: { gt: 0 } };
+        whereClause = {
+          combinedScore: { gt: 0 },
+          // Only show users with usernames (public profiles)
+          user: {
+            username: {
+              not: null,
+            },
+          },
+        };
         orderBy = { combinedScore: "desc" };
       }
 
@@ -473,6 +634,7 @@ export class DashboardService {
             user: {
               select: {
                 name: true,
+                username: true,
                 githubUsername: true,
                 leetcodeUsername: true,
                 avatar: true,
@@ -489,6 +651,7 @@ export class DashboardService {
       const entries = profiles.map((profile, index) => ({
         userId: profile.userId,
         name: profile.user.name || "Anonymous",
+        username: profile.user.username, // Include username for display
         githubUsername: profile.user.githubUsername || undefined,
         leetcodeUsername: profile.user.leetcodeUsername || undefined,
         combinedScore: profile.combinedScore || 0,

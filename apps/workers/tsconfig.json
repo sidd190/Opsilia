@@ -18,6 +18,7 @@
     "forceConsistentCasingInFileNames": false,
     "noFallthroughCasesInSwitch": false,
     "esModuleInterop": true,
+    "types": ["vitest/globals", "node"],
     "paths": {
       "@repo/redis": ["../../packages/redis/src"],
       "@repo/database": ["../../packages/database/src"],

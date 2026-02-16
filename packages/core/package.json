@@ -8,9 +8,11 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@repo/database": "workspace:*"
+    "@repo/database": "workspace:*",
+    "@nestjs/common": "^10.4.15"
   },
   "devDependencies": {
-    "typescript": "5.9.2"
+    "typescript": "5.9.2",
+    "@types/node": "^20.0.0"
   }
 }

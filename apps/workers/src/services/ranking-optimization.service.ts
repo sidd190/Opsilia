@@ -1,7 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import { PrismaClient } from "@repo/database";
 import { dbShardManager } from "../config/database-sharding";
 import { redis, CACHE_TTL } from "../config/redis";
-import { logger } from "../config/logger";
 
 interface RankingEntry {
   userId: string;
@@ -16,31 +16,31 @@ interface RankingUpdate {
   category: "github" | "leetcode" | "combined";
 }
 
-export class RankingOptimizationService {
-  private static instance: RankingOptimizationService;
+/**
+ * Ranking optimization service for efficient leaderboard updates
+ * Migrated from singleton pattern to NestJS dependency injection
+ */
+@Injectable()
+export class RankingOptimizationService implements OnModuleInit {
+  private readonly logger = new Logger(RankingOptimizationService.name);
   private rankingUpdateQueue: RankingUpdate[] = [];
   private isProcessingRankings = false;
   private lastFullRebuild = 0;
   private fullRebuildInterval = 3600000; // 1 hour
+  private processingIntervalId: NodeJS.Timeout | null = null;
+  private rebuildIntervalId: NodeJS.Timeout | null = null;
 
-  private constructor() {
+  onModuleInit() {
     this.startRankingProcessor();
     this.scheduleFullRebuild();
   }
 
-  static getInstance(): RankingOptimizationService {
-    if (!RankingOptimizationService.instance) {
-      RankingOptimizationService.instance = new RankingOptimizationService();
-    }
-    return RankingOptimizationService.instance;
-  }
-
   private startRankingProcessor(): void {
     // Process ranking updates every 10 seconds
-    setInterval(() => {
+    this.processingIntervalId = setInterval(() => {
       if (this.rankingUpdateQueue.length > 0 && !this.isProcessingRankings) {
         this.processRankingUpdates().catch((error) => {
-          logger.error("Ranking update processing failed:", error);
+          this.logger.error("Ranking update processing failed:", error);
         });
       }
     }, 10000);
@@ -48,9 +48,9 @@ export class RankingOptimizationService {
 
   private scheduleFullRebuild(): void {
     // Full ranking rebuild every hour
-    setInterval(() => {
+    this.rebuildIntervalId = setInterval(() => {
       this.fullRankingRebuild().catch((error) => {
-        logger.error("Full ranking rebuild failed:", error);
+        this.logger.error("Full ranking rebuild failed:", error);
       });
     }, this.fullRebuildInterval);
   }
@@ -68,7 +68,7 @@ export class RankingOptimizationService {
       this.rankingUpdateQueue.push(update);
     }
 
-    logger.debug(
+    this.logger.debug(
       `Queued ranking update for user ${update.userId} (${update.category}): ${update.oldScore} -> ${update.newScore}`,
     );
   }
@@ -81,7 +81,7 @@ export class RankingOptimizationService {
     const updates = [...this.rankingUpdateQueue];
     this.rankingUpdateQueue = [];
 
-    logger.debug(`Processing ${updates.length} ranking updates`);
+    this.logger.debug(`Processing ${updates.length} ranking updates`);
 
     try {
       // Group updates by category
@@ -96,9 +96,9 @@ export class RankingOptimizationService {
         this.processIncrementalRankingUpdates("combined", combinedUpdates),
       ]);
 
-      logger.debug(`Completed ${updates.length} ranking updates`);
+      this.logger.debug(`Completed ${updates.length} ranking updates`);
     } catch (error) {
-      logger.error("Ranking update processing failed:", error);
+      this.logger.error("Ranking update processing failed:", error);
       // Re-queue failed updates
       this.rankingUpdateQueue.unshift(...updates);
     } finally {
@@ -147,9 +147,14 @@ export class RankingOptimizationService {
       // Update database with new rankings (batch update)
       await this.updateDatabaseRankings(category, rankings);
 
-      logger.debug(`Updated ${category} rankings for ${updates.length} users`);
+      this.logger.debug(
+        `Updated ${category} rankings for ${updates.length} users`,
+      );
     } catch (error) {
-      logger.error(`Failed to process ${category} ranking updates:`, error);
+      this.logger.error(
+        `Failed to process ${category} ranking updates:`,
+        error,
+      );
       throw error;
     }
   }
@@ -179,7 +184,7 @@ export class RankingOptimizationService {
   private async buildRankingsFromDatabase(
     category: "github" | "leetcode" | "combined",
   ): Promise<RankingEntry[]> {
-    logger.debug(`Building ${category} rankings from database`);
+    this.logger.debug(`Building ${category} rankings from database`);
 
     const scoreField =
       category === "github"
@@ -220,7 +225,7 @@ export class RankingOptimizationService {
       rank: index + 1,
     }));
 
-    logger.info(`Built ${category} rankings for ${rankings.length} users`);
+    this.logger.log(`Built ${category} rankings for ${rankings.length} users`);
     return rankings;
   }
 
@@ -312,7 +317,7 @@ export class RankingOptimizationService {
       return; // Don't rebuild too frequently
     }
 
-    logger.info("Starting full ranking rebuild");
+    this.logger.log("Starting full ranking rebuild");
     this.lastFullRebuild = Date.now();
 
     try {
@@ -323,9 +328,9 @@ export class RankingOptimizationService {
         this.rebuildCategoryRankings("combined"),
       ]);
 
-      logger.debug("Full ranking rebuild completed");
+      this.logger.debug("Full ranking rebuild completed");
     } catch (error) {
-      logger.error("Full ranking rebuild failed:", error);
+      this.logger.error("Full ranking rebuild failed:", error);
     }
   }
 
@@ -345,7 +350,9 @@ export class RankingOptimizationService {
     // Update database
     await this.updateDatabaseRankings(category, rankings);
 
-    logger.info(`Rebuilt ${category} rankings for ${rankings.length} users`);
+    this.logger.log(
+      `Rebuilt ${category} rankings for ${rankings.length} users`,
+    );
   }
 
   // Get user's current rank from cache (fast)
@@ -365,7 +372,7 @@ export class RankingOptimizationService {
 
       return null;
     } catch (error) {
-      logger.warn(`Failed to get user rank for ${userId}:`, error);
+      this.logger.warn(`Failed to get user rank for ${userId}:`, error);
       return null;
     }
   }
@@ -386,7 +393,7 @@ export class RankingOptimizationService {
 
       return [];
     } catch (error) {
-      logger.warn(`Failed to get top users for ${category}:`, error);
+      this.logger.warn(`Failed to get top users for ${category}:`, error);
       return [];
     }
   }
@@ -417,5 +424,3 @@ export class RankingOptimizationService {
     return stats;
   }
 }
-
-export const rankingService = RankingOptimizationService.getInstance();

@@ -1,7 +1,7 @@
 // LLM Integration Types
 
 export interface LLMProvider {
-  name: 'openrouter' | 'groq';
+  name: "openrouter" | "groq";
   baseUrl: string;
   apiKey: string;
   models: LLMModel[];
@@ -22,7 +22,11 @@ export interface LLMModel {
 }
 
 export interface ModelCapability {
-  type: 'code_analysis' | 'technical_writing' | 'structured_output' | 'reasoning';
+  type:
+    | "code_analysis"
+    | "technical_writing"
+    | "structured_output"
+    | "reasoning";
   score: number; // 0-100
 }
 
@@ -37,12 +41,12 @@ export interface LLMRequest {
   messages: LLMMessage[];
   temperature: number;
   maxTokens: number;
-  responseFormat?: 'json' | 'text';
+  responseFormat?: "json" | "text";
   systemPrompt?: string;
 }
 
 export interface LLMMessage {
-  role: 'system' | 'user' | 'assistant';
+  role: "system" | "user" | "assistant";
   content: string;
 }
 
@@ -68,23 +72,23 @@ export interface TechnicalAnalysisRequest {
   snapshot: any; // UserDataSnapshot
   techAnalysis: any; // TechStackAnalysis
   targetRole?: string;
-  analysisDepth: 'basic' | 'detailed' | 'comprehensive';
+  analysisDepth: "basic" | "detailed" | "comprehensive";
 }
 
 export interface TechnicalAnalysisResponse {
   userId: string;
   analyzedAt: Date;
-  
+
   // Core Analysis
   technicalSummary: string;
   codeQualityAssessment: CodeQualityAnalysis;
   experienceAssessment: ExperienceAnalysis;
-  
+
   // Insights
   strengths: string[];
   weaknesses: string[];
   recommendations: Recommendation[];
-  
+
   // Confidence and metadata
   confidence: number; // 0-100
   analysisVersion: string;
@@ -108,13 +112,13 @@ export interface CodeQualityAnalysis {
 
 export interface QualityAspect {
   score: number; // 0-100
-  level: 'poor' | 'fair' | 'good' | 'excellent';
+  level: "poor" | "fair" | "good" | "excellent";
   evidence: string[];
   improvements: string[];
 }
 
 export interface ExperienceAnalysis {
-  level: 'junior' | 'mid' | 'senior' | 'staff' | 'principal';
+  level: "junior" | "mid" | "senior" | "staff" | "principal";
   yearsEstimate: number;
   indicators: {
     projectComplexity: number; // 0-100
@@ -127,8 +131,8 @@ export interface ExperienceAnalysis {
 }
 
 export interface Recommendation {
-  category: 'skill' | 'project' | 'practice' | 'certification';
-  priority: 'high' | 'medium' | 'low';
+  category: "skill" | "project" | "practice" | "certification";
+  priority: "high" | "medium" | "low";
   title: string;
   description: string;
   timeEstimate: string;
@@ -143,7 +147,7 @@ export interface PromptTemplate {
   description: string;
   systemPrompt: string;
   userPromptTemplate: string;
-  expectedOutputFormat: 'json' | 'text';
+  expectedOutputFormat: "json" | "text";
   temperature: number;
   maxTokens: number;
   variables: PromptVariable[];
@@ -151,7 +155,7 @@ export interface PromptTemplate {
 
 export interface PromptVariable {
   name: string;
-  type: 'string' | 'number' | 'object' | 'array';
+  type: "string" | "number" | "object" | "array";
   required: boolean;
   description: string;
   example?: any;
@@ -164,11 +168,14 @@ export interface CostTracker {
   totalTokens: number;
   totalCost: number;
   requestCount: number;
-  byModel: Record<string, {
-    tokens: number;
-    cost: number;
-    requests: number;
-  }>;
+  byModel: Record<
+    string,
+    {
+      tokens: number;
+      cost: number;
+      requests: number;
+    }
+  >;
 }
 
 export interface CostLimits {
@@ -180,7 +187,12 @@ export interface CostLimits {
 
 // Error Types
 export interface LLMError {
-  type: 'rate_limit' | 'quota_exceeded' | 'model_unavailable' | 'invalid_request' | 'network_error';
+  type:
+    | "rate_limit"
+    | "quota_exceeded"
+    | "model_unavailable"
+    | "invalid_request"
+    | "network_error";
   message: string;
   retryAfter?: number;
   provider: string;

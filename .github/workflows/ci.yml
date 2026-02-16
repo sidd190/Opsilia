@@ -22,7 +22,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v2
         with:
-          version: 9.0.0
+          version: 10.28.2
 
       - name: Get pnpm store directory
         id: pnpm-cache
@@ -59,7 +59,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v2
         with:
-          version: 9.0.0
+          version: 10.28.2
 
       - name: Get pnpm store directory
         id: pnpm-cache
@@ -96,7 +96,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v2
         with:
-          version: 9.0.0
+          version: 10.28.2
 
       - name: Get pnpm store directory
         id: pnpm-cache
@@ -116,7 +116,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Generate Prisma Client
-        run: cd packages/database && pnpm db:generate
+        run: cd packages/database && pnpm prisma generate
+        env:
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
 
       - name: Run type check
         run: pnpm check-types
@@ -136,7 +138,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v2
         with:
-          version: 9.0.0
+          version: 10.28.2
 
       - name: Get pnpm store directory
         id: pnpm-cache
@@ -156,7 +158,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Generate Prisma Client
-        run: cd packages/database && pnpm db:generate
+        run: cd packages/database && pnpm prisma generate
+        env:
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
 
       - name: Build all packages
         run: pnpm build
@@ -180,7 +184,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v2
         with:
-          version: 9.0.0
+          version: 10.28.2
 
       - name: Get pnpm store directory
         id: pnpm-cache
@@ -200,7 +204,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Generate Prisma Client
-        run: cd packages/database && pnpm db:generate
+        run: cd packages/database && pnpm prisma generate
+        env:
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
 
       - name: Run tests
         run: pnpm test || echo "Tests not yet implemented"

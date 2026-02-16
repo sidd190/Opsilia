@@ -13,22 +13,20 @@ import { Transform } from "class-transformer";
 
 /**
  * DTO for project ID parameter validation
- * Project IDs are CUIDs (Collision-resistant Unique Identifiers)
- * CUIDs are typically 25 characters long and contain lowercase letters and numbers
+ * Project IDs are UUID v7 (time-ordered UUIDs)
+ * Format: 8-4-4-4-12 hexadecimal characters with hyphens
+ * Example: 019c1db5-80d4-78e0-8b1f-148b05879491
  */
 export class ProjectIdParamDto {
   @ApiProperty({
-    description: "Project ID (CUID)",
-    example: "clxxxxxxxxxxxxxxxxxxxxx",
-    minLength: 20,
-    maxLength: 30,
+    description: "Project ID (UUID v7)",
+    example: "019c1db5-80d4-78e0-8b1f-148b05879491",
+    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
   })
   @IsString()
   @IsNotEmpty({ message: "Project ID is required" })
-  @MinLength(20, { message: "Project ID must be at least 20 characters" })
-  @MaxLength(30, { message: "Project ID must be no more than 30 characters" })
-  @Matches(/^[a-z0-9]+$/, {
-    message: "Project ID must contain only lowercase letters and numbers",
+  @Matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, {
+    message: "Project ID must be a valid UUID",
   })
   id: string;
 }
@@ -102,17 +100,14 @@ export class ProjectUsernameParamDto {
  */
 export class UsernameAndProjectIdParamDto extends ProjectUsernameParamDto {
   @ApiProperty({
-    description: "Project ID (CUID)",
-    example: "clxxxxxxxxxxxxxxxxxxxxx",
-    minLength: 20,
-    maxLength: 30,
+    description: "Project ID (UUID v7)",
+    example: "019c1db5-80d4-78e0-8b1f-148b05879491",
+    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
   })
   @IsString()
   @IsNotEmpty({ message: "Project ID is required" })
-  @MinLength(20, { message: "Project ID must be at least 20 characters" })
-  @MaxLength(30, { message: "Project ID must be no more than 30 characters" })
-  @Matches(/^[a-z0-9]+$/, {
-    message: "Project ID must contain only lowercase letters and numbers",
+  @Matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, {
+    message: "Project ID must be a valid UUID",
   })
   id: string;
 }

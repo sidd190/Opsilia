@@ -1,15 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+// Re-export Prisma Client types and models from generated location
+export * from "./generated/client";
 
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
-};
-
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    log: ["error"],
-  });
-
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
-
-export * from "@prisma/client";
+// Export the base PrismaService for NestJS apps
+export * from "./prisma.service";

@@ -24,14 +24,32 @@ export class ProfileIndexProcessor implements OnModuleInit, OnModuleDestroy {
     this.worker = new Worker(
       "profile-index",
       async (job) => {
-        const { userId, profileId } = job.data;
+        const { userId, profileId, partialUpdate, changedFields } = job.data;
         const startTime = Date.now();
 
         this.logger.debug(
-          `Processing profile index job for user ${userId}, profile ${profileId}`,
+          `Processing profile index job for user ${userId}, profile ${profileId}${partialUpdate ? " (partial update)" : ""}`,
         );
 
         try {
+          // If partial update with changed fields, use partial update API
+          if (
+            partialUpdate &&
+            changedFields &&
+            Object.keys(changedFields).length > 0
+          ) {
+            const indexStartTime = Date.now();
+            await this.typesense.partialUpdateUser(userId, changedFields);
+            const indexDuration = Date.now() - indexStartTime;
+
+            const totalDuration = Date.now() - startTime;
+            this.logger.log(
+              `[PERF] Profile partial update completed in ${totalDuration}ms (Typesense: ${indexDuration}ms) for user ${userId}, fields: ${Object.keys(changedFields).join(", ")}`,
+            );
+            return;
+          }
+
+          // Otherwise, do full re-index
           // Fetch fresh data from database
           const dbStartTime = Date.now();
           const user = await this.prisma.user.findUnique({

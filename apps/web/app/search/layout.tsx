@@ -3,8 +3,6 @@
 import { useAuth } from "@/contexts/auth-context";
 import { Header } from "@/components/dashboard/header";
 import { LandingHeader } from "@/components/landing/header";
-import { SidebarProvider } from "@/contexts/sidebar-context";
-import { Sidebar } from "@/components/dashboard/sidebar";
 import { EmailVerificationBanner } from "@/components/auth/email-verification-banner";
 
 export default function SearchLayout({
@@ -28,16 +26,11 @@ export default function SearchLayout({
   // Show dashboard header if logged in
   if (user) {
     return (
-      <SidebarProvider>
-        <div className="min-h-screen bg-background relative">
-          <div className="flex flex-col min-h-screen">
-            <Header />
-            <EmailVerificationBanner />
-            <main className="flex-1 overflow-auto">{children}</main>
-          </div>
-          <Sidebar />
-        </div>
-      </SidebarProvider>
+      <div className="h-screen bg-background flex flex-col overflow-hidden">
+        <Header />
+        <EmailVerificationBanner />
+        <main className="flex-1 overflow-auto">{children}</main>
+      </div>
     );
   }
 

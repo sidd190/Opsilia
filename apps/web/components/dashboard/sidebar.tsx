@@ -3,15 +3,22 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@repo/ui";
-import { useSidebar } from "@/contexts/sidebar-context";
+import { getCurrentWeek } from "@repo/utils";
 
-const sidebarItems = [
+// Helper to get current week URL
+const getCurrentWeekUrl = () => {
+  const { year, week } = getCurrentWeek();
+  return `/feed/${year}/week/${week}`;
+};
+
+// Exported so it can be reused by InlineSidebar
+export const sidebarItems = [
   {
     name: "Dashboard",
     href: "/dashboard/developer",
     icon: (
       <svg
-        className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0"
+        className="w-6 h-6 flex-shrink-0"
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"
@@ -30,7 +37,7 @@ const sidebarItems = [
     href: "/dashboard/developer/projects",
     icon: (
       <svg
-        className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0"
+        className="w-6 h-6 flex-shrink-0"
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"
@@ -49,7 +56,7 @@ const sidebarItems = [
     href: "/dashboard/developer/leaderboard",
     icon: (
       <svg
-        className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0"
+        className="w-6 h-6 flex-shrink-0"
         fill="currentColor"
         viewBox="0 0 24 24"
       >
@@ -58,11 +65,11 @@ const sidebarItems = [
     ),
   },
   {
-    name: "Friends",
-    href: "/dashboard/developer/friends",
+    name: "Project Feed",
+    href: getCurrentWeekUrl(),
     icon: (
       <svg
-        className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0"
+        className="w-6 h-6 flex-shrink-0"
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"
@@ -71,7 +78,7 @@ const sidebarItems = [
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth={2}
-          d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+          d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"
         />
       </svg>
     ),
@@ -81,7 +88,7 @@ const sidebarItems = [
     href: "/dashboard/developer/hireability",
     icon: (
       <svg
-        className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0"
+        className="w-6 h-6 flex-shrink-0"
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"
@@ -100,7 +107,7 @@ const sidebarItems = [
     href: "/dashboard/developer/portfolio-settings",
     icon: (
       <svg
-        className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0"
+        className="w-6 h-6 flex-shrink-0"
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"
@@ -122,76 +129,41 @@ const sidebarItems = [
   },
 ];
 
-export function Sidebar() {
+// Inline sidebar for desktop dashboard view
+export function InlineSidebar() {
   const pathname = usePathname();
-  const { isOpen, close } = useSidebar();
-
-  const handleLinkClick = () => {
-    close(); // Close sidebar when navigating on mobile
-  };
 
   return (
-    <>
-      {isOpen && (
-        <div
-          className="fixed inset-0 bg-black bg-opacity-50 z-40"
-          onClick={close}
-        />
-      )}
+    <div className="bg-[#f9fafb] dark:bg-[#010409] border-r border-border h-full">
+      <nav className="p-4 lg:p-6 space-y-1.5">
+        {sidebarItems.map((item) => {
+          // Special handling for Project Feed - match any week
+          const isActive =
+            item.name === "Project Feed"
+              ? pathname.startsWith("/feed/")
+              : pathname === item.href;
 
-      <div
-        className={cn(
-          "fixed left-0 top-0 w-72 min-w-[240px] max-w-[320px] lg:w-[20vw] lg:min-w-[240px] lg:max-w-[360px] xl:w-[22vw] xl:min-w-[280px] xl:max-w-[400px] bg-card dark:bg-[#010409] border-r border-border flex flex-col h-full z-50 transform transition-transform duration-300 ease-in-out",
-          isOpen ? "translate-x-0" : "-translate-x-full",
-        )}
-      >
-        <div className="p-4 sm:p-5 lg:p-6 border-b border-border">
-          <div className="flex items-center">
-            <div className="flex items-center space-x-2 sm:space-x-3">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 bg-[#00AA00] rounded-lg flex items-center justify-center flex-shrink-0">
-                <svg
-                  className="w-4 h-4 sm:w-5 sm:h-5 text-white"
-                  fill="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-                </svg>
-              </div>
-              <span className="text-foreground font-semibold text-base sm:text-lg truncate">
-                Opsilia
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <nav className="flex-1 p-3 sm:p-4 space-y-1 overflow-y-auto">
-          {sidebarItems.map((item) => {
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                onClick={handleLinkClick}
+          return (
+            <Link
+              key={item.name}
+              href={item.href}
+              className="flex items-center space-x-3 px-3 py-2.5 text-base text-black dark:text-white group"
+            >
+              {item.icon}
+              <span
                 className={cn(
-                  "relative flex items-center space-x-2 sm:space-x-3 px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-medium transition-colors",
+                  "transition-transform duration-200",
                   isActive
-                    ? "bg-muted text-foreground"
-                    : "text-foreground hover:text-foreground hover:bg-muted",
+                    ? "font-bold translate-x-1"
+                    : "font-medium group-hover:translate-x-1",
                 )}
               >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 top-1/2 -translate-y-1/2 h-7 w-1.5 rounded-full bg-[#2563eb]"
-                  />
-                )}
-                {item.icon}
-                <span className="truncate">{item.name}</span>
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
-    </>
+                {item.name}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
   );
 }

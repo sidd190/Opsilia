@@ -40,7 +40,7 @@ export function TopLoadingBar({ isLoading }: TopLoadingBarProps) {
 
   return (
     <div
-      className="fixed top-0 left-0 right-0 z-[9999] h-1 bg-transparent"
+      className="fixed top-0 left-0 right-0 z-[9999] h-0.5 bg-transparent"
       style={{
         pointerEvents: "none",
       }}
@@ -49,7 +49,9 @@ export function TopLoadingBar({ isLoading }: TopLoadingBarProps) {
         className="h-full bg-[#00AA00] transition-all duration-300 ease-out"
         style={{
           width: `${progress}%`,
-          boxShadow: "0 0 10px rgba(0, 170, 0, 0.5)",
+          boxShadow:
+            "0 0 20px rgba(0, 170, 0, 0.8), 0 0 40px rgba(0, 170, 0, 0.5), 0 0 60px rgba(0, 170, 0, 0.3)",
+          filter: "drop-shadow(0 0 8px rgba(0, 170, 0, 0.9))",
         }}
       />
     </div>

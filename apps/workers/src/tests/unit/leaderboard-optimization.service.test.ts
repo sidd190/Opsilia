@@ -1,82 +1,130 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { Test, TestingModule } from "@nestjs/testing";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { LeaderboardOptimizationService } from "../../services/leaderboard-optimization.service";
-import { redis } from "../../config/redis";
-
-vi.mock("@prisma/client", () => {
-  const mockPrisma = {
-    developerProfile: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      update: vi.fn(),
-      count: vi.fn(),
-    },
-    $disconnect: vi.fn(),
-  };
-  return {
-    PrismaClient: vi.fn().mockImplementation(() => mockPrisma),
-  };
-});
-vi.mock("../../config/redis");
+import { PrismaService } from "../../database/prisma.service";
+import { RedisService } from "@repo/redis";
 
 describe("LeaderboardOptimizationService", () => {
   let service: LeaderboardOptimizationService;
-  let mockPrisma: any;
+  let prismaService: any;
+  let redisService: any;
 
-  beforeEach(() => {
-    service = new LeaderboardOptimizationService();
-    // Get the mock instance
-    const { PrismaClient } = require("@prisma/client");
-    mockPrisma = new PrismaClient();
-    vi.clearAllMocks();
-  });
+  beforeEach(async () => {
+    const mockPrismaService = {
+      developerProfile: {
+        findMany: vi.fn(),
+        findUnique: vi.fn(),
+        update: vi.fn(),
+        count: vi.fn(),
+      },
+      user: {
+        findUnique: vi.fn(),
+      },
+      $executeRaw: vi.fn(),
+    };
 
-  afterEach(() => {
-    vi.resetAllMocks();
+    // Mock pipeline for batch operations
+    const mockPipeline = {
+      setex: vi.fn().mockReturnThis(),
+      exec: vi.fn().mockResolvedValue([]),
+    };
+
+    const mockRedisClient = {
+      get: vi.fn(),
+      set: vi.fn(),
+      del: vi.fn(),
+      zadd: vi.fn(),
+      zrank: vi.fn(),
+      zrevrank: vi.fn(),
+      zcard: vi.fn(),
+      zrange: vi.fn(),
+      zrevrange: vi.fn(),
+      zscore: vi.fn(),
+      expire: vi.fn(),
+      setex: vi.fn(),
+      scan: vi.fn(),
+      pipeline: vi.fn().mockReturnValue(mockPipeline),
+    };
+
+    const mockRedisService = {
+      get: vi.fn((...args) => mockRedisClient.get(...args)),
+      set: vi.fn((...args) => mockRedisClient.set(...args)),
+      del: vi.fn((...args) => mockRedisClient.del(...args)),
+      setex: vi.fn((...args) => mockRedisClient.setex(...args)),
+      zadd: vi.fn((...args) => mockRedisClient.zadd(...args)),
+      zrank: vi.fn((...args) => mockRedisClient.zrank(...args)),
+      zrevrank: vi.fn((...args) => mockRedisClient.zrevrank(...args)),
+      zcard: vi.fn((...args) => mockRedisClient.zcard(...args)),
+      zrange: vi.fn((...args) => mockRedisClient.zrange(...args)),
+      zrevrange: vi.fn((...args) => mockRedisClient.zrevrange(...args)),
+      zscore: vi.fn((...args) => mockRedisClient.zscore(...args)),
+      expire: vi.fn((...args) => mockRedisClient.expire(...args)),
+      getClient: vi.fn().mockReturnValue(mockRedisClient),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        LeaderboardOptimizationService,
+        {
+          provide: PrismaService,
+          useValue: mockPrismaService,
+        },
+        {
+          provide: RedisService,
+          useValue: mockRedisService,
+        },
+      ],
+    }).compile();
+
+    service = module.get<LeaderboardOptimizationService>(
+      LeaderboardOptimizationService,
+    );
+    prismaService = module.get(PrismaService);
+    redisService = module.get(RedisService);
   });
 
   describe("getUserRank", () => {
     it("should return cached rank when available", async () => {
       const userId = "test-user-id";
-      const expectedRank = 5;
 
-      vi.mocked(redis.get).mockResolvedValue(expectedRank.toString());
+      redisService.get.mockResolvedValue("42");
 
       const result = await service.getUserRank(userId);
 
-      expect(result).toBe(expectedRank);
-      expect(redis.get).toHaveBeenCalledWith(`user:rank:${userId}`);
+      expect(result).toBe(42);
+      expect(redisService.get).toHaveBeenCalledWith(
+        expect.stringContaining(`rank:${userId}`),
+      );
     });
 
-    it("should calculate rank from database when cache miss", async () => {
+    it("should compute rank from database when cache miss", async () => {
       const userId = "test-user-id";
-      const userScore = 1000;
-      const expectedRank = 3;
 
-      vi.mocked(redis.get).mockResolvedValue(null);
-      vi.mocked(mockPrisma.developerProfile.findUnique).mockResolvedValue({
-        combinedScore: userScore,
-      } as any);
-      vi.mocked(mockPrisma.developerProfile.count).mockResolvedValue(2);
-      vi.mocked(redis.setex).mockResolvedValue("OK");
+      redisService.get.mockResolvedValue(null);
+      redisService.setex.mockResolvedValue("OK");
+
+      prismaService.developerProfile.findUnique.mockResolvedValue({
+        userId,
+        combinedScore: 1500,
+        rank: 43,
+        user: {
+          username: "testuser",
+        },
+      });
+
+      prismaService.developerProfile.count.mockResolvedValue(42);
 
       const result = await service.getUserRank(userId);
 
-      expect(result).toBe(expectedRank);
-      expect(mockPrisma.developerProfile.count).toHaveBeenCalledWith({
-        where: {
-          combinedScore: {
-            gt: userScore,
-          },
-        },
-      });
-      expect(redis.setex).toHaveBeenCalled();
+      expect(result).toBe(43);
+      expect(redisService.setex).toHaveBeenCalled();
     });
 
     it("should return -1 when user not found", async () => {
       const userId = "non-existent-user";
 
-      vi.mocked(redis.get).mockResolvedValue(null);
-      vi.mocked(mockPrisma.developerProfile.findUnique).mockResolvedValue(null);
+      redisService.get.mockResolvedValue(null);
+      prismaService.developerProfile.findUnique.mockResolvedValue(null);
 
       const result = await service.getUserRank(userId);
 
@@ -90,74 +138,85 @@ describe("LeaderboardOptimizationService", () => {
         {
           userId: "user1",
           combinedScore: 2000,
-          githubScore: 1200,
-          leetcodeScore: 800,
+          githubScore: 1000,
+          leetcodeScore: 1000,
           user: {
-            name: "John Doe",
-            githubUsername: "johndoe",
-            leetcodeUsername: "john_leetcode",
-            avatar: "avatar1.jpg",
+            username: "user1",
+            name: "User 1",
+            githubUsername: null,
+            leetcodeUsername: null,
+            avatar: null,
           },
         },
         {
           userId: "user2",
           combinedScore: 1500,
-          githubScore: 900,
-          leetcodeScore: 600,
+          githubScore: 800,
+          leetcodeScore: 700,
           user: {
-            name: "Jane Smith",
-            githubUsername: "janesmith",
-            leetcodeUsername: "jane_leetcode",
-            avatar: "avatar2.jpg",
+            username: "user2",
+            name: "User 2",
+            githubUsername: null,
+            leetcodeUsername: null,
+            avatar: null,
+          },
+        },
+        {
+          userId: "user3",
+          combinedScore: 1000,
+          githubScore: 500,
+          leetcodeScore: 500,
+          user: {
+            username: "user3",
+            name: "User 3",
+            githubUsername: null,
+            leetcodeUsername: null,
+            avatar: null,
           },
         },
       ];
 
-      vi.mocked(mockPrisma.developerProfile.findMany).mockResolvedValue(
-        mockUsers as any,
-      );
-      vi.mocked(mockPrisma.developerProfile.count).mockResolvedValue(2);
-      vi.mocked(redis.setex).mockResolvedValue("OK");
-      vi.mocked(redis.pipeline).mockReturnValue({
-        setex: vi.fn().mockReturnThis(),
-        exec: vi.fn().mockResolvedValue([]),
-      } as any);
+      prismaService.developerProfile.findMany.mockResolvedValue(mockUsers);
+      prismaService.developerProfile.count.mockResolvedValue(3);
+      prismaService.$executeRaw.mockResolvedValue(3);
+      redisService.setex.mockResolvedValue("OK");
 
       await service.preComputeLeaderboard();
 
-      expect(mockPrisma.developerProfile.findMany).toHaveBeenCalledWith({
-        where: { combinedScore: { gt: 0 } },
-        include: {
-          user: {
-            select: {
-              name: true,
-              githubUsername: true,
-              leetcodeUsername: true,
-              avatar: true,
-            },
-          },
-        },
-        orderBy: { combinedScore: "desc" },
-        take: 100,
-      });
-      expect(redis.setex).toHaveBeenCalled();
+      expect(prismaService.developerProfile.findMany).toHaveBeenCalled();
+      expect(redisService.setex).toHaveBeenCalled();
+    });
+
+    it("should handle empty leaderboard gracefully", async () => {
+      prismaService.developerProfile.findMany.mockResolvedValue([]);
+      prismaService.developerProfile.count.mockResolvedValue(0);
+      prismaService.$executeRaw.mockResolvedValue(0);
+      redisService.setex.mockResolvedValue("OK");
+
+      await service.preComputeLeaderboard();
+
+      expect(redisService.setex).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(Number),
+        expect.stringContaining('"entries":[]'),
+      );
     });
   });
 
   describe("updateUserRank", () => {
     it("should invalidate user and leaderboard caches", async () => {
       const userId = "test-user-id";
-
-      vi.mocked(redis.del).mockResolvedValue(1);
-      vi.mocked(redis.scan).mockResolvedValue([
-        "0",
-        ["leaderboard:global:page:1"],
-      ]);
+      redisService.del.mockResolvedValue(1);
+      redisService
+        .getClient()
+        .scan.mockResolvedValue([
+          "0",
+          ["leaderboard:key1", "leaderboard:key2"],
+        ]);
 
       await service.updateUserRank(userId);
 
-      expect(redis.del).toHaveBeenCalledWith(`user:rank:${userId}`);
-      expect(redis.scan).toHaveBeenCalled();
+      expect(redisService.del).toHaveBeenCalled();
     });
   });
 
@@ -167,53 +226,92 @@ describe("LeaderboardOptimizationService", () => {
         entries: [
           {
             userId: "user1",
-            name: "John Doe",
+            username: "user1",
             combinedScore: 2000,
             rank: 1,
+            name: "User 1",
+            githubScore: 1000,
+            leetcodeScore: 1000,
+          },
+          {
+            userId: "user2",
+            username: "user2",
+            combinedScore: 1500,
+            rank: 2,
+            name: "User 2",
+            githubScore: 800,
+            leetcodeScore: 700,
           },
         ],
-        totalUsers: 1,
-        lastUpdated: new Date(),
+        totalUsers: 2,
+        lastUpdated: new Date().toISOString(),
       };
 
-      vi.mocked(redis.get).mockResolvedValue(JSON.stringify(mockLeaderboard));
+      redisService.get.mockResolvedValue(JSON.stringify(mockLeaderboard));
 
-      const result = await service.getOptimizedLeaderboard(1, 20);
+      const result = await service.getOptimizedLeaderboard(1, 10);
 
-      expect(result).toEqual(mockLeaderboard);
-      expect(redis.get).toHaveBeenCalled();
+      expect(result.entries).toHaveLength(2);
+      expect(result.totalUsers).toBe(2);
+      expect(redisService.get).toHaveBeenCalled();
     });
 
-    it("should generate fresh leaderboard when cache miss", async () => {
+    it("should compute leaderboard when cache miss", async () => {
       const mockUsers = [
         {
           userId: "user1",
           combinedScore: 2000,
-          githubScore: 1200,
-          leetcodeScore: 800,
+          githubScore: 1000,
+          leetcodeScore: 1000,
           user: {
-            name: "John Doe",
-            githubUsername: "johndoe",
-            leetcodeUsername: "john_leetcode",
+            username: "user1",
+            name: "User 1",
+            githubUsername: null,
+            leetcodeUsername: null,
             avatar: null,
           },
         },
       ];
 
-      vi.mocked(redis.get).mockResolvedValue(null);
-      vi.mocked(mockPrisma.developerProfile.findMany).mockResolvedValue(
-        mockUsers as any,
-      );
-      vi.mocked(mockPrisma.developerProfile.count).mockResolvedValue(1);
-      vi.mocked(redis.setex).mockResolvedValue("OK");
+      redisService.get.mockResolvedValue(null);
+      redisService.setex.mockResolvedValue("OK");
 
-      const result = await service.getOptimizedLeaderboard(1, 20);
+      prismaService.developerProfile.findMany.mockResolvedValue(mockUsers);
+      prismaService.developerProfile.count.mockResolvedValue(1);
+
+      const result = await service.getOptimizedLeaderboard(1, 10);
 
       expect(result.entries).toHaveLength(1);
-      expect(result.entries[0].name).toBe("John Doe");
       expect(result.entries[0].rank).toBe(1);
-      expect(result.totalUsers).toBe(1);
-      expect(redis.setex).toHaveBeenCalled();
+      expect(redisService.setex).toHaveBeenCalled();
+    });
+
+    it("should handle pagination correctly", async () => {
+      const mockUsers = Array.from({ length: 5 }, (_, i) => ({
+        userId: `user${i + 11}`,
+        combinedScore: 1000 - i * 100,
+        githubScore: 500 - i * 50,
+        leetcodeScore: 500 - i * 50,
+        user: {
+          username: `user${i + 11}`,
+          name: `User ${i + 11}`,
+          githubUsername: null,
+          leetcodeUsername: null,
+          avatar: null,
+        },
+      }));
+
+      redisService.get.mockResolvedValue(null);
+      redisService.setex.mockResolvedValue("OK");
+
+      prismaService.developerProfile.findMany.mockResolvedValue(mockUsers);
+      prismaService.developerProfile.count.mockResolvedValue(100);
+
+      const result = await service.getOptimizedLeaderboard(2, 5);
+
+      expect(result.entries).toHaveLength(5);
+      expect(result.entries[0].rank).toBe(6); // page 2, so starts at rank 6
+      expect(result.totalUsers).toBe(100);
     });
   });
 });

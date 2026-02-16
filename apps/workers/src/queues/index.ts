@@ -109,13 +109,13 @@ export interface HireabilityAnalysisJob {
   includeMarketData?: boolean;
   // Validation flags (set during job creation)
   hasGithubOAuth: boolean;
-  hasLeetcodePremium: boolean;
+  hasLeetcodeConnected: boolean;
 }
 
 export interface HireabilityEligibilityCheck {
   userId: string;
   hasGithubOAuth: boolean;
-  hasLeetcodePremium: boolean;
+  hasLeetcodeConnected: boolean;
   analysesUsedThisMonth: number;
   analysesRemaining: number;
   isEligible: boolean;

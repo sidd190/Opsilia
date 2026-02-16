@@ -7,7 +7,7 @@ import { Queue } from "bullmq";
 interface HireabilityEligibilityCheck {
   userId: string;
   hasGithubOAuth: boolean;
-  hasLeetcodePremium: boolean;
+  hasLeetcodeConnected: boolean;
   analysesUsedThisMonth: number;
   analysesRemaining: number;
   monthlyLimit?: number; // Total monthly limit
@@ -22,7 +22,7 @@ interface HireabilityAnalysisJob {
   analysisDepth: "detailed" | "basic";
   includeMarketData?: boolean;
   hasGithubOAuth: boolean;
-  hasLeetcodePremium: boolean;
+  hasLeetcodeConnected: boolean;
 }
 
 @Injectable()
@@ -66,10 +66,9 @@ export class HireabilityQueueService {
         select: {
           id: true,
           githubToken: true,
+          leetcodeUsername: true,
           developerProfile: {
             select: {
-              isPremium: true,
-              premiumUntil: true,
               hireabilityAnalysesThisMonth: true,
               lastAnalysisResetAt: true,
             },
@@ -84,7 +83,7 @@ export class HireabilityQueueService {
         return {
           userId,
           hasGithubOAuth: false,
-          hasLeetcodePremium: false,
+          hasLeetcodeConnected: false,
           analysesUsedThisMonth: 0,
           analysesRemaining: 0,
           monthlyLimit,
@@ -97,8 +96,8 @@ export class HireabilityQueueService {
       // Check GitHub OAuth
       const hasGithubOAuth = !!user.githubToken;
 
-      // Check LeetCode Premium
-      const hasLeetcodePremium = this.isPremiumActive(user.developerProfile);
+      // Check LeetCode connection (just needs username)
+      const hasLeetcodeConnected = !!user.leetcodeUsername;
 
       // Check monthly limit (reset if needed)
       const monthlyData = await this.checkAndResetMonthlyLimit(
@@ -116,16 +115,13 @@ export class HireabilityQueueService {
       );
       const hasAnalysesRemaining = analysesRemaining > 0;
 
-      // Determine eligibility
+      // Determine eligibility - only GitHub is required
       let isEligible = true;
       let reason: string | undefined;
 
       if (!hasGithubOAuth) {
         isEligible = false;
         reason = "GitHub OAuth connection required";
-      } else if (!hasLeetcodePremium) {
-        isEligible = false;
-        reason = "LeetCode Premium subscription required";
       } else if (!hasAnalysesRemaining) {
         isEligible = false;
         reason = `Monthly analysis limit reached (${monthlyLimit}/month)`;
@@ -134,7 +130,7 @@ export class HireabilityQueueService {
       const result: HireabilityEligibilityCheck = {
         userId,
         hasGithubOAuth,
-        hasLeetcodePremium,
+        hasLeetcodeConnected,
         analysesUsedThisMonth: monthlyData.analysesUsedThisMonth,
         analysesRemaining,
         monthlyLimit, // Include the limit in the response
@@ -146,7 +142,7 @@ export class HireabilityQueueService {
       this.logger.log(`Eligibility check for user ${userId}:`, {
         isEligible,
         hasGithubOAuth,
-        hasLeetcodePremium,
+        hasLeetcodeConnected,
         analysesUsedThisMonth: monthlyData.analysesUsedThisMonth,
         analysesRemaining,
         reason,
@@ -202,7 +198,7 @@ export class HireabilityQueueService {
           analysisDepth,
           includeMarketData,
           hasGithubOAuth: eligibility.hasGithubOAuth,
-          hasLeetcodePremium: eligibility.hasLeetcodePremium,
+          hasLeetcodeConnected: eligibility.hasLeetcodeConnected,
         } as HireabilityAnalysisJob,
         {
           removeOnComplete: 50,
@@ -267,21 +263,6 @@ export class HireabilityQueueService {
       );
       throw error;
     }
-  }
-
-  /**
-   * Check if premium is active
-   */
-  private isPremiumActive(
-    profile: { isPremium: boolean; premiumUntil: Date | null } | null,
-  ): boolean {
-    if (!profile || !profile.isPremium) return false;
-
-    // If no expiration date, premium is active
-    if (!profile.premiumUntil) return true;
-
-    // Check if premium hasn't expired
-    return profile.premiumUntil > new Date();
   }
 
   /**

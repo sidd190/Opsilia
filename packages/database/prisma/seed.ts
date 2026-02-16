@@ -1,9 +1,22 @@
-import { PrismaClient, UserRole, JobSeekingStatus } from "@prisma/client";
+import {
+  PrismaClient,
+  UserRole,
+  JobSeekingStatus,
+} from "../src/generated/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import pg from "pg";
 import * as Typesense from "typesense";
 
 // Note: Environment variables are loaded by dotenv-cli in the npm script
 
-const prisma = new PrismaClient();
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error("DATABASE_URL environment variable is not set");
+}
+
+const pool = new pg.Pool({ connectionString });
+const adapter = new PrismaPg(pool);
+const prisma = new PrismaClient({ adapter });
 
 // Initialize Typesense client
 const typesenseClient = new Typesense.Client({

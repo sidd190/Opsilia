@@ -1,6 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../../database/prisma.service";
-import { MergeAction, AccountMergeAuditLog } from "@prisma/client";
+import { MergeAction, AccountMergeAuditLog } from "@repo/database";
 
 /**
  * Audit data for account merge operations.

@@ -11,7 +11,7 @@ import { PrismaService } from "../database/prisma.service";
 import { TypesenseService } from "../typesense/typesense.service";
 import { RedisService } from "../redis/redis.service";
 import { CreateProfileDto } from "./dto";
-import { JobSeekingStatus } from "@prisma/client";
+import { JobSeekingStatus } from "@repo/database";
 import { Queue } from "bullmq";
 import { SearchService } from "../search/search.service";
 
@@ -508,10 +508,37 @@ export class ProfileService implements OnModuleDestroy {
       }
 
       // Queue indexing (non-blocking, outside transaction)
+      // Use partial update for better performance - only update changed fields
+      const changedFields: any = {};
+
+      // Track which fields changed for Typesense partial update
+      if (dto.name !== undefined) changedFields.name = dto.name || "";
+      if (dto.avatar !== undefined) changedFields.avatar = dto.avatar || "";
+      if (dto.bio !== undefined) changedFields.bio = dto.bio || "";
+      if (dto.location !== undefined)
+        changedFields.location = dto.location || "";
+      if (dto.githubUsername !== undefined)
+        changedFields.githubUsername = dto.githubUsername || "";
+      if (dto.leetcodeUsername !== undefined)
+        changedFields.leetcodeUsername = dto.leetcodeUsername || "";
+      if (dto.title !== undefined) changedFields.title = dto.title || "";
+      if (dto.experience !== undefined)
+        changedFields.experience = dto.experience || 0;
+      if (dto.skills !== undefined) changedFields.skills = dto.skills || [];
+      if (dto.availability !== undefined)
+        changedFields.availability = dto.availability || "";
+      if (dto.targetRoles !== undefined)
+        changedFields.targetRoles = dto.targetRoles || [];
+
       this.indexQueue
         .add(
           "index-profile",
-          { userId, profileId: profile.id },
+          {
+            userId,
+            profileId: profile.id,
+            partialUpdate: true,
+            changedFields,
+          },
           {
             attempts: 3,
             backoff: {
@@ -727,6 +754,19 @@ export class ProfileService implements OnModuleDestroy {
             showJobSeekingStatus: true,
             jobSeekingStatus: true,
             isPublicProfile: true,
+            githubContributions: true, // Include contribution calendar
+            githubContributionsLastSynced: true, // Include last sync time
+            githubStats: true, // Include GitHub activity stats (commits, PRs, issues, reviews)
+            // Leaderboard data (public, non-sensitive)
+            combinedScore: true,
+            githubScore: true,
+            leetcodeScore: true,
+            leaderboardRank: true,
+            githubRank: true,
+            leetcodeRank: true,
+            leaderboardPercentile: true,
+            githubPercentile: true,
+            leetcodePercentile: true,
             // Don't select: expectedSalary, targetRoles (private fields)
           },
         },
@@ -768,6 +808,20 @@ export class ProfileService implements OnModuleDestroy {
         jobSeekingStatus: user.developerProfile?.showJobSeekingStatus
           ? user.developerProfile?.jobSeekingStatus
           : null,
+        githubContributions: user.developerProfile?.githubContributions,
+        githubContributionsLastSynced:
+          user.developerProfile?.githubContributionsLastSynced,
+        githubStats: user.developerProfile?.githubStats, // Include GitHub activity stats
+        // Leaderboard data (public, non-sensitive)
+        combinedScore: user.developerProfile?.combinedScore,
+        githubScore: user.developerProfile?.githubScore,
+        leetcodeScore: user.developerProfile?.leetcodeScore,
+        leaderboardRank: user.developerProfile?.leaderboardRank,
+        githubRank: user.developerProfile?.githubRank,
+        leetcodeRank: user.developerProfile?.leetcodeRank,
+        leaderboardPercentile: user.developerProfile?.leaderboardPercentile,
+        githubPercentile: user.developerProfile?.githubPercentile,
+        leetcodePercentile: user.developerProfile?.leetcodePercentile,
         // Don't include: expectedSalary, targetRoles (private)
       },
     };

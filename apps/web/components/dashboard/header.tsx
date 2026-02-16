@@ -4,12 +4,10 @@ import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { Input } from "@repo/ui";
-import { useSidebar } from "@/contexts/sidebar-context";
 import { ProfileDropdown } from "./profile-dropdown";
 import { SearchModal } from "./search-modal";
 
 export function Header() {
-  const { toggle } = useSidebar();
   const pathname = usePathname();
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -49,26 +47,24 @@ export function Header() {
       className={`bg-[#f9fafb] dark:bg-[#010409] ${!isPublicProfilePage ? "border-b border-border" : ""} px-3 sm:px-4 md:px-6 py-3 sm:py-4 relative z-40`}
     >
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center">
-          <button
-            onClick={toggle}
-            className="p-2 text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-muted"
-          >
+        {/* Logo */}
+        <Link
+          href="/dashboard/developer"
+          className="flex items-center space-x-2"
+        >
+          <div className="w-8 h-8 bg-[#00AA00] rounded-lg flex items-center justify-center">
             <svg
-              className="w-6 h-6"
-              fill="none"
-              stroke="currentColor"
+              className="w-5 h-5 text-white"
+              fill="currentColor"
               viewBox="0 0 24 24"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 6h16M4 12h16M4 18h16"
-              />
+              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
             </svg>
-          </button>
-        </div>
+          </div>
+          <span className="text-foreground font-semibold text-lg hidden sm:block">
+            Opsilia
+          </span>
+        </Link>
 
         <div className="flex items-center space-x-3 sm:space-x-4">
           <div className="w-40 sm:w-56 md:w-64">

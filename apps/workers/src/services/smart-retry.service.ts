@@ -1,19 +1,24 @@
-import { logger } from "../config/logger";
-import { redis, CACHE_TTL } from "../config/redis";
+import { Injectable, Inject, Logger } from "@nestjs/common";
+import { RedisService } from "@repo/redis";
 
 export interface SmartRetryConfig {
   maxAttempts: number;
   baseDelay: number;
   maxDelay: number;
   backoffMultiplier: number;
-  circuitBreakerThreshold: number; // Stop retrying if too many failures
-  cooldownPeriod: number; // Wait before allowing retries again
+  circuitBreakerThreshold: number;
+  cooldownPeriod: number;
 }
 
+@Injectable()
 export class SmartRetryService {
+  private readonly logger = new Logger(SmartRetryService.name);
   private readonly RETRY_KEY = "smart_retry";
   private readonly CIRCUIT_BREAKER_KEY = "circuit_breaker";
   private readonly FAILURE_COUNT_KEY = "failure_count";
+  private readonly CACHE_TTL_FAILURE_COUNT = 3600; // 1 hour
+
+  constructor(@Inject(RedisService) private readonly redis: RedisService) {}
 
   private readonly configs: Record<string, SmartRetryConfig> = {
     github: {
@@ -116,7 +121,7 @@ export class SmartRetryService {
       // Update platform failure count for circuit breaker
       await this.incrementFailureCount(platform);
 
-      logger.warn(
+      this.logger.warn(
         `Scheduled retry ${retryInfo.attempts}/${config.maxAttempts} for ${platform}:${userId} at ${retryInfo.nextRetryAt.toISOString()}`,
       );
 
@@ -126,7 +131,7 @@ export class SmartRetryService {
       await this.markAsPermanentlyFailed(userId, platform, error);
       await this.incrementFailureCount(platform);
 
-      logger.error(
+      this.logger.error(
         `Permanently failed ${platform}:${userId} after ${retryInfo.attempts} attempts: ${error}`,
       );
 
@@ -142,12 +147,12 @@ export class SmartRetryService {
     platform: "github" | "leetcode",
   ): Promise<void> {
     // Clear user retry info
-    await redis.del(`${this.RETRY_KEY}:${platform}:${userId}`);
+    await this.redis.del(`${this.RETRY_KEY}:${platform}:${userId}`);
 
     // Reset platform failure count (success breaks the failure streak)
-    await redis.del(`${this.FAILURE_COUNT_KEY}:${platform}`);
+    await this.redis.del(`${this.FAILURE_COUNT_KEY}:${platform}`);
 
-    logger.info(
+    this.logger.log(
       `Success recorded for ${platform}:${userId}, retry info cleared`,
     );
   }
@@ -162,7 +167,9 @@ export class SmartRetryService {
     // Check circuit breaker first
     const circuitOpen = await this.isCircuitBreakerOpen(platform);
     if (circuitOpen) {
-      logger.info(`Circuit breaker open for ${platform}, no retries allowed`);
+      this.logger.log(
+        `Circuit breaker open for ${platform}, no retries allowed`,
+      );
       return [];
     }
 
@@ -172,7 +179,7 @@ export class SmartRetryService {
 
     for (const key of keys.slice(0, limit * 2)) {
       // Check more than limit to find ready ones
-      const retryInfo = await redis.get(key);
+      const retryInfo = await this.redis.get(key);
       if (retryInfo) {
         const info = JSON.parse(retryInfo);
         if (!info.nextRetryAt || new Date() >= new Date(info.nextRetryAt)) {
@@ -196,7 +203,9 @@ export class SmartRetryService {
     let cursor = "0";
 
     do {
-      const result = await redis.scan(cursor, "MATCH", pattern, "COUNT", 100);
+      const result = await this.redis
+        .getClient()
+        .scan(cursor, "MATCH", pattern, "COUNT", 100);
       cursor = result[0];
       keys.push(...result[1]);
     } while (cursor !== "0");
@@ -237,8 +246,8 @@ export class SmartRetryService {
       this.scanKeys(`${this.RETRY_KEY}:failed:leetcode:*`),
       this.isCircuitBreakerOpen("github"),
       this.isCircuitBreakerOpen("leetcode"),
-      redis.get(`${this.FAILURE_COUNT_KEY}:github`),
-      redis.get(`${this.FAILURE_COUNT_KEY}:leetcode`),
+      this.redis.get(`${this.FAILURE_COUNT_KEY}:github`),
+      this.redis.get(`${this.FAILURE_COUNT_KEY}:leetcode`),
     ]);
 
     return {
@@ -262,11 +271,11 @@ export class SmartRetryService {
    */
   async resetCircuitBreaker(platform: "github" | "leetcode"): Promise<void> {
     await Promise.all([
-      redis.del(`${this.CIRCUIT_BREAKER_KEY}:${platform}`),
-      redis.del(`${this.FAILURE_COUNT_KEY}:${platform}`),
+      this.redis.del(`${this.CIRCUIT_BREAKER_KEY}:${platform}`),
+      this.redis.del(`${this.FAILURE_COUNT_KEY}:${platform}`),
     ]);
 
-    logger.info(`Circuit breaker reset for ${platform}`);
+    this.logger.log(`Circuit breaker reset for ${platform}`);
   }
 
   /**
@@ -277,11 +286,11 @@ export class SmartRetryService {
     platform: "github" | "leetcode",
   ): Promise<void> {
     await Promise.all([
-      redis.del(`${this.RETRY_KEY}:${platform}:${userId}`),
-      redis.del(`${this.RETRY_KEY}:failed:${platform}:${userId}`),
+      this.redis.del(`${this.RETRY_KEY}:${platform}:${userId}`),
+      this.redis.del(`${this.RETRY_KEY}:failed:${platform}:${userId}`),
     ]);
 
-    logger.info(`Reset retry attempts for ${platform}:${userId}`);
+    this.logger.log(`Reset retry attempts for ${platform}:${userId}`);
   }
 
   private async getUserRetryInfo(
@@ -294,7 +303,7 @@ export class SmartRetryService {
     nextRetryAt?: Date;
   }> {
     const key = `${this.RETRY_KEY}:${platform}:${userId}`;
-    const data = await redis.get(key);
+    const data = await this.redis.get(key);
 
     if (data) {
       const parsed = JSON.parse(data);
@@ -319,21 +328,21 @@ export class SmartRetryService {
     info: any,
   ): Promise<void> {
     const key = `${this.RETRY_KEY}:${platform}:${userId}`;
-    await redis.setex(key, 86400 * 7, JSON.stringify(info)); // Keep for 7 days
+    await this.redis.setex(key, 86400 * 7, JSON.stringify(info)); // Keep for 7 days
   }
 
   private async isCircuitBreakerOpen(
     platform: "github" | "leetcode",
   ): Promise<boolean> {
     const config = this.configs[platform];
-    const failureCount = await redis.get(
+    const failureCount = await this.redis.get(
       `${this.FAILURE_COUNT_KEY}:${platform}`,
     );
     const count = parseInt(failureCount || "0");
 
     if (count >= config.circuitBreakerThreshold) {
       // Check if cooldown period has passed
-      const breakerTime = await redis.get(
+      const breakerTime = await this.redis.get(
         `${this.CIRCUIT_BREAKER_KEY}:${platform}`,
       );
       if (breakerTime) {
@@ -350,12 +359,12 @@ export class SmartRetryService {
         return true;
       } else {
         // First time hitting threshold, set circuit breaker
-        await redis.setex(
+        await this.redis.setex(
           `${this.CIRCUIT_BREAKER_KEY}:${platform}`,
           Math.ceil(config.cooldownPeriod / 1000),
           new Date().toISOString(),
         );
-        logger.warn(
+        this.logger.warn(
           `Circuit breaker opened for ${platform} due to ${count} consecutive failures`,
         );
         return true;
@@ -369,7 +378,7 @@ export class SmartRetryService {
     platform: "github" | "leetcode",
   ): Promise<Date | undefined> {
     const config = this.configs[platform];
-    const breakerTime = await redis.get(
+    const breakerTime = await this.redis.get(
       `${this.CIRCUIT_BREAKER_KEY}:${platform}`,
     );
 
@@ -385,8 +394,8 @@ export class SmartRetryService {
     platform: "github" | "leetcode",
   ): Promise<void> {
     const key = `${this.FAILURE_COUNT_KEY}:${platform}`;
-    await redis.incr(key);
-    await redis.expire(key, CACHE_TTL.FAILURE_COUNT);
+    await this.redis.incr(key);
+    await this.redis.expire(key, this.CACHE_TTL_FAILURE_COUNT);
   }
 
   private async markAsPermanentlyFailed(
@@ -402,9 +411,9 @@ export class SmartRetryService {
       failedAt: new Date().toISOString(),
     };
 
-    await redis.setex(key, 86400 * 30, JSON.stringify(failureInfo)); // Keep for 30 days
+    await this.redis.setex(key, 86400 * 30, JSON.stringify(failureInfo)); // Keep for 30 days
 
     // Remove from retry queue
-    await redis.del(`${this.RETRY_KEY}:${platform}:${userId}`);
+    await this.redis.del(`${this.RETRY_KEY}:${platform}:${userId}`);
   }
 }

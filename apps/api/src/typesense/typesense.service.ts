@@ -417,6 +417,50 @@ export class TypesenseService implements OnModuleInit {
     }
   }
 
+  /**
+   * Partially update user fields in Typesense (more efficient than full re-index)
+   * Only updates the fields that are provided
+   */
+  async partialUpdateUser(
+    userId: string,
+    updates: Partial<{
+      name: string;
+      username: string;
+      avatar: string;
+      bio: string;
+      location: string;
+      skills: string[];
+      title: string;
+      experience: number;
+      availability: string;
+      githubUsername: string;
+      targetRoles: string[];
+      githubScore: number;
+      leetcodeUsername: string;
+      leetcodeScore: number;
+      hireabilityScore: number;
+      combinedScore: number;
+      isPremium: boolean;
+    }>,
+  ) {
+    try {
+      // Ensure collection exists
+      await this.ensureCollectionExists("users", () =>
+        this.createUsersCollection(),
+      );
+
+      // Typesense partial update using update endpoint
+      await this.client.collections("users").documents(userId).update(updates);
+
+      this.logger.debug(
+        `Partially updated user ${userId} with fields: ${Object.keys(updates).join(", ")}`,
+      );
+    } catch (error) {
+      this.logger.error(`Failed to partially update user ${userId}`, error);
+      throw error;
+    }
+  }
+
   async indexJob(job: {
     id: string;
     title: string;

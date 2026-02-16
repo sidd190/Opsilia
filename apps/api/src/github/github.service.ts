@@ -122,13 +122,13 @@ export class GitHubService {
         importedRepos.map((p) => p.githubId).filter(Boolean),
       );
 
-      // Filter repos:
-      // 1. Exclude private, forks, archived
-      // 2. Exclude repos where user is a collaborator (not owner)
-      // 3. Exclude repos already imported (by any user)
+      // Filter repos and mark import status:
+      // 1. Exclude private, forks, archived repos (can't be imported)
+      // 2. Exclude collaborator repos (user is not the owner)
+      // 3. Mark repos as imported if already in database (show but disable)
       const filteredRepos = allRepos
         .filter((repo) => {
-          // Basic filters
+          // Exclude private, forks, and archived repos
           if (repo.private || repo.fork || repo.archived) {
             return false;
           }
@@ -138,14 +138,12 @@ export class GitHubService {
             return false;
           }
 
-          // Filter out repos already imported (by any user)
-          if (importedRepoIds.has(String(repo.id))) {
-            return false;
-          }
-
           return true;
         })
-        .map((repo) => this.transformRepo(repo));
+        .map((repo) => ({
+          ...this.transformRepo(repo),
+          isImported: importedRepoIds.has(String(repo.id)),
+        }));
 
       const total = filteredRepos.length;
       const startIndex = (page - 1) * perPage;
@@ -212,6 +210,7 @@ export class GitHubService {
         isPrivate: response.data.private,
         isFork: response.data.fork,
         isArchived: response.data.archived,
+        isImported: false, // Not used in this context
       };
     } catch (error: unknown) {
       this.handleGitHubError(
@@ -330,6 +329,7 @@ export class GitHubService {
       isPrivate: repo.private,
       isFork: repo.fork,
       isArchived: repo.archived,
+      isImported: false, // Will be overridden by caller if needed
     };
   }
 

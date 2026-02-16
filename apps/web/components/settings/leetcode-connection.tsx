@@ -133,8 +133,7 @@ export function LeetCodeConnection({
     }
   };
 
-  const isConnected =
-    syncStatus?.leetcode?.connected || !!user?.leetcodeUsername;
+  const isConnected = !!user?.leetcodeUsername;
 
   return (
     <div className="space-y-2">

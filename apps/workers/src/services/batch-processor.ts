@@ -1,6 +1,6 @@
+import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { Octokit } from "@octokit/rest";
 import { GitHubAPIService } from "./github-api.service";
-import { logger } from "../config/logger";
 import { redis, CACHE_TTL } from "../config/redis";
 
 export interface BatchUser {
@@ -19,25 +19,24 @@ export interface BatchResult {
   processingTime: number;
 }
 
-export class BatchProcessorService {
-  private static instance: BatchProcessorService;
-  private githubAPIManager: GitHubAPIService;
+/**
+ * Batch processor service for efficient GitHub data fetching
+ * Migrated from singleton pattern to NestJS dependency injection
+ */
+@Injectable()
+export class BatchProcessorService implements OnModuleInit {
+  private readonly logger = new Logger(BatchProcessorService.name);
   private batchQueue: BatchUser[] = [];
   private processing = false;
   private batchSize = 50; // Process 50 users at once
   private batchTimeout = 30000; // 30 seconds max wait
   private lastBatchTime = 0;
+  private processingIntervalId: NodeJS.Timeout | null = null;
 
-  private constructor() {
-    this.githubAPIManager = GitHubAPIService.getInstance();
+  constructor(private readonly githubAPIManager: GitHubAPIService) {}
+
+  onModuleInit() {
     this.startBatchProcessor();
-  }
-
-  static getInstance(): BatchProcessorService {
-    if (!BatchProcessorService.instance) {
-      BatchProcessorService.instance = new BatchProcessorService();
-    }
-    return BatchProcessorService.instance;
   }
 
   async addToBatch(
@@ -64,14 +63,14 @@ export class BatchProcessorService {
     this.batchQueue.push(user);
     this.sortBatchQueue();
 
-    logger.debug(
+    this.logger.debug(
       `Added user ${user.username} to batch queue (${this.batchQueue.length} users queued)`,
     );
 
     // Trigger immediate processing if batch is full or high priority
     if (this.batchQueue.length >= this.batchSize || user.priority <= 1) {
       this.processBatch().catch((error) => {
-        logger.error("Batch processing failed:", error);
+        this.logger.error("Batch processing failed:", error);
       });
     }
 
@@ -83,15 +82,15 @@ export class BatchProcessorService {
 
   private startBatchProcessor(): void {
     // Process batches every 30 seconds
-    setInterval(() => {
+    this.processingIntervalId = setInterval(() => {
       if (this.batchQueue.length > 0 && !this.processing) {
         this.processBatch().catch((error) => {
-          logger.error("Scheduled batch processing failed:", error);
+          this.logger.error("Scheduled batch processing failed:", error);
         });
       }
     }, this.batchTimeout);
 
-    logger.debug(
+    this.logger.debug(
       `Batch processor started: ${this.batchSize} users per batch, ${this.batchTimeout / 1000}s timeout`,
     );
   }
@@ -103,7 +102,7 @@ export class BatchProcessorService {
     this.lastBatchTime = Date.now();
 
     const batch = this.batchQueue.splice(0, this.batchSize);
-    logger.info(`Processing batch of ${batch.length} users`);
+    this.logger.log(`Processing batch of ${batch.length} users`);
 
     try {
       // Process batch using different strategies based on size
@@ -124,11 +123,11 @@ export class BatchProcessorService {
       await this.storeResults(results);
 
       const successful = results.filter((r) => r.success).length;
-      logger.info(
+      this.logger.log(
         `Batch completed: ${successful}/${results.length} successful`,
       );
     } catch (error) {
-      logger.error("Batch processing error:", error);
+      this.logger.error("Batch processing error:", error);
 
       // Mark all as failed
       const failedResults: BatchResult[] = batch.map((user) => ({
@@ -265,7 +264,7 @@ export class BatchProcessorService {
       // Parse results
       return this.parseGraphQLResults(batch, response, startTime);
     } catch (error) {
-      logger.error("GraphQL batch processing failed:", error);
+      this.logger.error("GraphQL batch processing failed:", error);
 
       // Fallback to individual processing
       return this.processIndividualCalls(batch);
@@ -460,11 +459,11 @@ export class BatchProcessorService {
         avgProcessingTime: Math.round(avgProcessingTime).toString(),
       });
 
-      logger.info(
+      this.logger.log(
         `Batch results stored: ${successful}/${results.length} successful, avg ${Math.round(avgProcessingTime)}ms`,
       );
     } catch (error) {
-      logger.error("Failed to store batch results:", error);
+      this.logger.error("Failed to store batch results:", error);
     }
   }
 
@@ -500,7 +499,7 @@ export class BatchProcessorService {
       const result = await redis.get(`batch:result:${userId}`);
       return result ? JSON.parse(result) : null;
     } catch (error) {
-      logger.warn(`Failed to get batch result for user ${userId}:`, error);
+      this.logger.warn(`Failed to get batch result for user ${userId}:`, error);
       return null;
     }
   }
@@ -522,7 +521,7 @@ export class BatchProcessorService {
 
   // Emergency queue flush (admin only)
   async flushQueue(): Promise<void> {
-    logger.warn("Emergency queue flush requested");
+    this.logger.warn("Emergency queue flush requested");
     this.batchQueue = [];
   }
 }

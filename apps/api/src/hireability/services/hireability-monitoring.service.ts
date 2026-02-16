@@ -50,8 +50,11 @@ export class HireabilityMonitoringService {
     private readonly redis: RedisService,
     private readonly cacheService: HireabilityCacheService,
   ) {
-    // Start metrics collection
-    this.startMetricsCollection();
+    // Start metrics collection only if enabled
+    if (process.env.ENABLE_METRICS_COLLECTION === "true") {
+      this.startMetricsCollection();
+      this.logger.log("Automated metrics collection enabled");
+    }
   }
 
   /**

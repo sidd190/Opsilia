@@ -25,7 +25,7 @@ import { MergeRequiredException } from "./exceptions/merge-required.exception";
 import { AuditService } from "../common/services/audit.service";
 import { EmailVerificationCheckService } from "./services/email-verification-check.service";
 import { MergeTokenService } from "./services/merge-token.service";
-import { MergeAction } from "@prisma/client";
+import { MergeAction } from "@repo/database";
 
 @Injectable()
 export class AuthService {
@@ -180,10 +180,12 @@ export class AuthService {
 
     // Return user with hasPassword flag (without exposing actual password)
     const { password, ...userWithoutPassword } = user;
-    return {
+    const result = {
       ...userWithoutPassword,
       hasPassword: !!password,
     };
+
+    return result;
   }
 
   async googleLogin(

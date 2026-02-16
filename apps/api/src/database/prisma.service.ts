@@ -4,7 +4,9 @@ import {
   OnModuleInit,
   Logger,
 } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "@repo/database";
+import { PrismaPg } from "@prisma/adapter-pg";
+import pg from "pg";
 import { ConfigService } from "@nestjs/config";
 
 @Injectable()
@@ -14,6 +16,8 @@ export class PrismaService
 {
   private readonly logger = new Logger(PrismaService.name);
   private readonly readReplica: PrismaClient | null = null;
+  private readonly pool: pg.Pool;
+  private readonly replicaPool: pg.Pool | null = null;
 
   constructor(private configService: ConfigService) {
     // Parse connection pool settings from DATABASE_URL
@@ -35,25 +39,36 @@ export class PrismaService
       (process.env.NODE_ENV === "development" &&
         process.env.PRISMA_LOG_QUERIES !== "false");
 
+    // Create connection pool and adapter for primary database
+    const pool = new pg.Pool({
+      connectionString: databaseUrl,
+      max: connectionLimit,
+      idleTimeoutMillis: poolTimeout * 1000,
+    });
+    const adapter = new PrismaPg(pool);
+
     super({
-      datasources: {
-        db: {
-          url: databaseUrl,
-        },
-      },
+      adapter,
       log: logQueries ? ["query", "error", "warn"] : ["error", "warn"],
     });
 
+    this.pool = pool;
+
     // Initialize read replica if configured
     if (readReplicaUrl) {
+      const replicaPool = new pg.Pool({
+        connectionString: readReplicaUrl,
+        max: connectionLimit,
+        idleTimeoutMillis: poolTimeout * 1000,
+      });
+      const replicaAdapter = new PrismaPg(replicaPool);
+
       this.readReplica = new PrismaClient({
-        datasources: {
-          db: {
-            url: readReplicaUrl,
-          },
-        },
+        adapter: replicaAdapter,
         log: logQueries ? ["query", "error", "warn"] : ["error", "warn"],
       });
+
+      this.replicaPool = replicaPool;
 
       this.logger.log(
         `Read replica configured. Connection limit: ${connectionLimit}, Pool timeout: ${poolTimeout}s`,
@@ -75,8 +90,12 @@ export class PrismaService
 
   async onModuleDestroy() {
     await this.$disconnect();
+    await this.pool.end();
     if (this.readReplica) {
       await this.readReplica.$disconnect();
+    }
+    if (this.replicaPool) {
+      await this.replicaPool.end();
     }
     this.logger.log("Database connection pool closed");
   }

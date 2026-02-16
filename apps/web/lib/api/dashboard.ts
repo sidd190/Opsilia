@@ -103,6 +103,7 @@ export interface StreakData {
 export interface LeaderboardEntry {
   userId: string;
   name: string;
+  username?: string;
   githubUsername?: string;
   leetcodeUsername?: string;
   combinedScore: number;

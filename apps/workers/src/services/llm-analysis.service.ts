@@ -1,4 +1,4 @@
-import { logger } from "../config/logger";
+import { Injectable, Logger } from "@nestjs/common";
 
 interface LLMAnalysisRequest {
   userId: string;
@@ -143,7 +143,9 @@ interface LLMAnalysisResponse {
   processingTime: number;
 }
 
+@Injectable()
 export class LLMAnalysisService {
+  private readonly logger = new Logger(LLMAnalysisService.name);
   private readonly OPENROUTER_API_KEY: string | undefined;
   private readonly GROQ_API_KEY: string | undefined;
   private readonly API_ENDPOINT =
@@ -160,9 +162,11 @@ export class LLMAnalysisService {
       process.env.GROQ_API_KEY?.trim().replace(/^["']|["']$/g, "") || undefined;
 
     if (!this.OPENROUTER_API_KEY && !this.GROQ_API_KEY) {
-      logger.warn("No LLM API keys configured - LLM analysis will be disabled");
+      this.logger.warn(
+        "No LLM API keys configured - LLM analysis will be disabled",
+      );
     } else {
-      logger.info("LLM API keys configured", {
+      this.logger.log("LLM API keys configured", {
         hasGroqKey: !!this.GROQ_API_KEY,
         hasOpenRouterKey: !!this.OPENROUTER_API_KEY,
         groqKeyLength: this.GROQ_API_KEY?.length || 0,
@@ -181,7 +185,7 @@ export class LLMAnalysisService {
   ): Promise<LLMAnalysisResponse> {
     const startTime = Date.now();
 
-    logger.info(`Starting LLM analysis for user ${request.userId}`, {
+    this.logger.log(`Starting LLM analysis for user ${request.userId}`, {
       analysisDepth: request.analysisDepth,
       includeMarketData: request.includeMarketData,
       projectCount: request.userSnapshot.projects?.length || 0,
@@ -205,14 +209,17 @@ export class LLMAnalysisService {
         errorMessage?.includes("rate limit") || error?.status === 429;
 
       if (isRateLimit) {
-        logger.error(`⚠️ LLM API rate limited for user ${request.userId}`, {
-          error: errorMessage,
-          status: error?.status,
-          willUseFallback: true,
-          note: "Using quantitative-only analysis due to rate limits",
-        });
+        this.logger.error(
+          `⚠️ LLM API rate limited for user ${request.userId}`,
+          {
+            error: errorMessage,
+            status: error?.status,
+            willUseFallback: true,
+            note: "Using quantitative-only analysis due to rate limits",
+          },
+        );
       } else {
-        logger.warn(
+        this.logger.warn(
           `⚠️ LLM API call failed for user ${request.userId}, using fallback analysis:`,
           {
             error: errorMessage,
@@ -224,14 +231,14 @@ export class LLMAnalysisService {
 
       // Return fallback analysis if LLM fails (including rate limits)
       // This ensures the job completes even when APIs are rate limited
-      logger.info(
+      this.logger.log(
         ` Creating fallback (quantitative-only) analysis for user ${request.userId}`,
       );
       const fallbackAnalysis = this.createFallbackAnalysis(
         request,
         Date.now() - startTime,
       );
-      logger.info(` Fallback analysis created successfully`, {
+      this.logger.log(` Fallback analysis created successfully`, {
         confidence: fallbackAnalysis.confidence,
         hasRecommendations: !!fallbackAnalysis.recommendations?.length,
       });
@@ -243,7 +250,7 @@ export class LLMAnalysisService {
     try {
       structuredAnalysis = this.parseAnalysisResponse(llmResponse);
     } catch (error) {
-      logger.warn(
+      this.logger.warn(
         `Failed to parse LLM response for user ${request.userId}, using fallback:`,
         error,
       );
@@ -253,7 +260,7 @@ export class LLMAnalysisService {
 
     const processingTime = Date.now() - startTime;
 
-    logger.info(`LLM analysis completed for user ${request.userId}`, {
+    this.logger.log(`LLM analysis completed for user ${request.userId}`, {
       processingTime,
       confidence: structuredAnalysis.confidence,
       hiringRecommendation:
@@ -957,7 +964,7 @@ ${project.readmeContent.substring(0, 500)}${project.readmeContent.length > 500 ?
           return await this.callGroq(prompt, analysisDepth);
         } catch (error) {
           lastError = error as Error;
-          logger.warn(`Groq API attempt ${attempt} failed:`, error);
+          this.logger.warn(`Groq API attempt ${attempt} failed:`, error);
 
           if (attempt < maxRetries) {
             await this.sleep(1000 * attempt); // Exponential backoff
@@ -967,11 +974,14 @@ ${project.readmeContent.substring(0, 500)}${project.readmeContent.length > 500 ?
 
       // If Groq failed, try OpenRouter as fallback
       if (this.OPENROUTER_API_KEY) {
-        logger.info("Groq failed, falling back to OpenRouter API");
+        this.logger.log("Groq failed, falling back to OpenRouter API");
         try {
           return await this.callOpenRouter(prompt, analysisDepth);
         } catch (openRouterError) {
-          logger.error("OpenRouter fallback also failed:", openRouterError);
+          this.logger.error(
+            "OpenRouter fallback also failed:",
+            openRouterError,
+          );
           throw openRouterError;
         }
       }
@@ -984,7 +994,7 @@ ${project.readmeContent.substring(0, 500)}${project.readmeContent.length > 500 ?
           return await this.callOpenRouter(prompt, analysisDepth);
         } catch (error) {
           lastError = error as Error;
-          logger.warn(`OpenRouter API attempt ${attempt} failed:`, error);
+          this.logger.warn(`OpenRouter API attempt ${attempt} failed:`, error);
 
           if (attempt < maxRetries) {
             await this.sleep(1000 * attempt); // Exponential backoff
@@ -1015,7 +1025,7 @@ ${project.readmeContent.substring(0, 500)}${project.readmeContent.length > 500 ?
     // Lower temperature for more consistent, detailed responses
     const temperature = 0.7;
 
-    logger.info(`Calling OpenRouter API with model ${model}`, {
+    this.logger.log(`Calling OpenRouter API with model ${model}`, {
       hasKey: !!this.OPENROUTER_API_KEY,
       keyLength: this.OPENROUTER_API_KEY.length,
       keyPrefix: this.OPENROUTER_API_KEY.substring(0, 8),
@@ -1063,27 +1073,29 @@ ${project.readmeContent.substring(0, 500)}${project.readmeContent.length > 500 ?
         errorText,
         errorDetails,
       });
-      logger.error(
+      this.logger.error(
         ` OpenRouter API request failed: ${response.status} ${response.statusText}`,
       );
-      logger.error(
+      this.logger.error(
         "OpenRouter API error details:",
         JSON.stringify(errorDetails, null, 2),
       );
-      logger.error("OpenRouter API error text:", errorText);
+      this.logger.error("OpenRouter API error text:", errorText);
 
       if (response.status === 429) {
         const error = new Error(
           "LLM API rate limit exceeded. Please try again in a few minutes.",
         );
-        logger.error("Rate limit hit on OpenRouter API");
+        this.logger.error("Rate limit hit on OpenRouter API");
         throw error;
       }
       if (response.status === 401) {
         const error = new Error(
           `OpenRouter API authentication failed. Check your OPENROUTER_API_KEY. Status: ${response.status}. Error: ${errorText}`,
         );
-        logger.error("OpenRouter API authentication failed - check API key");
+        this.logger.error(
+          "OpenRouter API authentication failed - check API key",
+        );
         throw error;
       }
       if (response.status === 402) {
@@ -1092,7 +1104,7 @@ ${project.readmeContent.substring(0, 500)}${project.readmeContent.length > 500 ?
         const error = new Error(
           `OpenRouter API insufficient credits: ${errorJson?.message || errorText}. Please add credits at https://openrouter.ai/settings/credits`,
         );
-        logger.error(
+        this.logger.error(
           "OpenRouter API insufficient credits - need to add credits",
         );
         throw error;
@@ -1124,7 +1136,7 @@ ${project.readmeContent.substring(0, 500)}${project.readmeContent.length > 500 ?
     // Lower temperature for more consistent, detailed responses
     const temperature = 0.7;
 
-    logger.info(`Calling Groq API with model ${model}`, {
+    this.logger.log(`Calling Groq API with model ${model}`, {
       hasKey: !!this.GROQ_API_KEY,
       keyLength: this.GROQ_API_KEY.length,
       keyPrefix: this.GROQ_API_KEY.substring(0, 8),
@@ -1168,27 +1180,27 @@ ${project.readmeContent.substring(0, 500)}${project.readmeContent.length > 500 ?
         errorText,
         errorDetails,
       });
-      logger.error(
+      this.logger.error(
         ` Groq API request failed: ${response.status} ${response.statusText}`,
       );
-      logger.error(
+      this.logger.error(
         "Groq API error details:",
         JSON.stringify(errorDetails, null, 2),
       );
-      logger.error("Groq API error text:", errorText);
+      this.logger.error("Groq API error text:", errorText);
 
       if (response.status === 429) {
         const error = new Error(
           "LLM API rate limit exceeded. Please try again in a few minutes.",
         );
-        logger.error("Rate limit hit on Groq API");
+        this.logger.error("Rate limit hit on Groq API");
         throw error;
       }
       if (response.status === 401) {
         const error = new Error(
           `Groq API authentication failed. Check your GROQ_API_KEY. Status: ${response.status}. Error: ${errorText}`,
         );
-        logger.error("Groq API authentication failed - check API key");
+        this.logger.error("Groq API authentication failed - check API key");
         throw error;
       }
       if (response.status === 400) {
@@ -1198,7 +1210,9 @@ ${project.readmeContent.substring(0, 500)}${project.readmeContent.length > 500 ?
           const error = new Error(
             `Groq model decommissioned: ${errorJson.message}. Please update the model name in the code.`,
           );
-          logger.error("Groq model decommissioned - need to update model name");
+          this.logger.error(
+            "Groq model decommissioned - need to update model name",
+          );
           throw error;
         }
       }
@@ -1317,7 +1331,7 @@ ${project.readmeContent.substring(0, 500)}${project.readmeContent.length > 500 ?
         confidence: Math.min(100, Math.max(0, parsed.confidence || 70)),
       };
     } catch (error) {
-      logger.error("Failed to parse LLM response:", error);
+      this.logger.error("Failed to parse LLM response:", error);
       throw new Error("Invalid LLM response format");
     }
   }

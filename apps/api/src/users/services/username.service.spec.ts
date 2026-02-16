@@ -7,7 +7,7 @@ import {
 import { UsernameService } from "./username.service";
 import { UsernameValidationService } from "./username-validation.service";
 import { PrismaService } from "../../database/prisma.service";
-import { UsernameSource } from "@prisma/client";
+import { UsernameSource } from "@repo/database";
 
 describe("UsernameService", () => {
   let service: UsernameService;

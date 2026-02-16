@@ -76,6 +76,7 @@ const config: Config = {
       },
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+        "instrument-serif": ["var(--font-instrument-serif)", "serif"],
       },
       keyframes: {
         "fade-in": {

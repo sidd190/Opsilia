@@ -1,5 +1,5 @@
 import { Injectable, Logger, UnauthorizedException } from "@nestjs/common";
-import { randomBytes } from "crypto";
+import { generateToken } from "@repo/utils";
 import { RedisService } from "../../redis/redis.service";
 import { CACHE_TTL, REDIS_KEYS } from "@repo/redis";
 import { maskIpAddress, maskUserId } from "../../common/utils/ip-mask";
@@ -42,8 +42,8 @@ export class MergeTokenService {
     },
     ipAddress: string,
   ): Promise<string> {
-    // Generate cryptographically secure token (32 bytes = 64 hex characters)
-    const token = randomBytes(32).toString("hex");
+    // Generate cryptographically secure token using CUID2 (24 chars, URL-safe)
+    const token = generateToken();
     const redisKey = REDIS_KEYS.mergeToken(token);
 
     // Prepare token data to store

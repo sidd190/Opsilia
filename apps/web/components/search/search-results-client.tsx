@@ -13,7 +13,7 @@ import { Skeleton } from "@repo/ui";
 import { TopLoadingBar } from "@/components/ui/top-loading-bar";
 import { SearchResultCard } from "./search-result-card";
 import { SearchFilters } from "./search-filters";
-import { ProfileSidebar } from "@/components/profile/profile-sidebar";
+import { InlineSidebar } from "@/components/dashboard/sidebar";
 import { parseQuery, isDirectLookup } from "@/lib/utils/query-parser";
 import { useAuth } from "@/contexts/auth-context";
 
@@ -163,250 +163,236 @@ export function SearchResultsClient({
   return (
     <>
       <TopLoadingBar isLoading={isLoading} />
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-6 max-w-7xl">
-          <div className="flex gap-6">
-            {/* Profile Sidebar - Left */}
-            {user && (
-              <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0">
-                <ProfileSidebar showEditButton={false} />
-              </aside>
-            )}
+      <div className="hidden lg:grid lg:grid-cols-[265px_1fr_280px] gap-0 h-full">
+        {/* Navigation Sidebar - Left */}
+        {user && (
+          <div className="overflow-y-auto">
+            <InlineSidebar />
+          </div>
+        )}
 
-            {/* Results Section - Middle */}
-            <main className="flex-1 min-w-0">
-              {/* Header with count */}
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  {isLoading ? (
+        {/* Results Section - Main */}
+        <main className="p-6 lg:p-8 overflow-y-auto">
+          {/* Header with count */}
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              {isLoading ? (
+                <span className="text-sm text-muted-foreground">
+                  Searching...
+                </span>
+              ) : error ? (
+                <span className="text-sm text-muted-foreground">
+                  Error loading results
+                </span>
+              ) : (
+                <span>
+                  <span className="text-base text-white font-medium">
+                    {formatResultCount(total)} result
+                    {total !== 1 ? "s" : ""}
+                  </span>
+                  {queryTime > 0 && (
                     <span className="text-sm text-muted-foreground">
-                      Searching...
-                    </span>
-                  ) : error ? (
-                    <span className="text-sm text-muted-foreground">
-                      Error loading results
-                    </span>
-                  ) : (
-                    <span>
-                      <span className="text-base text-white font-medium">
-                        {formatResultCount(total)} result
-                        {total !== 1 ? "s" : ""}
-                      </span>
-                      {queryTime > 0 && (
-                        <span className="text-sm text-muted-foreground">
-                          {" "}
-                          ({queryTime} ms)
-                        </span>
-                      )}
+                      {" "}
+                      ({queryTime} ms)
                     </span>
                   )}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Loading State */}
+          {isLoading && (
+            <div className="space-y-4">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="border border-border rounded-lg p-4">
+                  <Skeleton className="h-6 w-3/4 mb-2" />
+                  <Skeleton className="h-4 w-full mb-2" />
+                  <Skeleton className="h-4 w-5/6" />
                 </div>
+              ))}
+            </div>
+          )}
+
+          {/* Error State */}
+          {error && (
+            <div className="text-center py-12">
+              <p className="text-destructive mb-4">
+                Failed to load search results. Please try again.
+              </p>
+              <Button
+                onClick={() => window.location.reload()}
+                variant="outline"
+              >
+                Retry
+              </Button>
+            </div>
+          )}
+
+          {/* Empty State */}
+          {!isLoading && !error && results.length === 0 && (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground text-lg mb-2">
+                No results found for &quot;{query}&quot;
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Try adjusting your search query or filters
+              </p>
+            </div>
+          )}
+
+          {/* Results List */}
+          {!isLoading && !error && results.length > 0 && (
+            <>
+              <div className="space-y-3 mb-6">
+                {results.map((result) => (
+                  <SearchResultCard
+                    key={`${result.type}-${result.id}`}
+                    result={result}
+                  />
+                ))}
               </div>
 
-              {/* Loading State */}
-              {isLoading && (
-                <div className="space-y-4">
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <div
-                      key={i}
-                      className="border border-border rounded-lg p-4"
-                    >
-                      <Skeleton className="h-6 w-3/4 mb-2" />
-                      <Skeleton className="h-4 w-full mb-2" />
-                      <Skeleton className="h-4 w-5/6" />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Error State */}
-              {error && (
-                <div className="text-center py-12">
-                  <p className="text-destructive mb-4">
-                    Failed to load search results. Please try again.
-                  </p>
-                  <Button
-                    onClick={() => window.location.reload()}
-                    variant="outline"
-                  >
-                    Retry
-                  </Button>
-                </div>
-              )}
-
-              {/* Empty State */}
-              {!isLoading && !error && results.length === 0 && (
-                <div className="text-center py-12">
-                  <p className="text-muted-foreground text-lg mb-2">
-                    No results found for &quot;{query}&quot;
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Try adjusting your search query or filters
-                  </p>
-                </div>
-              )}
-
-              {/* Results List */}
-              {!isLoading && !error && results.length > 0 && (
-                <>
-                  <div className="space-y-3 mb-6">
-                    {results.map((result) => (
-                      <SearchResultCard
-                        key={`${result.type}-${result.id}`}
-                        result={result}
-                      />
-                    ))}
+              {/* Pagination - GitHub style */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between pt-6 border-t border-border">
+                  {/* Result count and page info */}
+                  <div>
+                    <span className="text-base text-white font-medium">
+                      {formatResultCount(total)} result
+                      {total !== 1 ? "s" : ""}
+                    </span>
+                    {queryTime > 0 && (
+                      <span className="text-sm text-muted-foreground ml-2">
+                        ({queryTime} ms)
+                      </span>
+                    )}
+                    <span className="text-sm text-muted-foreground mx-2">
+                      •
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      Page {page} of {totalPages}
+                    </span>
                   </div>
 
-                  {/* Pagination - GitHub style */}
-                  {totalPages > 1 && (
-                    <div className="flex items-center justify-between pt-6 border-t border-border">
-                      {/* Result count and page info */}
-                      <div>
-                        <span className="text-base text-white font-medium">
-                          {formatResultCount(total)} result
-                          {total !== 1 ? "s" : ""}
-                        </span>
-                        {queryTime > 0 && (
-                          <span className="text-sm text-muted-foreground ml-2">
-                            ({queryTime} ms)
-                          </span>
-                        )}
-                        <span className="text-sm text-muted-foreground mx-2">
-                          •
-                        </span>
-                        <span className="text-sm text-muted-foreground">
-                          Page {page} of {totalPages}
-                        </span>
-                      </div>
+                  {/* Pagination controls */}
+                  <div className="flex items-center gap-1">
+                    {/* Previous button */}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePageChange(page - 1)}
+                      disabled={page === 1}
+                      className="h-8 px-3 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Previous
+                    </Button>
 
-                      {/* Pagination controls */}
-                      <div className="flex items-center gap-1">
-                        {/* Previous button */}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handlePageChange(page - 1)}
-                          disabled={page === 1}
-                          className="h-8 px-3 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          Previous
-                        </Button>
+                    {/* Page numbers */}
+                    <div className="flex items-center gap-1">
+                      {(() => {
+                        const pages: (number | string)[] = [];
+                        const maxVisible = 7; // Show up to 7 page numbers
 
-                        {/* Page numbers */}
-                        <div className="flex items-center gap-1">
-                          {(() => {
-                            const pages: (number | string)[] = [];
-                            const maxVisible = 7; // Show up to 7 page numbers
+                        if (totalPages <= maxVisible) {
+                          // Show all pages if total is less than max visible
+                          for (let i = 1; i <= totalPages; i++) {
+                            pages.push(i);
+                          }
+                        } else {
+                          // Show first page
+                          pages.push(1);
 
-                            if (totalPages <= maxVisible) {
-                              // Show all pages if total is less than max visible
-                              for (let i = 1; i <= totalPages; i++) {
-                                pages.push(i);
-                              }
-                            } else {
-                              // Show first page
-                              pages.push(1);
-
-                              if (page <= 3) {
-                                // Near the beginning
-                                for (let i = 2; i <= 4; i++) {
-                                  pages.push(i);
-                                }
-                                pages.push("ellipsis-end");
-                                pages.push(totalPages);
-                              } else if (page >= totalPages - 2) {
-                                // Near the end
-                                pages.push("ellipsis-start");
-                                for (
-                                  let i = totalPages - 3;
-                                  i <= totalPages;
-                                  i++
-                                ) {
-                                  pages.push(i);
-                                }
-                              } else {
-                                // In the middle
-                                pages.push("ellipsis-start");
-                                for (let i = page - 1; i <= page + 1; i++) {
-                                  pages.push(i);
-                                }
-                                pages.push("ellipsis-end");
-                                pages.push(totalPages);
-                              }
+                          if (page <= 3) {
+                            // Near the beginning
+                            for (let i = 2; i <= 4; i++) {
+                              pages.push(i);
                             }
+                            pages.push("ellipsis-end");
+                            pages.push(totalPages);
+                          } else if (page >= totalPages - 2) {
+                            // Near the end
+                            pages.push("ellipsis-start");
+                            for (let i = totalPages - 3; i <= totalPages; i++) {
+                              pages.push(i);
+                            }
+                          } else {
+                            // In the middle
+                            pages.push("ellipsis-start");
+                            for (let i = page - 1; i <= page + 1; i++) {
+                              pages.push(i);
+                            }
+                            pages.push("ellipsis-end");
+                            pages.push(totalPages);
+                          }
+                        }
 
-                            return pages.map((pageNum, index) => {
-                              if (
-                                pageNum === "ellipsis-start" ||
-                                pageNum === "ellipsis-end"
-                              ) {
-                                return (
-                                  <span
-                                    key={`ellipsis-${index}`}
-                                    className="px-2 text-muted-foreground"
-                                  >
-                                    ...
-                                  </span>
-                                );
-                              }
+                        return pages.map((pageNum, index) => {
+                          if (
+                            pageNum === "ellipsis-start" ||
+                            pageNum === "ellipsis-end"
+                          ) {
+                            return (
+                              <span
+                                key={`ellipsis-${index}`}
+                                className="px-2 text-muted-foreground"
+                              >
+                                ...
+                              </span>
+                            );
+                          }
 
-                              const pageNumber = pageNum as number;
-                              const isActive = pageNumber === page;
+                          const pageNumber = pageNum as number;
+                          const isActive = pageNumber === page;
 
-                              return (
-                                <Button
-                                  key={pageNumber}
-                                  variant={isActive ? "primary" : "outline"}
-                                  size="sm"
-                                  onClick={() => handlePageChange(pageNumber)}
-                                  className={`h-8 min-w-[32px] px-2 text-sm ${
-                                    isActive
-                                      ? "bg-[#00AA00] text-white hover:bg-[#00AA00]/90"
-                                      : "hover:bg-muted"
-                                  }`}
-                                >
-                                  {pageNumber}
-                                </Button>
-                              );
-                            });
-                          })()}
-                        </div>
-
-                        {/* Next button */}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handlePageChange(page + 1)}
-                          disabled={page >= totalPages}
-                          className="h-8 px-3 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          Next
-                        </Button>
-                      </div>
+                          return (
+                            <Button
+                              key={pageNumber}
+                              variant={isActive ? "primary" : "outline"}
+                              size="sm"
+                              onClick={() => handlePageChange(pageNumber)}
+                              className={`h-8 min-w-[32px] px-2 text-sm ${
+                                isActive
+                                  ? "bg-[#00AA00] text-white hover:bg-[#00AA00]/90"
+                                  : "hover:bg-muted"
+                              }`}
+                            >
+                              {pageNumber}
+                            </Button>
+                          );
+                        });
+                      })()}
                     </div>
-                  )}
-                </>
+
+                    {/* Next button */}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePageChange(page + 1)}
+                      disabled={page >= totalPages}
+                      className="h-8 px-3 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
               )}
-            </main>
+            </>
+          )}
+        </main>
 
-            {/* Vertical Divider */}
-            <Separator orientation="vertical" className="h-auto mx-2" />
-
-            {/* Filter Sidebar - Right */}
-            <aside className="w-64 flex-shrink-0">
-              <div className="sticky top-6">
-                <SearchFilters
-                  query={query}
-                  type={effectiveType}
-                  totalProfiles={totalProfiles}
-                  totalProjects={totalProjects}
-                  onFilterChange={handleFilterChange}
-                />
-              </div>
-            </aside>
+        {/* Filter Sidebar - Right */}
+        <aside className="border-l border-border overflow-y-auto">
+          <div className="p-6 sticky top-0">
+            <SearchFilters
+              query={query}
+              type={effectiveType}
+              totalProfiles={totalProfiles}
+              totalProjects={totalProjects}
+              onFilterChange={handleFilterChange}
+            />
           </div>
-        </div>
+        </aside>
       </div>
     </>
   );

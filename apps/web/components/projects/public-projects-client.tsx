@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  usePublicProjects,
-  usePublicProfile,
-} from "@/lib/hooks/use-public-data";
+import { usePublicProjects } from "@/lib/hooks/use-public-data";
+import { useProfileContext } from "@/app/[username]/layout";
 import { PublicProjectCard } from "./public-project-card";
 import { PublicProfileSidebar } from "@/components/profile/public-profile-sidebar";
+import { ProfileTabs } from "@/components/profile/profile-tabs";
 import { Button, Skeleton } from "@repo/ui";
 import { TopLoadingBar } from "@/components/ui/top-loading-bar";
 import { useAuth } from "@/contexts/auth-context";
@@ -15,66 +14,6 @@ import { useAuth } from "@/contexts/auth-context";
 interface PublicProjectsClientProps {
   username: string;
   currentPage: number;
-}
-
-function ProfileTabs({ username }: { username: string }) {
-  const pathname = usePathname();
-  const isProjectsPage = pathname?.includes("/projects");
-
-  return (
-    <div className="bg-black border-b border-border">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <nav className="flex gap-8 -mb-px">
-          <Link
-            href={`/${username}`}
-            className={`flex items-center gap-2 py-2 px-1 border-b-2 transition-colors ${
-              !isProjectsPage
-                ? "border-[#00AA00] text-foreground font-medium"
-                : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-            }`}
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-              />
-            </svg>
-            Profile
-          </Link>
-          <Link
-            href={`/${username}/projects`}
-            className={`flex items-center gap-2 py-2 px-1 border-b-2 transition-colors ${
-              isProjectsPage
-                ? "border-[#00AA00] text-foreground font-medium"
-                : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-            }`}
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-              />
-            </svg>
-            Projects
-          </Link>
-        </nav>
-      </div>
-    </div>
-  );
 }
 
 export function PublicProjectsClient({
@@ -88,27 +27,40 @@ export function PublicProjectsClient({
     error,
   } = usePublicProjects(username, currentPage, 20);
 
+  // Use shared profile context from layout
   const {
-    data: profile,
+    profile,
     isLoading: profileLoading,
     error: profileError,
-  } = usePublicProfile(username);
+  } = useProfileContext();
 
   const isOwnProfile = user?.username === username;
 
-  // Loading state with skeleton
-  if (isLoading || profileLoading) {
+  // Loading state with skeleton - only show loading for projects, not sidebar
+  if (isLoading) {
     return (
       <>
-        <TopLoadingBar isLoading={isLoading || profileLoading} />
+        <TopLoadingBar isLoading={isLoading} />
         <div className="min-h-screen bg-background">
           <ProfileTabs username={username} />
           <div className="p-4 sm:p-6">
             <div className="max-w-7xl mx-auto">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
-                <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0">
-                  <Skeleton className="h-64 w-full mb-4" />
-                </aside>
+                {/* Sidebar - show immediately if profile is loaded */}
+                {profile && (
+                  <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0">
+                    <PublicProfileSidebar
+                      profile={profile}
+                      showEditButton={isOwnProfile}
+                    />
+                  </aside>
+                )}
+                {/* Show skeleton only if profile is still loading */}
+                {profileLoading && !profile && (
+                  <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0">
+                    <Skeleton className="h-64 w-full mb-4" />
+                  </aside>
+                )}
                 <div className="flex-1 min-w-0">
                   <div className="mb-6">
                     <Skeleton className="h-6 w-32 mb-4" />

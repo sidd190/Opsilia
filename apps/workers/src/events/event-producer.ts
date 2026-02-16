@@ -1,10 +1,15 @@
+import { Injectable, Logger } from "@nestjs/common";
 import { redis } from "../config/redis";
-import { logger } from "../config/logger";
 import { DomainEvent, EventType } from "./event-types";
-import { randomUUID } from "crypto";
+import { generateDatabaseId } from "@repo/utils";
 
+/**
+ * Event producer service for domain events
+ * Migrated from singleton pattern to NestJS dependency injection
+ */
+@Injectable()
 export class EventProducer {
-  private static instance: EventProducer;
+  private readonly logger = new Logger(EventProducer.name);
   private readonly maxRetries = 3;
   private readonly retryDelay = 1000; // 1 second
 
@@ -24,24 +29,17 @@ export class EventProducer {
     return keys;
   }
 
-  static getInstance(): EventProducer {
-    if (!EventProducer.instance) {
-      EventProducer.instance = new EventProducer();
-    }
-    return EventProducer.instance;
-  }
-
   async publishEvent(
     event: Omit<DomainEvent, "id" | "timestamp" | "version">,
   ): Promise<void> {
     const fullEvent: DomainEvent = {
       ...event,
-      id: randomUUID(),
+      id: generateDatabaseId(),
       timestamp: new Date(),
       version: 1,
     };
 
-    logger.debug(
+    this.logger.debug(
       `Publishing event: ${fullEvent.type} for user ${fullEvent.userId}`,
     );
 
@@ -58,17 +56,17 @@ export class EventProducer {
       const successes = results.filter((r) => r.status === "fulfilled");
 
       if (failures.length > 0) {
-        logger.warn(
+        this.logger.warn(
           `Partial publish failure for event ${fullEvent.id}: ${failures.length}/4 channels failed, ${successes.length} succeeded`,
         );
 
         // Handle partial failures by retrying only failed channels
         await this.handlePartialFailure(fullEvent, failures);
       } else {
-        logger.debug(`Event published successfully: ${fullEvent.id}`);
+        this.logger.debug(`Event published successfully: ${fullEvent.id}`);
       }
     } catch (error: any) {
-      logger.error(`Failed to publish event ${fullEvent.id}:`, error);
+      this.logger.error(`Failed to publish event ${fullEvent.id}:`, error);
       await this.handlePublishError(fullEvent, error);
     }
   }
@@ -354,14 +352,14 @@ export class EventProducer {
 
         const failures = results.filter((r) => r.status === "rejected");
         if (failures.length > 0) {
-          logger.warn(
+          this.logger.warn(
             `Partial replay failure for event ${replayEvent.id}: ${failures.length}/4 channels failed`,
           );
         } else {
-          logger.debug(`Event replayed successfully: ${replayEvent.id}`);
+          this.logger.debug(`Event replayed successfully: ${replayEvent.id}`);
         }
       } catch (error: any) {
-        logger.error(`Failed to replay event ${replayEvent.id}:`, error);
+        this.logger.error(`Failed to replay event ${replayEvent.id}:`, error);
       }
     }
   }

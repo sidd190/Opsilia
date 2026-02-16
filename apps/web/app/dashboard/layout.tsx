@@ -3,10 +3,9 @@
 import { useAuth } from "@/contexts/auth-context";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Sidebar } from "@/components/dashboard/sidebar";
 import { Header } from "@/components/dashboard/header";
-import { SidebarProvider } from "@/contexts/sidebar-context";
 import { EmailVerificationBanner } from "@/components/auth/email-verification-banner";
+import { MobileBottomNav } from "@/components/dashboard/mobile-bottom-nav";
 
 export default function DashboardLayout({
   children,
@@ -35,17 +34,12 @@ export default function DashboardLayout({
   }
 
   return (
-    <SidebarProvider>
-      <div className="min-h-screen bg-background relative">
-        <div className="flex flex-col min-h-screen">
-          <Header />
-          {/* Email verification banner (only shows for unverified, non-dismissed users) */}
-          <EmailVerificationBanner />
-          <main className="flex-1 overflow-auto">{children}</main>
-        </div>
-
-        <Sidebar />
-      </div>
-    </SidebarProvider>
+    <div className="h-screen bg-background flex flex-col overflow-hidden">
+      <Header />
+      {/* Email verification banner (only shows for unverified, non-dismissed users) */}
+      <EmailVerificationBanner />
+      <main className="flex-1 overflow-auto pb-16 lg:pb-0">{children}</main>
+      <MobileBottomNav />
+    </div>
   );
 }

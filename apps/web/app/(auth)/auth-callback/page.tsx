@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, Suspense, useState } from "react";
+import { useEffect, Suspense, useState, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { authStorage } from "@/lib/utils/auth-storage";
@@ -24,8 +24,18 @@ function AuthCallbackContent() {
     newProvider: "google" | "github";
   } | null>(null);
 
+  // Prevent multiple executions with ref
+  const hasProcessed = useRef(false);
+
   useEffect(() => {
+    // Prevent duplicate processing in React Strict Mode
+    if (hasProcessed.current) {
+      return;
+    }
+
     const handleOAuthCallback = async () => {
+      hasProcessed.current = true;
+
       const accessToken = searchParams.get("accessToken");
       const refreshToken = searchParams.get("refreshToken");
       const user = searchParams.get("user");
