@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
-import { logger } from "../config/logger";
-
-const prisma = new PrismaClient();
+import { Injectable, Inject, Logger } from "@nestjs/common";
+import { PrismaService } from "../database/prisma.service";
 
 export interface PercentileFilters {
   language?: string;
@@ -19,7 +17,12 @@ export interface PercentileResults {
   totalDevelopers: number;
 }
 
+@Injectable()
 export class PercentileService {
+  private readonly logger = new Logger(PercentileService.name);
+
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
   /**
    * Calculate developer's percentile rankings across different dimensions
    */
@@ -29,7 +32,7 @@ export class PercentileService {
   ): Promise<PercentileResults> {
     try {
       // Get user's scores
-      const userProfile = await prisma.developerProfile.findUnique({
+      const userProfile = await this.prisma.developerProfile.findUnique({
         where: { userId },
         select: {
           combinedScore: true,
@@ -78,7 +81,7 @@ export class PercentileService {
       }
 
       // Get total count of developers matching filters
-      const totalDevelopers = await prisma.developerProfile.count({
+      const totalDevelopers = await this.prisma.developerProfile.count({
         where: whereClause,
       });
 
@@ -144,7 +147,7 @@ export class PercentileService {
         totalDevelopers,
       };
     } catch (error) {
-      logger.error(
+      this.logger.error(
         `Failed to calculate percentiles for user ${userId}:`,
         error,
       );
@@ -169,7 +172,7 @@ export class PercentileService {
     if (totalDevelopers === 0 || userScore === 0) return 0;
 
     // Count how many developers have a higher score
-    const betterCount = await prisma.developerProfile.count({
+    const betterCount = await this.prisma.developerProfile.count({
       where: {
         ...whereClause,
         [field]: { gt: userScore },
@@ -205,7 +208,7 @@ export class PercentileService {
     userSkills: string[],
   ): Promise<number> {
     // Count developers with this technology
-    const totalWithTech = await prisma.developerProfile.count({
+    const totalWithTech = await this.prisma.developerProfile.count({
       where: {
         skills: { has: technology },
       },
@@ -214,7 +217,7 @@ export class PercentileService {
     if (totalWithTech === 0) return 100;
 
     // Get average score for developers with this technology
-    const avgScore = await prisma.developerProfile.aggregate({
+    const avgScore = await this.prisma.developerProfile.aggregate({
       where: {
         skills: { has: technology },
       },
@@ -223,7 +226,7 @@ export class PercentileService {
       },
     });
 
-    const userProfile = await prisma.developerProfile.findUnique({
+    const userProfile = await this.prisma.developerProfile.findUnique({
       where: { userId },
       select: { combinedScore: true },
     });
@@ -253,7 +256,7 @@ export class PercentileService {
     technologies: string[];
   }> {
     try {
-      const profiles = await prisma.developerProfile.findMany({
+      const profiles = await this.prisma.developerProfile.findMany({
         select: {
           skills: true,
         },
@@ -300,7 +303,7 @@ export class PercentileService {
         technologies: availableTechnologies.slice(0, 50), // Limit to top 50
       };
     } catch (error) {
-      logger.error("Failed to get available filters:", error);
+      this.logger.error("Failed to get available filters:", error);
       return {
         languages: [],
         technologies: [],

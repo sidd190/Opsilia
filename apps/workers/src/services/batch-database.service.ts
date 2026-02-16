@@ -1,6 +1,6 @@
-import { PrismaClient } from "@prisma/client";
+import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
+import { PrismaClient } from "@repo/database";
 import { dbShardManager } from "../config/database-sharding";
-import { logger } from "../config/logger";
 
 interface BatchUserProfile {
   userId: string;
@@ -29,9 +29,14 @@ interface BatchActivity {
   retryCount?: number;
 }
 
-export class BatchDatabaseService {
+/**
+ * Batch database service for efficient bulk operations
+ * Migrated from singleton pattern to NestJS dependency injection
+ */
+@Injectable()
+export class BatchDatabaseService implements OnModuleDestroy {
+  private readonly logger = new Logger(BatchDatabaseService.name);
   private intervalId: NodeJS.Timeout | null = null;
-  private static instance: BatchDatabaseService;
   private profileBatch: BatchUserProfile[] = [];
   private activityBatch: BatchActivity[] = [];
   private batchSize = 50;
@@ -39,22 +44,19 @@ export class BatchDatabaseService {
   private lastFlush = Date.now();
   private maxRetries = 3;
 
-  private constructor() {
+  constructor() {
     this.startBatchProcessor();
   }
 
-  static getInstance(): BatchDatabaseService {
-    if (!BatchDatabaseService.instance) {
-      BatchDatabaseService.instance = new BatchDatabaseService();
-    }
-    return BatchDatabaseService.instance;
+  async onModuleDestroy() {
+    await this.shutdown();
   }
 
   private startBatchProcessor(): void {
     this.intervalId = setInterval(() => {
       if (Date.now() - this.lastFlush > this.flushInterval) {
         this.flushBatches().catch((error) => {
-          logger.error("Batch flush failed:", error);
+          this.logger.error("Batch flush failed:", error);
         });
       }
     }, 1000);
@@ -119,7 +121,7 @@ export class BatchDatabaseService {
 
     const batch = [...this.profileBatch];
 
-    logger.info(`Flushing ${batch.length} profile updates`);
+    this.logger.log(`Flushing ${batch.length} profile updates`);
 
     try {
       // Group by shard
@@ -141,9 +143,9 @@ export class BatchDatabaseService {
 
       await Promise.all(shardPromises);
       this.profileBatch = this.profileBatch.slice(batch.length);
-      logger.info(`Successfully flushed ${batch.length} profile updates`);
+      this.logger.log(`Successfully flushed ${batch.length} profile updates`);
     } catch (error) {
-      logger.error("Profile batch flush failed:", error);
+      this.logger.error("Profile batch flush failed:", error);
       const retriableItems = batch.filter(
         (item) => (item.retryCount || 0) < this.maxRetries,
       );
@@ -203,7 +205,7 @@ export class BatchDatabaseService {
     const batch = [...this.activityBatch];
     this.activityBatch = [];
 
-    logger.info(`Flushing ${batch.length} activities`);
+    this.logger.log(`Flushing ${batch.length} activities`);
 
     try {
       // Group by shard
@@ -224,9 +226,9 @@ export class BatchDatabaseService {
       );
 
       await Promise.all(shardPromises);
-      logger.info(`Successfully flushed ${batch.length} activities`);
+      this.logger.log(`Successfully flushed ${batch.length} activities`);
     } catch (error) {
-      logger.error("Activity batch flush failed:", error);
+      this.logger.error("Activity batch flush failed:", error);
       // Re-add failed items to batch for retry with retry limit
       const retriableItems = batch.filter(
         (item) => (item.retryCount || 0) < this.maxRetries,
@@ -294,5 +296,3 @@ export class BatchDatabaseService {
     };
   }
 }
-
-export const batchDbService = BatchDatabaseService.getInstance();

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { authStorage } from "@/lib/utils/auth-storage";
 import { HireabilityAnalysis } from "@/components/hireability/hireability-analysis";
 import { HireabilityRequirements } from "@/components/hireability/hireability-requirements";
+import { InlineSidebar } from "@/components/dashboard/sidebar";
 
 interface EligibilityCheck {
   isEligible: boolean;
@@ -379,169 +380,182 @@ export default function HireabilityPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-muted-foreground">Loading...</p>
+      <div className="hidden lg:grid lg:grid-cols-[265px_1fr] gap-0">
+        <InlineSidebar />
+        <main className="p-6 lg:p-8">
+          <div className="flex items-center justify-center min-h-[400px]">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+              <p className="text-muted-foreground">Loading...</p>
+            </div>
           </div>
-        </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-foreground mb-2">
-          Increase Your Hireability
-        </h1>
-        <p className="text-muted-foreground">
-          Get AI-powered insights on your technical profile and discover how to
-          improve your hiring potential.
-        </p>
-      </div>
-
-      {/* Analysis Status */}
-      {eligibility && (
-        <div className="mb-6 p-4 bg-muted/50 rounded-lg">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">
-                {eligibility.analysesRemaining} analysis remaining this month
-                out of {eligibility.monthlyLimit || 3}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Resets on{" "}
-                {new Date(eligibility.nextResetDate).toLocaleDateString()}
-              </p>
-            </div>
-            {eligibility.analysesRemaining > 0 && (
-              <div className="text-xs text-green-600 font-medium">
-                ✓ Available
-              </div>
-            )}
-            {eligibility.analysesRemaining === 0 && (
-              <div className="text-xs text-yellow-600 font-medium">
-                ⚠ Limit reached
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Requirements Check */}
-      <HireabilityRequirements eligibility={eligibility} projects={projects} />
-
-      {/* Analysis Buttons */}
-      <div className="mb-8 space-y-3">
-        <div className="flex items-center gap-3 flex-wrap">
-          <Button
-            onClick={triggerAnalysis}
-            disabled={
-              isAnalyzing ||
-              !eligibility?.isEligible ||
-              !projects?.hasProjects ||
-              (eligibility?.analysesRemaining !== undefined &&
-                eligibility.analysesRemaining <= 0)
-            }
-            size="lg"
-            className="min-w-[220px]"
-          >
-            {isAnalyzing ? (
-              <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                Analyzing...
-              </>
-            ) : (
-              "Start New Analysis"
-            )}
-          </Button>
-          <Button
-            onClick={async () => {
-              try {
-                const accessToken = authStorage.getAccessToken();
-                if (!accessToken) {
-                  toast.error("Not authenticated. Please log in again.");
-                  return;
-                }
-
-                const reportResponse = await fetch("/api/hireability/report", {
-                  headers: {
-                    Authorization: `Bearer ${accessToken}`,
-                  },
-                });
-
-                if (reportResponse.ok) {
-                  const reportData = await reportResponse.json();
-                  // Check if we have a valid analysis
-                  if (
-                    reportData &&
-                    reportData.analyzedAt &&
-                    reportData.hasAnalysis !== false
-                  ) {
-                    setAnalysisResult(reportData);
-                    toast.success("Previous analysis loaded!");
-                  } else {
-                    toast.info(
-                      "No previous analysis found. Please run a new analysis.",
-                    );
-                    setAnalysisResult(null);
-                  }
-                } else {
-                  throw new Error("Failed to load previous analysis");
-                }
-              } catch (error: any) {
-                console.error("Error loading previous analysis:", error);
-                toast.error(
-                  error.message || "Failed to load previous analysis",
-                );
-              }
-            }}
-            variant="outline"
-            size="lg"
-            className="min-w-[220px]"
-            disabled={isAnalyzing}
-          >
-            View Previous Analysis
-          </Button>
-        </div>
-        {isAnalyzing && (
-          <p className="text-sm text-muted-foreground">
-            Creating snapshot, calculating scores, and generating AI insights...
+    <div className="hidden lg:grid lg:grid-cols-[265px_1fr] gap-0">
+      <InlineSidebar />
+      <main className="p-6 lg:p-8 max-w-4xl">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-foreground mb-2">
+            Increase Your Hireability
+          </h1>
+          <p className="text-muted-foreground">
+            Get AI-powered insights on your technical profile and discover how
+            to improve your hiring potential.
           </p>
-        )}
-      </div>
-
-      {/* Analysis Results */}
-      {analysisResult && analysisResult.overallScore !== undefined && (
-        <div className="mt-8">
-          <HireabilityAnalysis analysis={analysisResult} />
         </div>
-      )}
 
-      {/* Loading State */}
-      {isAnalyzing && (
-        <Card className="mt-8">
-          <CardContent className="py-12">
-            <div className="flex flex-col items-center justify-center space-y-4">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-              <div className="text-center">
-                <p className="text-lg font-medium text-foreground">
-                  Analyzing Your Profile
+        {/* Analysis Status */}
+        {eligibility && (
+          <div className="mb-6 p-4 bg-muted/50 rounded-lg">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium">
+                  {eligibility.analysesRemaining} analysis remaining this month
+                  out of {eligibility.monthlyLimit || 3}
                 </p>
-                <p className="text-sm text-muted-foreground mt-2">
-                  Creating snapshot, calculating scores, and generating AI
-                  insights...
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  This may take 30-60 seconds
+                <p className="text-xs text-muted-foreground">
+                  Resets on{" "}
+                  {new Date(eligibility.nextResetDate).toLocaleDateString()}
                 </p>
               </div>
+              {eligibility.analysesRemaining > 0 && (
+                <div className="text-xs text-green-600 font-medium">
+                  ✓ Available
+                </div>
+              )}
+              {eligibility.analysesRemaining === 0 && (
+                <div className="text-xs text-yellow-600 font-medium">
+                  ⚠ Limit reached
+                </div>
+              )}
             </div>
-          </CardContent>
-        </Card>
-      )}
+          </div>
+        )}
+
+        {/* Requirements Check */}
+        <HireabilityRequirements
+          eligibility={eligibility}
+          projects={projects}
+        />
+
+        {/* Analysis Buttons */}
+        <div className="mb-8 space-y-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <Button
+              onClick={triggerAnalysis}
+              disabled={
+                isAnalyzing ||
+                !eligibility?.isEligible ||
+                !projects?.hasProjects ||
+                (eligibility?.analysesRemaining !== undefined &&
+                  eligibility.analysesRemaining <= 0)
+              }
+              size="lg"
+              className="min-w-[220px]"
+            >
+              {isAnalyzing ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Analyzing...
+                </>
+              ) : (
+                "Start New Analysis"
+              )}
+            </Button>
+            <Button
+              onClick={async () => {
+                try {
+                  const accessToken = authStorage.getAccessToken();
+                  if (!accessToken) {
+                    toast.error("Not authenticated. Please log in again.");
+                    return;
+                  }
+
+                  const reportResponse = await fetch(
+                    "/api/hireability/report",
+                    {
+                      headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                      },
+                    },
+                  );
+
+                  if (reportResponse.ok) {
+                    const reportData = await reportResponse.json();
+                    // Check if we have a valid analysis
+                    if (
+                      reportData &&
+                      reportData.analyzedAt &&
+                      reportData.hasAnalysis !== false
+                    ) {
+                      setAnalysisResult(reportData);
+                      toast.success("Previous analysis loaded!");
+                    } else {
+                      toast.info(
+                        "No previous analysis found. Please run a new analysis.",
+                      );
+                      setAnalysisResult(null);
+                    }
+                  } else {
+                    throw new Error("Failed to load previous analysis");
+                  }
+                } catch (error: any) {
+                  console.error("Error loading previous analysis:", error);
+                  toast.error(
+                    error.message || "Failed to load previous analysis",
+                  );
+                }
+              }}
+              variant="outline"
+              size="lg"
+              className="min-w-[220px]"
+              disabled={isAnalyzing}
+            >
+              View Previous Analysis
+            </Button>
+          </div>
+          {isAnalyzing && (
+            <p className="text-sm text-muted-foreground">
+              Creating snapshot, calculating scores, and generating AI
+              insights...
+            </p>
+          )}
+        </div>
+
+        {/* Analysis Results */}
+        {analysisResult && analysisResult.overallScore !== undefined && (
+          <div className="mt-8">
+            <HireabilityAnalysis analysis={analysisResult} />
+          </div>
+        )}
+
+        {/* Loading State */}
+        {isAnalyzing && (
+          <Card className="mt-8">
+            <CardContent className="py-12">
+              <div className="flex flex-col items-center justify-center space-y-4">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+                <div className="text-center">
+                  <p className="text-lg font-medium text-foreground">
+                    Analyzing Your Profile
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-2">
+                    Creating snapshot, calculating scores, and generating AI
+                    insights...
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    This may take 30-60 seconds
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </main>
     </div>
   );
 }

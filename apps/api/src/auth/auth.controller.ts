@@ -45,7 +45,7 @@ import { MergeRequiredException } from "./exceptions/merge-required.exception";
 import { AuditService } from "../common/services/audit.service";
 import { MergeRateLimitGuard } from "./guards/merge-rate-limit.guard";
 import { EmailVerificationRateLimitGuard } from "./guards/email-verification-rate-limit.guard";
-import { MergeAction } from "@prisma/client";
+import { MergeAction } from "@repo/database";
 import { AccountMergeService } from "./services/account-merge.service";
 import { MergeTokenService } from "./services/merge-token.service";
 import { PrismaService } from "../database/prisma.service";
@@ -265,6 +265,7 @@ export class AuthController {
   @Get("me")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
+  @Throttle({ default: { limit: 100, ttl: 60000 } }) // 100 requests per minute - generous for this endpoint
   @ApiOperation({ summary: "Get current user" })
   @ApiResponse({ status: 200, description: "Current user data" })
   @ApiResponse({ status: 401, description: "Unauthorized" })

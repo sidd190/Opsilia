@@ -1,10 +1,10 @@
 generator client {
   provider = "prisma-client-js"
+  output   = "../src/generated/client"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum UserRole {
@@ -56,7 +56,7 @@ enum UsernameSource {
 }
 
 model User {
-  id       String   @id @default(cuid())
+  id       String   @id @default(dbgenerated("uuid_generate_v7()"))
   email    String   @unique
   password String? // Null for OAuth users
   role     UserRole
@@ -117,6 +117,10 @@ model User {
   sentMessages     Message[] @relation("SentMessages")
   receivedMessages Message[] @relation("ReceivedMessages")
 
+  // Opsilia Project Feed
+  opsiliaProjectFeedProjects OpsiliaProjectFeedProject[] @relation("OpsiliaProjectFeedProjects")
+  opsiliaProjectFeedUpvotes  OpsiliaProjectFeedUpvote[]  @relation("OpsiliaProjectFeedUpvotes")
+
   // Audit Logging
   accountMergeLogs AccountMergeAuditLog[] @relation("AccountMergeLogs")
 
@@ -133,10 +137,15 @@ model User {
   @@index([leetcodeUsername])
   @@index([role])
   @@index([username])
+  @@index([githubUsername]) // For GitHub sync queries
+  @@index([emailVerified]) // For filtering verified users
+  @@index([isActive]) // For filtering active users
+  @@index([createdAt(sort: Desc)]) // For ordering by registration date
+  @@index([lastLoginAt(sort: Desc)]) // For finding inactive users
 }
 
 model DeveloperProfile {
-  id     String @id @default(cuid())
+  id     String @id @default(dbgenerated("uuid_generate_v7()"))
   userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -167,6 +176,10 @@ model DeveloperProfile {
   githubScore      Int       @default(0) // Calculated score for leaderboard
   githubAnalyzedAt DateTime? // Last GitHub analysis
   githubDataSource String    @default("none") // "oauth", "api", "none"
+  
+  // GitHub Contribution Calendar (for heatmap)
+  githubContributions Json? // { year, totalContributions, data: [{ date, count, level }], streaks: { current, longest } }
+  githubContributionsLastSynced DateTime? // When contribution calendar was last fetched
 
   // LeetCode Integration
   leetcodeUsername   String?
@@ -179,6 +192,11 @@ model DeveloperProfile {
   leaderboardRank Int? // Overall rank
   githubRank      Int? // GitHub-only rank
   leetcodeRank    Int? // LeetCode-only rank
+  
+  // Leaderboard Percentiles (pre-calculated by worker)
+  leaderboardPercentile Int? // Overall percentile (0-100)
+  githubPercentile      Int? // GitHub-only percentile (0-100)
+  leetcodePercentile    Int? // LeetCode-only percentile (0-100)
 
   // Portfolio
   resume       String? // S3 URL
@@ -207,17 +225,24 @@ model DeveloperProfile {
 
   @@index([hireabilityScore])
   @@index([combinedScore])
-  @@index([githubScore])
-  @@index([leetcodeScore])
+  @@index([githubScore], map: "DeveloperProfile_githubScore_asc_idx")
+  @@index([leetcodeScore], map: "DeveloperProfile_leetcodeScore_asc_idx")
   @@index([leaderboardRank])
   @@index([isPremium])
-  @@index([combinedScore, userId])
+  @@index([combinedScore, userId], map: "DeveloperProfile_combinedScore_userId_asc_idx")
   @@index([lastAnalyzedAt])
   @@index([createdAt])
+  @@index([combinedScore(sort: Desc), userId], map: "DeveloperProfile_combinedScore_userId_desc_idx") // Optimized for leaderboard queries with DESC order
+  @@index([githubScore(sort: Desc)], map: "DeveloperProfile_githubScore_desc_idx") // For GitHub-only leaderboard
+  @@index([leetcodeScore(sort: Desc)], map: "DeveloperProfile_leetcodeScore_desc_idx") // For LeetCode-only leaderboard
+  @@index([jobSeekingStatus]) // For filtering job seekers
+  @@index([skills]) // For skill-based searches (GIN index in PostgreSQL)
+  @@index([githubAnalyzedAt]) // For finding stale GitHub data
+  @@index([leetcodeAnalyzedAt]) // For finding stale LeetCode data
 }
 
 model EmployerProfile {
-  id     String @id @default(cuid())
+  id     String @id @default(dbgenerated("uuid_generate_v7()"))
   userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -238,11 +263,14 @@ model EmployerProfile {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([companyId])
   @@index([isPaid])
+  @@index([subscriptionTier]) // For filtering by subscription level
+  @@index([subscriptionUntil]) // For finding expired subscriptions
 }
 
 model Company {
-  id          String  @id @default(cuid())
+  id          String  @id @default(dbgenerated("uuid_generate_v7()"))
   name        String
   slug        String  @unique
   description String?
@@ -262,10 +290,13 @@ model Company {
   updatedAt  DateTime @updatedAt
 
   @@index([slug])
+  @@index([name]) // For company name searches
+  @@index([isVerified]) // For filtering verified companies
+  @@index([industry]) // For industry-based filtering
 }
 
 model Project {
-  id     String @id @default(cuid())
+  id     String @id @default(dbgenerated("uuid_generate_v7()"))
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -315,10 +346,14 @@ model Project {
   @@index([sourceType])
   @@index([userId, status]) // Composite index for filtering by user and status
   @@index([createdAt(sort: Desc)]) // Index for ordering by creation date
+  @@index([status]) // For filtering by status
+  @@index([stars(sort: Desc)]) // For ordering by popularity
+  @@index([complexityScore]) // For filtering by complexity
+  @@index([qualityScore]) // For filtering by quality
 }
 
 model Job {
-  id        String  @id @default(cuid())
+  id        String  @id @default(dbgenerated("uuid_generate_v7()"))
   companyId String
   company   Company @relation(fields: [companyId], references: [id])
 
@@ -364,12 +399,17 @@ model Job {
   @@index([status])
   @@index([publishedAt])
   @@index([minHireabilityScore])
+  @@index([status, publishedAt]) // Composite for active jobs
+  @@index([remote]) // For filtering remote jobs
+  @@index([type]) // For filtering by job type
+  @@index([experience]) // For filtering by experience level
+  @@index([expiresAt]) // For finding expired jobs
 }
 
 // Social Features
 
 model Friendship {
-  id         String           @id @default(cuid())
+  id         String           @id @default(dbgenerated("uuid_generate_v7()"))
   senderId   String
   sender     User             @relation("FriendRequestSender", fields: [senderId], references: [id], onDelete: Cascade)
   receiverId String
@@ -383,10 +423,12 @@ model Friendship {
   @@index([senderId])
   @@index([receiverId])
   @@index([status])
+  @@index([senderId, status]) // Composite for user's sent requests by status
+  @@index([receiverId, status]) // Composite for user's received requests by status
 }
 
 model Activity {
-  id     String       @id @default(cuid())
+  id     String       @id @default(dbgenerated("uuid_generate_v7()"))
   userId String
   user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   type   ActivityType
@@ -401,11 +443,13 @@ model Activity {
   @@index([userId])
   @@index([type])
   @@index([activityDate])
+  @@index([userId, activityDate(sort: Desc)]) // Composite for user's activity timeline
+  @@index([userId, type]) // Composite for filtering user's activities by type
 }
 
 // Detailed Activity Tracking for Dashboard
 model UserActivity {
-  id          String   @id @default(cuid())
+  id          String   @id @default(dbgenerated("uuid_generate_v7()"))
   userId      String
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   platform    String // 'github' | 'leetcode'
@@ -437,16 +481,20 @@ model UserActivity {
   @@index([type])
   @@index([category])
   @@index([timestamp])
-  @@index([userId, timestamp])
+  @@index([userId, timestamp], map: "UserActivity_userId_timestamp_asc_idx")
   @@index([userId, platform])
   @@index([platform, timestamp])
   @@index([userId, category])
+  @@index([userId, timestamp(sort: Desc)], map: "UserActivity_userId_timestamp_desc_idx") // Optimized for user activity timeline
+  @@index([userId, platform, timestamp(sort: Desc)]) // Composite for platform-specific timeline
+  @@index([difficulty]) // For filtering by difficulty
+  @@index([externalId]) // For deduplication lookups
 }
 
 // Recruiter Features
 
 model DeveloperLike {
-  id          String          @id @default(cuid())
+  id          String          @id @default(dbgenerated("uuid_generate_v7()"))
   recruiterId String
   recruiter   EmployerProfile @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
   developerId String
@@ -457,10 +505,11 @@ model DeveloperLike {
   @@unique([recruiterId, developerId])
   @@index([recruiterId])
   @@index([developerId])
+  @@index([createdAt(sort: Desc)]) // For ordering by like date
 }
 
 model DeveloperBookmark {
-  id          String          @id @default(cuid())
+  id          String          @id @default(dbgenerated("uuid_generate_v7()"))
   recruiterId String
   recruiter   EmployerProfile @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
   developerId String
@@ -474,10 +523,12 @@ model DeveloperBookmark {
   @@unique([recruiterId, developerId])
   @@index([recruiterId])
   @@index([developerId])
+  @@index([createdAt(sort: Desc)]) // For ordering by bookmark date
+  @@index([updatedAt(sort: Desc)]) // For finding recently updated bookmarks
 }
 
 model Message {
-  id         String @id @default(cuid())
+  id         String @id @default(dbgenerated("uuid_generate_v7()"))
   senderId   String
   sender     User   @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   receiverId String
@@ -497,6 +548,10 @@ model Message {
   @@index([receiverId])
   @@index([isRead])
   @@index([createdAt])
+  @@index([receiverId, isRead]) // Composite for unread messages
+  @@index([senderId, createdAt(sort: Desc)]) // Composite for sent messages timeline
+  @@index([receiverId, createdAt(sort: Desc)]) // Composite for received messages timeline
+  @@index([jobId]) // For job-related messages
 }
 
 // Audit Logging for Account Merging
@@ -508,7 +563,7 @@ enum MergeAction {
 }
 
 model AccountMergeAuditLog {
-  id                String @id @default(cuid())
+  id                String @id @default(dbgenerated("uuid_generate_v7()"))
   existingAccountId String
   existingAccount   User   @relation("AccountMergeLogs", fields: [existingAccountId], references: [id], onDelete: Cascade)
 
@@ -539,4 +594,82 @@ model AccountMergeAuditLog {
   @@index([newProvider])
   @@index([createdAt])
   @@index([ipAddress])
+  @@index([existingAccountId, createdAt(sort: Desc)]) // Composite for user's merge history
+  @@index([action, createdAt(sort: Desc)]) // Composite for filtering by action type
+}
+
+// Opsilia Project Feed (Weekly Showdown)
+
+model OpsiliaProjectFeedProject {
+  id          String   @id @default(dbgenerated("uuid_generate_v7()"))
+  slug        String   // URL-friendly slug (unique per user)
+  userId      String
+  user        User     @relation("OpsiliaProjectFeedProjects", fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Project Info
+  title       String
+  tagline     String?
+  description String   @db.Text
+  categories  String[] @default([]) // Up to 3 categories
+  techStack   String[] @default([]) // Up to 10 technologies
+  
+  // Links
+  websiteUrl  String?
+  githubUrl   String?
+  
+  // Media
+  logoUrl     String   // S3 URL for project logo
+  imageUrls   String[] @default([]) // S3 URLs for screenshots (up to 5)
+  
+  // Week Assignment
+  weekYear    Int      // e.g., 2026
+  weekNumber  Int      // 1-52
+  
+  // Voting & Ranking
+  upvotesCount Int     @default(0) // Cached count from upvotes relation
+  weeklyRank   Int?    // Rank within the week (1 = top)
+  votingEndsAt DateTime // End of week timestamp
+  
+  // Relations
+  upvotes     OpsiliaProjectFeedUpvote[]
+  
+  // Metadata
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@unique([userId, slug]) // Slug is unique per user
+  @@index([slug])
+  @@index([userId])
+  @@index([userId, slug]) // Fast lookup for user's project by slug
+  @@index([weekYear, weekNumber])
+  @@index([weekYear, weekNumber, upvotesCount(sort: Desc)]) // For leaderboard queries
+  @@index([weekYear, weekNumber, weeklyRank])
+  @@index([votingEndsAt])
+  @@index([userId, weekYear, weekNumber]) // Composite for user's weekly projects
+  @@index([upvotesCount(sort: Desc)]) // For global trending
+  @@index([createdAt(sort: Desc)]) // For recent projects
+  @@index([categories]) // For category-based filtering (GIN index in PostgreSQL)
+  @@index([techStack]) // For tech stack filtering (GIN index in PostgreSQL)
+}
+
+model OpsiliaProjectFeedUpvote {
+  id         String                    @id @default(dbgenerated("uuid_generate_v7()"))
+  userId     String
+  user       User                      @relation("OpsiliaProjectFeedUpvotes", fields: [userId], references: [id], onDelete: Cascade)
+  projectId  String
+  project    OpsiliaProjectFeedProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  // Week tracking (denormalized for faster queries)
+  weekYear   Int
+  weekNumber Int
+  
+  createdAt  DateTime @default(now())
+  
+  @@unique([userId, projectId]) // Prevents duplicate votes
+  @@index([projectId])
+  @@index([userId])
+  @@index([weekYear, weekNumber])
+  @@index([projectId, userId]) // Phase 2.1: Composite index for faster vote lookups
+  @@index([userId, weekYear, weekNumber]) // Composite for user's weekly votes
+  @@index([createdAt(sort: Desc)]) // For recent votes
 }

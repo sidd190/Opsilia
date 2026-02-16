@@ -1,6 +1,6 @@
-import { redis, CACHE_TTL } from "../config/redis";
-import { logger } from "../config/logger";
-import { prisma } from "@repo/database";
+import { Injectable, Inject, Logger } from "@nestjs/common";
+import { PrismaService } from "../database/prisma.service";
+import { RedisService } from "@repo/redis";
 
 export interface DetailedActivity {
   id: string;
@@ -16,7 +16,7 @@ export interface DetailedActivity {
   category: string;
   difficulty?: "easy" | "medium" | "hard";
   tags: string[];
-  externalId?: string; // Platform-specific ID for deduplication
+  externalId?: string;
 }
 
 export interface ActivitySummary {
@@ -38,9 +38,18 @@ export interface ActivitySummary {
   };
 }
 
+@Injectable()
 export class ActivityTrackerService {
+  private readonly logger = new Logger(ActivityTrackerService.name);
   private readonly ACTIVITY_CACHE_KEY = "activity:detailed";
   private readonly SUMMARY_CACHE_KEY = "activity:summary";
+  private readonly CACHE_TTL_ACTIVITY_SUMMARY = 300; // 5 minutes
+  private readonly CACHE_TTL_RECENT_ACTIVITIES = 600; // 10 minutes
+
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(RedisService) private readonly redis: RedisService,
+  ) {}
 
   async trackActivity(activity: Omit<DetailedActivity, "id">): Promise<void> {
     try {
@@ -63,11 +72,11 @@ export class ActivityTrackerService {
       // Invalidate summary cache
       await this.invalidateSummaryCache(activity.userId);
 
-      logger.debug(
+      this.logger.debug(
         `Activity tracked: ${activity.type} for user ${activity.userId}`,
       );
     } catch (error: any) {
-      logger.error(
+      this.logger.error(
         `Failed to track activity for user ${activity.userId}:`,
         error,
       );
@@ -81,28 +90,28 @@ export class ActivityTrackerService {
     const cacheKey = `${this.SUMMARY_CACHE_KEY}:${userId}`;
 
     if (useCache) {
-      const cached = await redis.get(cacheKey);
+      const cached = await this.redis.get(cacheKey);
       if (cached) {
-        logger.debug(`Cache hit for activity summary: ${userId}`);
+        this.logger.debug(`Cache hit for activity summary: ${userId}`);
         return JSON.parse(cached);
       }
     }
 
-    logger.info(`Generating detailed activity summary for user: ${userId}`);
+    this.logger.log(`Generating detailed activity summary for user: ${userId}`);
 
     try {
       const summary = await this.generateActivitySummary(userId);
 
       // Cache the summary
-      await redis.setex(
+      await this.redis.setex(
         cacheKey,
-        CACHE_TTL.ACTIVITY_SUMMARY,
+        this.CACHE_TTL_ACTIVITY_SUMMARY,
         JSON.stringify(summary),
       );
 
       return summary;
     } catch (error: any) {
-      logger.error(
+      this.logger.error(
         `Failed to generate activity summary for user ${userId}:`,
         error,
       );
@@ -118,7 +127,7 @@ export class ActivityTrackerService {
 
     try {
       // Try cache first
-      const cached = await redis.lrange(cacheKey, 0, limit - 1);
+      const cached = await this.redis.lrange(cacheKey, 0, limit - 1);
       if (cached.length > 0) {
         return cached.map((item) => JSON.parse(item));
       }
@@ -126,7 +135,7 @@ export class ActivityTrackerService {
       // Fallback to database
       return await this.getActivitiesFromDatabase(userId, limit);
     } catch (error: any) {
-      logger.error(
+      this.logger.error(
         `Failed to get recent activities for user ${userId}:`,
         error,
       );
@@ -140,7 +149,7 @@ export class ActivityTrackerService {
     endDate: Date,
   ): Promise<DetailedActivity[]> {
     try {
-      const activities = await prisma.userActivity.findMany({
+      const activities = await this.prisma.userActivity.findMany({
         where: {
           userId,
           timestamp: {
@@ -156,7 +165,7 @@ export class ActivityTrackerService {
 
       return activities.map(this.mapDatabaseActivityToDetailed);
     } catch (error: any) {
-      logger.error(
+      this.logger.error(
         `Failed to get activities by date range for user ${userId}:`,
         error,
       );
@@ -185,28 +194,19 @@ export class ActivityTrackerService {
         monthlyStats: this.generateMonthlyStats(activities),
       };
     } catch (error: any) {
-      logger.error(`Failed to get activity stats for user ${userId}:`, error);
+      this.logger.error(
+        `Failed to get activity stats for user ${userId}:`,
+        error,
+      );
       return { dailyStats: [], weeklyStats: [], monthlyStats: [] };
     }
   }
 
-  /**
-   * Save activity to database with deduplication handling.
-   *
-   * DEDUPLICATION STRATEGY:
-   * - Activities WITH externalId: Database-level protection via partial unique index
-   *   (see migration: 20251229234015_fix_useractivity_unique_constraint)
-   * - Activities WITHOUT externalId: Currently relies on P2002 error handling
-   *   TODO: Add explicit deduplication check before insert for NULL externalId records
-   *   See USERACTIVITY_DEDUPLICATION_GUIDE.md for recommended implementation
-   *
-   * @param activity - Activity to save
-   */
   private async saveActivityToDatabase(
     activity: DetailedActivity,
   ): Promise<void> {
     try {
-      await prisma.userActivity.create({
+      await this.prisma.userActivity.create({
         data: {
           id: activity.id,
           userId: activity.userId,
@@ -226,13 +226,11 @@ export class ActivityTrackerService {
       });
     } catch (error: any) {
       // Handle duplicate key errors gracefully
-      // Note: P2002 only catches duplicates for records WITH externalId (partial unique index)
-      // Records WITHOUT externalId can still be duplicated - see TODO above
       if (error.code === "P2002") {
-        logger.warn(`Duplicate activity ID ${activity.id}, skipping save`);
+        this.logger.warn(`Duplicate activity ID ${activity.id}, skipping save`);
         return;
       }
-      logger.error(`Failed to save activity to database:`, error);
+      this.logger.error(`Failed to save activity to database:`, error);
       throw error;
     }
   }
@@ -242,15 +240,15 @@ export class ActivityTrackerService {
 
     try {
       // Add to the beginning of the list
-      await redis.lpush(cacheKey, JSON.stringify(activity));
+      await this.redis.lpush(cacheKey, JSON.stringify(activity));
 
       // Keep only the most recent 100 activities
-      await redis.ltrim(cacheKey, 0, 99);
+      await this.redis.getClient().ltrim(cacheKey, 0, 99);
 
       // Set expiration
-      await redis.expire(cacheKey, CACHE_TTL.RECENT_ACTIVITIES);
+      await this.redis.expire(cacheKey, this.CACHE_TTL_RECENT_ACTIVITIES);
     } catch (error: any) {
-      logger.warn(
+      this.logger.warn(
         `Failed to cache recent activity for user ${activity.userId}:`,
         error,
       );
@@ -259,7 +257,7 @@ export class ActivityTrackerService {
 
   private async invalidateSummaryCache(userId: string): Promise<void> {
     const cacheKey = `${this.SUMMARY_CACHE_KEY}:${userId}`;
-    await redis.del(cacheKey);
+    await this.redis.del(cacheKey);
   }
 
   private async generateActivitySummary(
@@ -282,28 +280,28 @@ export class ActivityTrackerService {
       last30DayActivities,
     ] = await Promise.all([
       // Total activity count
-      prisma.userActivity.count({ where: { userId } }),
+      this.prisma.userActivity.count({ where: { userId } }),
 
       // Time-based counts using database aggregation
-      prisma.userActivity.count({
+      this.prisma.userActivity.count({
         where: { userId, timestamp: { gte: oneDayAgo } },
       }),
-      prisma.userActivity.count({
+      this.prisma.userActivity.count({
         where: { userId, timestamp: { gte: oneWeekAgo } },
       }),
-      prisma.userActivity.count({
+      this.prisma.userActivity.count({
         where: { userId, timestamp: { gte: oneMonthAgo } },
       }),
 
       // Platform distribution using groupBy
-      prisma.userActivity.groupBy({
+      this.prisma.userActivity.groupBy({
         by: ["platform"],
         where: { userId },
         _count: { platform: true },
       }),
 
       // Category distribution using groupBy
-      prisma.userActivity.groupBy({
+      this.prisma.userActivity.groupBy({
         by: ["category"],
         where: { userId },
         _count: { category: true },
@@ -315,7 +313,7 @@ export class ActivityTrackerService {
       this.getActivitiesFromDatabase(userId, 20),
 
       // Last 30 days activities for streak calculation (only dates needed)
-      prisma.userActivity.findMany({
+      this.prisma.userActivity.findMany({
         where: { userId, timestamp: { gte: oneMonthAgo } },
         select: { timestamp: true },
         orderBy: { timestamp: "desc" },
@@ -360,7 +358,7 @@ export class ActivityTrackerService {
     limit: number,
   ): Promise<DetailedActivity[]> {
     try {
-      const activities = await prisma.userActivity.findMany({
+      const activities = await this.prisma.userActivity.findMany({
         where: { userId },
         orderBy: { timestamp: "desc" },
         take: limit,
@@ -368,7 +366,7 @@ export class ActivityTrackerService {
 
       return activities.map(this.mapDatabaseActivityToDetailed);
     } catch (error: any) {
-      logger.error(
+      this.logger.error(
         `Failed to get activities from database for user ${userId}:`,
         error,
       );

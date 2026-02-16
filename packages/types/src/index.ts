@@ -23,6 +23,9 @@ export interface User {
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
+  // Relations
+  developerProfile?: DeveloperProfile;
+  employerProfile?: EmployerProfile;
 }
 
 export interface DeveloperProfile {
@@ -35,6 +38,21 @@ export interface DeveloperProfile {
   expectedSalary?: number;
   resume?: string;
   portfolioUrl?: string;
+  // Scores
+  combinedScore?: number;
+  githubScore?: number;
+  leetcodeScore?: number;
+  hireabilityScore?: number;
+  // Ranks (pre-calculated by worker)
+  leaderboardRank?: number;
+  githubRank?: number;
+  leetcodeRank?: number;
+  // Percentiles (pre-calculated by worker)
+  leaderboardPercentile?: number;
+  githubPercentile?: number;
+  leetcodePercentile?: number;
+  // GitHub contributions (for heatmap)
+  githubContributions?: any;
 }
 
 export interface EmployerProfile {

@@ -77,17 +77,6 @@ export interface CreateProjectRequest {
   videoUrl?: string;
 }
 
-export interface UpdateProjectRequest {
-  name?: string;
-  description?: string;
-  url?: string;
-  repoUrl?: string;
-  demoUrl?: string;
-  languages?: string[];
-  technologies?: string[];
-  status?: "ACTIVE" | "COMPLETED" | "ARCHIVED";
-}
-
 export interface ImportGitHubProjectRequest {
   repositoryId: number;
   repositoryName: string;
@@ -117,14 +106,6 @@ export const projectsApi = {
 
   async createProject(data: CreateProjectRequest): Promise<Project> {
     const response = await apiClient.post<Project>("/projects", data);
-    return response.data;
-  },
-
-  async updateProject(
-    id: string,
-    data: UpdateProjectRequest,
-  ): Promise<Project> {
-    const response = await apiClient.put<Project>(`/projects/${id}`, data);
     return response.data;
   },
 

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { RedisService } from "../../redis/redis.service";
-import { randomUUID } from "crypto";
+import { generateToken } from "@repo/utils";
 import {
   SESSION_TTL_SECONDS,
   REDIS_KEYS,
@@ -83,7 +83,7 @@ export class SessionService {
   }
 
   generateTokenId(): string {
-    return randomUUID();
+    return generateToken();
   }
 
   private getSessionKey(userId: string, tokenId: string): string {

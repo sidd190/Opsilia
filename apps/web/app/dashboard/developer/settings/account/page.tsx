@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
-import { useSyncStatus } from "@/hooks/use-sync-status";
 import { Button, useToast, Input, Label } from "@repo/ui";
 import { CheckCircledIcon, CrossCircledIcon } from "@radix-ui/react-icons";
 import Link from "next/link";
@@ -11,17 +10,17 @@ import { LeetCodeConnection } from "@/components/settings/leetcode-connection";
 
 export default function AccountSettingsPage() {
   const { user, refreshUser } = useAuth();
-  const { syncStatus } = useSyncStatus();
   const { toast } = useToast();
   const [customUsername, setCustomUsername] = useState("");
   const [isSettingUsername, setIsSettingUsername] = useState(false);
 
   // Derive username status from user object (no API call needed - username is immutable)
+  // Username is stored permanently in localStorage, so it's always available
   const username = user?.username || null;
   const canSet = !username; // Can set if no username exists
   const isImmutable = !!username; // Immutable if username exists
 
-  if (!user || !syncStatus) {
+  if (!user) {
     return (
       <div className="space-y-6 w-full">
         <header className="pb-3 border-b border-border">
@@ -39,6 +38,15 @@ export default function AccountSettingsPage() {
       </div>
     );
   }
+
+  // Create minimal sync status for LeetCodeConnection component
+  // This avoids expensive polling - we only need connection status from user object
+  const minimalSyncStatus = {
+    leetcode: {
+      connected: !!user.leetcodeUsername,
+      tier: "essential" as const, // Default tier, can be enhanced later if needed
+    },
+  };
 
   return (
     <>
@@ -305,7 +313,7 @@ export default function AccountSettingsPage() {
         <div className="space-y-4 pt-6 border-t border-border">
           <LeetCodeConnection
             user={user}
-            syncStatus={syncStatus}
+            syncStatus={minimalSyncStatus}
             onUpdate={refreshUser}
           />
         </div>

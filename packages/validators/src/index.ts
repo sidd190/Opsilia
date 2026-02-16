@@ -90,7 +90,7 @@ export const updateProjectSchema = createProjectSchema.partial();
 
 // Application Validators
 export const createApplicationSchema = z.object({
-  jobId: z.string().cuid(),
+  jobId: z.string().uuid("Job ID must be a valid UUID"),
   coverLetter: z.string().max(2000).optional(),
   resume: z.string().url().optional(),
 });

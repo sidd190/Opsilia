@@ -2,7 +2,6 @@ import {
   Controller,
   Get,
   Post,
-  Put,
   Delete,
   Body,
   Param,
@@ -25,8 +24,6 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { Public } from "../auth/decorators/public.decorator";
 import { ProjectsService } from "./projects.service";
 import {
-  CreateProjectDto,
-  UpdateProjectDto,
   ProjectResponseDto,
   ImportGitHubProjectDto,
   BulkImportGitHubProjectsDto,
@@ -34,27 +31,12 @@ import {
   ProjectUsernameParamDto,
   ProjectIdParamDto,
 } from "./dto";
-import { ProjectStatus } from "@prisma/client";
+import { ProjectStatus } from "@repo/database";
 
 @ApiTags("projects")
 @Controller("projects")
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
-
-  @Post()
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: "Create a new project" })
-  @ApiResponse({
-    status: 201,
-    description: "Project created successfully",
-    type: ProjectResponseDto,
-  })
-  @ApiResponse({ status: 400, description: "Invalid input" })
-  @ApiResponse({ status: 401, description: "Unauthorized" })
-  async create(@Request() req, @Body() dto: CreateProjectDto) {
-    return this.projectsService.create(req.user.id, dto);
-  }
 
   @Get()
   @Public()
@@ -153,29 +135,6 @@ export class ProjectsController {
   @ApiResponse({ status: 404, description: "Project not found" })
   async findOne(@Param() params: ProjectIdParamDto) {
     return this.projectsService.findOne(params.id);
-  }
-
-  @Put(":id")
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: "Update a project" })
-  @ApiResponse({
-    status: 200,
-    description: "Project updated successfully",
-    type: ProjectResponseDto,
-  })
-  @ApiResponse({
-    status: 400,
-    description: "Invalid project ID format or input",
-  })
-  @ApiResponse({ status: 403, description: "Forbidden - not project owner" })
-  @ApiResponse({ status: 404, description: "Project not found" })
-  async update(
-    @Request() req,
-    @Param() params: ProjectIdParamDto,
-    @Body() dto: UpdateProjectDto,
-  ) {
-    return this.projectsService.update(req.user.id, params.id, dto);
   }
 
   @Delete(":id")

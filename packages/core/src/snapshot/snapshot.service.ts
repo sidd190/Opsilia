@@ -1,15 +1,19 @@
-import { prisma } from "@repo/database";
+import { Injectable, Inject } from "@nestjs/common";
+import { PrismaService } from "@repo/database";
 import {
   UserDataSnapshot,
   SnapshotMetadata,
   SnapshotValidationResult,
 } from "./types";
 
+@Injectable()
 export class SnapshotService {
   private readonly SNAPSHOT_VERSION = 1;
   private readonly MAX_RECENT_ACTIVITIES = 200;
   private readonly MAX_TOP_REPOS = 15;
   private readonly MAX_RECENT_SUBMISSIONS = 20;
+
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   /**
    * Creates a comprehensive data snapshot for a user
@@ -74,7 +78,7 @@ export class SnapshotService {
    */
   async saveSnapshot(snapshot: UserDataSnapshot): Promise<void> {
     try {
-      await prisma.developerProfile.upsert({
+      await this.prisma.developerProfile.upsert({
         where: { userId: snapshot.userId },
         create: {
           userId: snapshot.userId,
@@ -100,7 +104,7 @@ export class SnapshotService {
    */
   async getLatestSnapshot(userId: string): Promise<UserDataSnapshot | null> {
     try {
-      const profile = await prisma.developerProfile.findUnique({
+      const profile = await this.prisma.developerProfile.findUnique({
         where: { userId },
         select: {
           dataSnapshot: true,
@@ -141,7 +145,7 @@ export class SnapshotService {
     }
 
     // Check if underlying data has been updated since snapshot
-    const profile = await prisma.developerProfile.findUnique({
+    const profile = await this.prisma.developerProfile.findUnique({
       where: { userId },
       select: {
         githubAnalyzedAt: true,
@@ -176,7 +180,7 @@ export class SnapshotService {
   // Private helper methods
 
   private async fetchUserData(userId: string) {
-    return await prisma.user.findUnique({
+    return await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
         id: true,
@@ -190,7 +194,7 @@ export class SnapshotService {
   }
 
   private async fetchDeveloperProfile(userId: string) {
-    return await prisma.developerProfile.findUnique({
+    return await this.prisma.developerProfile.findUnique({
       where: { userId },
       select: {
         experience: true,
@@ -207,7 +211,7 @@ export class SnapshotService {
   }
 
   private async fetchUserProjects(userId: string) {
-    return await prisma.project.findMany({
+    return await this.prisma.project.findMany({
       where: { userId },
       select: {
         name: true,
@@ -230,7 +234,7 @@ export class SnapshotService {
   }
 
   private async fetchRecentActivities(userId: string) {
-    return await prisma.userActivity.findMany({
+    return await this.prisma.userActivity.findMany({
       where: { userId },
       select: {
         platform: true,

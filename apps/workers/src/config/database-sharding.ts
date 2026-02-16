@@ -1,4 +1,6 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "@repo/database";
+import { PrismaPg } from "@prisma/adapter-pg";
+import pg from "pg";
 import { logger } from "./logger";
 
 interface ShardConfig {
@@ -11,12 +13,23 @@ interface ShardConfig {
 export class DatabaseShardManager {
   private static instance: DatabaseShardManager;
   private shards: Map<string, PrismaClient> = new Map();
+  private pools: Map<string, pg.Pool> = new Map();
   private shardConfigs: ShardConfig[] = [];
   private defaultShard: PrismaClient;
+  private defaultPool: pg.Pool;
 
   private constructor() {
+    const connectionString = process.env.DATABASE_URL;
+    if (!connectionString) {
+      throw new Error("DATABASE_URL environment variable is not set");
+    }
+
+    const pool = new pg.Pool({ connectionString });
+    const adapter = new PrismaPg(pool);
+    this.defaultShard = new PrismaClient({ adapter });
+    this.defaultPool = pool;
+
     this.initializeShards();
-    this.defaultShard = new PrismaClient();
   }
 
   static getInstance(): DatabaseShardManager {
@@ -36,13 +49,12 @@ export class DatabaseShardManager {
       const connectionString = process.env.DATABASE_URL;
       if (connectionString) {
         const shardId = "shard_0";
-        const shard = new PrismaClient({
-          datasources: {
-            db: { url: connectionString },
-          },
-        });
+        const pool = new pg.Pool({ connectionString });
+        const adapter = new PrismaPg(pool);
+        const shard = new PrismaClient({ adapter });
 
         this.shards.set(shardId, shard);
+        this.pools.set(shardId, pool);
         this.shardConfigs.push({
           id: shardId,
           connectionString,
@@ -67,13 +79,12 @@ export class DatabaseShardManager {
         continue;
       }
 
-      const shard = new PrismaClient({
-        datasources: {
-          db: { url: connectionString },
-        },
-      });
+      const pool = new pg.Pool({ connectionString });
+      const adapter = new PrismaPg(pool);
+      const shard = new PrismaClient({ adapter });
 
       this.shards.set(shardId, shard);
+      this.pools.set(shardId, pool);
       this.shardConfigs.push({
         id: shardId,
         connectionString,

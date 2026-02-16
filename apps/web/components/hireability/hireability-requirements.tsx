@@ -40,14 +40,14 @@ export function HireabilityRequirements({
     },
     {
       id: "leetcode",
-      title: "LeetCode Premium",
+      title: "LeetCode Connection",
       description:
-        "LeetCode Premium provides detailed problem-solving analytics for better assessment",
+        "Connect your LeetCode account to analyze your problem-solving skills",
       status: eligibility?.hasLeetcodePremium ? "completed" : "recommended",
-      action: eligibility?.hasLeetcodePremium ? null : "Upgrade to Premium",
+      action: eligibility?.hasLeetcodePremium ? null : "Connect LeetCode",
       href: eligibility?.hasLeetcodePremium
         ? null
-        : "https://leetcode.com/premium/",
+        : "/dashboard/developer/settings",
     },
     {
       id: "projects",

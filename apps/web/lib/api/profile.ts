@@ -88,6 +88,52 @@ export interface PublicProfile {
     portfolioUrl: string | null;
     resume: string | null;
     jobSeekingStatus: string | null;
+    githubContributions?: {
+      totalContributions: number;
+      data: Array<{ date: string; count: number; level: number }>;
+      streaks: { current: number; longest: number };
+      accountCreatedAt: string;
+      years: number[];
+      organizations?: Array<{
+        name: string;
+        avatarUrl: string;
+        url: string;
+        totalContributions: number;
+        repositories: Array<{
+          name: string;
+          url: string;
+          contributions: number;
+          breakdown?: {
+            commits: number;
+            prs: number;
+            issues: number;
+            reviews: number;
+          };
+        }>;
+      }>;
+    } | null;
+    githubContributionsLastSynced?: Date | null;
+    githubStats?: {
+      totalCommits: number;
+      totalPRs: number;
+      totalIssues: number;
+      totalReviews: number;
+      publicRepos?: number;
+      totalStars?: number;
+      followers?: number;
+      topLanguages?: Array<{ name: string; percentage: number }>;
+      topRepos?: Array<{ name: string; stars: number; language: string }>;
+    } | null;
+    // Leaderboard data (public, non-sensitive)
+    combinedScore?: number;
+    githubScore?: number;
+    leetcodeScore?: number;
+    leaderboardRank?: number | null;
+    githubRank?: number | null;
+    leetcodeRank?: number | null;
+    leaderboardPercentile?: number | null;
+    githubPercentile?: number | null;
+    leetcodePercentile?: number | null;
   } | null;
 }
 

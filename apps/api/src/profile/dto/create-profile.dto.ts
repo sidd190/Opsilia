@@ -10,7 +10,7 @@ import {
   IsEnum,
 } from "class-validator";
 import { Type } from "class-transformer";
-import { JobSeekingStatus } from "@prisma/client";
+import { JobSeekingStatus } from "@repo/database";
 
 export class CreateProfileDto {
   @ApiProperty({ required: false })

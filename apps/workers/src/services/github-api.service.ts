@@ -1,6 +1,6 @@
+import { Injectable, Logger } from "@nestjs/common";
 import { Octokit } from "@octokit/rest";
 import { redis } from "../config/redis";
-import { logger } from "../config/logger";
 
 interface TokenUsage {
   remaining: number;
@@ -8,8 +8,13 @@ interface TokenUsage {
   lastUsed: number;
 }
 
+/**
+ * GitHub API service with token rotation and circuit breaker
+ * Migrated from singleton pattern to NestJS dependency injection
+ */
+@Injectable()
 export class GitHubAPIService {
-  private static instance: GitHubAPIService;
+  private readonly logger = new Logger(GitHubAPIService.name);
   private apiKeys: string[] = [];
   private rateLimitTracker = new Map<string, TokenUsage>();
   private currentKeyIndex = 0;
@@ -24,15 +29,8 @@ export class GitHubAPIService {
   private maxConcurrentRequests = 1000;
   private currentRequests = 0;
 
-  private constructor() {
+  constructor() {
     this.initializeTokens();
-  }
-
-  static getInstance(): GitHubAPIService {
-    if (!GitHubAPIService.instance) {
-      GitHubAPIService.instance = new GitHubAPIService();
-    }
-    return GitHubAPIService.instance;
   }
 
   private initializeTokens(): void {
@@ -58,9 +56,9 @@ export class GitHubAPIService {
           .map((t) => t.trim())
           .filter(Boolean);
         tokens.push(...splitTokens);
-        logger.info(`Using ${splitTokens.length} fallback GitHub token(s)`);
+        this.logger.log(`Using ${splitTokens.length} fallback GitHub token(s)`);
       } else {
-        logger.warn(
+        this.logger.warn(
           "No GitHub tokens configured - using public API with severe rate limits (60 requests/hour)",
         );
         tokens.push("");
@@ -68,12 +66,12 @@ export class GitHubAPIService {
     }
 
     this.apiKeys = tokens;
-    logger.debug(
+    this.logger.debug(
       `Initialized GitHub API manager with ${this.apiKeys.length} token(s)`,
     );
     this.apiKeys.forEach((token, index) => {
       const tokenPreview = token ? `${token.substring(0, 7)}...` : "public-api";
-      logger.debug(
+      this.logger.debug(
         `  Token ${index + 1}: ${tokenPreview} (${token ? "authenticated" : "public"})`,
       );
     });
@@ -92,7 +90,7 @@ export class GitHubAPIService {
       const error = new Error(
         `Maximum concurrent requests reached (${this.currentRequests}/${this.maxConcurrentRequests}). Please try again later.`,
       );
-      logger.warn(error.message);
+      this.logger.warn(error.message);
       throw error;
     }
 
@@ -102,8 +100,8 @@ export class GitHubAPIService {
       const error = new Error(
         `No available GitHub tokens. All ${stats.totalTokens} tokens are rate limited or in circuit breaker state.`,
       );
-      logger.error(error.message);
-      logger.error("Token status:", JSON.stringify(stats.tokens, null, 2));
+      this.logger.error(error.message);
+      this.logger.error("Token status:", JSON.stringify(stats.tokens, null, 2));
       throw error;
     }
 
@@ -138,9 +136,11 @@ export class GitHubAPIService {
         if (now - breaker.lastFailure > 60000) {
           // 1 minute
           breaker.state = "HALF_OPEN";
-          logger.info(`Circuit breaker HALF_OPEN for token ${tokenIndex + 1}`);
+          this.logger.log(
+            `Circuit breaker HALF_OPEN for token ${tokenIndex + 1}`,
+          );
         } else {
-          logger.debug(
+          this.logger.debug(
             `Skipping token ${tokenIndex + 1} - circuit breaker OPEN`,
           );
           continue; // Skip this token
@@ -158,24 +158,24 @@ export class GitHubAPIService {
           });
         }
 
-        logger.info(
+        this.logger.log(
           `Using GitHub token ${tokenIndex + 1} (${usage?.remaining || 5000} requests remaining)`,
         );
         return token;
       } else {
         const resetIn = Math.round((usage.resetTime - now) / 60000);
-        logger.debug(
+        this.logger.debug(
           `Skipping token ${tokenIndex + 1} - rate limited (${usage.remaining} remaining, resets in ${resetIn}m)`,
         );
       }
     }
 
-    logger.warn("All GitHub tokens are rate limited or circuit broken:");
+    this.logger.warn("All GitHub tokens are rate limited or circuit broken:");
     this.apiKeys.forEach((token, index) => {
       const usage = this.rateLimitTracker.get(token);
       const breaker = this.circuitBreaker.get(token)!;
       const resetIn = usage ? Math.round((usage.resetTime - now) / 60000) : 0;
-      logger.warn(
+      this.logger.warn(
         `  Token ${index + 1}: ${usage?.remaining || 0} remaining, resets in ${resetIn}m, circuit: ${breaker.state}`,
       );
     });
@@ -186,7 +186,7 @@ export class GitHubAPIService {
   private wrapOctokit(octokit: Octokit, token: string): Octokit {
     // Use Octokit's built-in hook system instead of overriding methods
     octokit.hook.before("request", async (options) => {
-      logger.debug(`GitHub API request: ${options.method} ${options.url}`);
+      this.logger.debug(`GitHub API request: ${options.method} ${options.url}`);
     });
 
     octokit.hook.after("request", async (response, options) => {
@@ -198,7 +198,7 @@ export class GitHubAPIService {
       if (breaker.state === "HALF_OPEN") {
         breaker.state = "CLOSED";
         breaker.failures = 0;
-        logger.info(`Circuit breaker CLOSED for token`);
+        this.logger.log(`Circuit breaker CLOSED for token`);
       }
     });
 
@@ -240,7 +240,7 @@ export class GitHubAPIService {
       });
 
       if (remaining < 100) {
-        logger.warn(
+        this.logger.warn(
           `⚠️ GitHub token approaching rate limit: ${remaining} requests remaining`,
         );
       }
@@ -248,7 +248,7 @@ export class GitHubAPIService {
   }
 
   private handleRateLimit(token: string, error: any): void {
-    logger.warn(`GitHub token rate limited:`, error.message);
+    this.logger.warn(`GitHub token rate limited:`, error.message);
 
     // Mark token as rate limited
     const resetTime = error.response?.headers?.["x-ratelimit-reset"]
@@ -269,12 +269,12 @@ export class GitHubAPIService {
 
     if (breaker.failures >= 5) {
       breaker.state = "OPEN";
-      logger.error(
+      this.logger.error(
         `Circuit breaker OPEN for GitHub token (${breaker.failures} failures)`,
       );
     }
 
-    logger.warn(
+    this.logger.warn(
       `GitHub API error (${breaker.failures}/5 failures):`,
       error.message,
     );
@@ -312,7 +312,9 @@ export class GitHubAPIService {
       breaker.failures = 0;
       breaker.lastFailure = 0;
 
-      logger.info(`Manually reset circuit breaker for token ${tokenIndex + 1}`);
+      this.logger.log(
+        `Manually reset circuit breaker for token ${tokenIndex + 1}`,
+      );
     }
   }
 

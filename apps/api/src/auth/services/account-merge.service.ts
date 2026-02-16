@@ -11,7 +11,7 @@ import { EmailVerificationCheckService } from "./email-verification-check.servic
 import { EmailVerificationService } from "./email-verification.service";
 import { AuditService } from "../../common/services/audit.service";
 import { EmailService } from "../../common/services/email.service";
-import { MergeAction } from "@prisma/client";
+import { MergeAction } from "@repo/database";
 import { USER_SELECT_PUBLIC } from "../constants/auth.constants";
 import { maskIpAddress, maskUserId } from "../../common/utils/ip-mask";
 

@@ -43,6 +43,7 @@ lerna-debug.log*
 
 # Prisma
 packages/database/prisma/migrations/
+packages/database/src/generated/
 
 # Docker
 docker-compose.override.yml

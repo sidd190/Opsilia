@@ -1,0 +1,117 @@
+/* Upvote button animation with bubble and sparkles effect */
+
+.upvoteButton {
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.upvoteButton::before,
+.upvoteButton::after {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  content: '';
+  pointer-events: none;
+}
+
+/* Bubble effect - scaled to cover full button */
+.upvoteButton::before {
+  box-sizing: border-box;
+  margin: -4rem; /* Increased from -2.25rem to cover larger buttons */
+  border: solid 4rem rgb(0, 171, 0); /* Increased from 2.25rem */
+  width: 8rem; /* Increased from 4.5rem */
+  height: 8rem; /* Increased from 4.5rem */
+  transform: scale(0);
+}
+
+/* Sparkles effect - scaled up to match button size */
+.upvoteButton::after {
+  margin: -0.3rem; /* Increased from -0.1875rem */
+  width: 0.6rem; /* Increased from 0.375rem */
+  height: 0.6rem; /* Increased from 0.375rem */
+  box-shadow: 
+    0 -5rem 0 -0.6rem hsl(0deg, 100%, 75%),
+    4.3rem -2.5rem 0 -0.6rem hsl(51deg, 100%, 75%),
+    4.3rem 2.5rem 0 -0.6rem hsl(103deg, 100%, 75%),
+    0 5rem 0 -0.6rem hsl(154deg, 100%, 75%),
+    -4.3rem 2.5rem 0 -0.6rem hsl(206deg, 100%, 75%),
+    -4.3rem -2.5rem 0 -0.6rem hsl(257deg, 100%, 75%),
+    0 -5.6rem 0 -0.6rem hsl(309deg, 100%, 75%),
+    4.8rem -2.8rem 0 -0.6rem hsl(0deg, 100%, 75%),
+    4.8rem 2.8rem 0 -0.6rem hsl(51deg, 100%, 75%),
+    0 5.6rem 0 -0.6rem hsl(103deg, 100%, 75%),
+    -4.8rem 2.8rem 0 -0.6rem hsl(154deg, 100%, 75%),
+    -4.8rem -2.8rem 0 -0.6rem hsl(206deg, 100%, 75%),
+    0 -5rem 0 -0.6rem hsl(257deg, 100%, 75%),
+    4.3rem -2.5rem 0 -0.6rem hsl(309deg, 100%, 75%);
+  opacity: 0;
+}
+
+/* Animation when upvoted */
+.upvoteButton.upvoted {
+  animation: heart 1s cubic-bezier(0.17, 0.89, 0.32, 1.49);
+}
+
+.upvoteButton.upvoted::before {
+  animation: bubble 1s ease-out;
+}
+
+.upvoteButton.upvoted::after {
+  animation: sparkles 1s ease-out;
+}
+
+@keyframes heart {
+  0%, 17.5% {
+    transform: scale(0);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes bubble {
+  0% {
+    transform: scale(0);
+    border-width: 4rem;
+    border-color: rgb(0, 171, 0);
+  }
+  15% {
+    transform: scale(1);
+    border-width: 4rem;
+    border-color: rgb(0, 171, 0);
+  }
+  30%, 100% {
+    transform: scale(1);
+    border-width: 0;
+    border-color: rgb(0, 171, 0);
+  }
+}
+
+@keyframes sparkles {
+  0%, 20% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+    box-shadow: 
+      0 -4.5rem 0 0 hsl(0deg, 100%, 75%),
+      3.9rem -2.2rem 0 0 hsl(51deg, 100%, 75%),
+      3.9rem 2.2rem 0 0 hsl(103deg, 100%, 75%),
+      0 4.5rem 0 0 hsl(154deg, 100%, 75%),
+      -3.9rem 2.2rem 0 0 hsl(206deg, 100%, 75%),
+      -3.9rem -2.2rem 0 0 hsl(257deg, 100%, 75%),
+      0 -5.1rem 0 0 hsl(309deg, 100%, 75%),
+      4.4rem -2.5rem 0 0 hsl(0deg, 100%, 75%),
+      4.4rem 2.5rem 0 0 hsl(51deg, 100%, 75%),
+      0 5.1rem 0 0 hsl(103deg, 100%, 75%),
+      -4.4rem 2.5rem 0 0 hsl(154deg, 100%, 75%),
+      -4.4rem -2.5rem 0 0 hsl(206deg, 100%, 75%),
+      0 -4.5rem 0 0 hsl(257deg, 100%, 75%),
+      3.9rem -2.2rem 0 0 hsl(309deg, 100%, 75%);
+  }
+  100% {
+    opacity: 0;
+  }
+}

@@ -1,12 +1,11 @@
-// String utilities
-export const slugify = (text: string): string => {
-  return text
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, "")
-    .replace(/[\s_-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-};
+// ID generation utilities (UUID v7, short IDs, etc.)
+export * from "./id-utils";
+
+// Slug utilities (URL-friendly slugs)
+export * from "./slug-utils";
+
+// Week utilities (ISO 8601)
+export * from "./week-utils";
 
 export const truncate = (text: string, length: number): string => {
   if (text.length <= length) return text;
@@ -126,15 +125,4 @@ export const isValidUrl = (url: string): boolean => {
 // Sleep utility for testing/delays
 export const sleep = (ms: number): Promise<void> => {
   return new Promise((resolve) => setTimeout(resolve, ms));
-};
-
-// Generate random ID
-export const generateId = (length: number = 8): string => {
-  const chars =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  let result = "";
-  for (let i = 0; i < length; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return result;
 };

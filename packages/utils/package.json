@@ -10,5 +10,9 @@
   },
   "devDependencies": {
     "typescript": "5.9.2"
+  },
+  "dependencies": {
+    "@paralleldrive/cuid2": "^3.3.0",
+    "uuidv7": "^1.1.0"
   }
 }

@@ -1,4 +1,5 @@
-import { logger } from "../config/logger";
+import { Injectable, Inject, Logger } from "@nestjs/common";
+import { PrismaService } from "../database/prisma.service";
 
 export interface StaleUser {
   userId: string;
@@ -25,17 +26,11 @@ export interface StaleDataStats {
   };
 }
 
+@Injectable()
 export class StaleDataDetectorService {
-  private static instance: StaleDataDetectorService;
+  private readonly logger = new Logger(StaleDataDetectorService.name);
 
-  private constructor() {}
-
-  static getInstance(): StaleDataDetectorService {
-    if (!StaleDataDetectorService.instance) {
-      StaleDataDetectorService.instance = new StaleDataDetectorService();
-    }
-    return StaleDataDetectorService.instance;
-  }
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   /**
    * Find users with stale data based on their tier sync frequencies
@@ -65,7 +60,7 @@ export class StaleDataDetectorService {
 
       return staleUsers.slice(0, maxUsers);
     } catch (error: any) {
-      logger.error("Failed to find stale users:", error);
+      this.logger.error("Failed to find stale users:", error);
       return [];
     }
   }
@@ -75,9 +70,6 @@ export class StaleDataDetectorService {
     maxUsers: number,
   ): Promise<StaleUser[]> {
     try {
-      // Import prisma dynamically to avoid circular dependencies
-      const { prisma } = await import("@repo/database");
-
       const now = new Date();
       const staleUsers: StaleUser[] = [];
 
@@ -101,7 +93,7 @@ export class StaleDataDetectorService {
           ? { githubUsername: { not: null } }
           : { leetcodeUsername: { not: null } };
 
-      const users = await prisma.user.findMany({
+      const users = await this.prisma.user.findMany({
         where: whereClause,
         select: {
           id: true,
@@ -164,7 +156,7 @@ export class StaleDataDetectorService {
 
       return staleUsers.slice(0, maxUsers);
     } catch (error: any) {
-      logger.error(`Failed to find stale users for ${platform}:`, error);
+      this.logger.error(`Failed to find stale users for ${platform}:`, error);
       return [];
     }
   }
@@ -241,9 +233,7 @@ export class StaleDataDetectorService {
     platform: "github" | "leetcode",
   ): Promise<{ isStale: boolean; staleDuration: number; nextSyncDue: Date }> {
     try {
-      const { prisma } = await import("@repo/database");
-
-      const user = await prisma.user.findUnique({
+      const user = await this.prisma.user.findUnique({
         where: { id: userId },
         select: {
           lastLoginAt: true,
@@ -285,7 +275,10 @@ export class StaleDataDetectorService {
         nextSyncDue,
       };
     } catch (error: any) {
-      logger.error(`Failed to check stale data for user ${userId}:`, error);
+      this.logger.error(
+        `Failed to check stale data for user ${userId}:`,
+        error,
+      );
       return { isStale: true, staleDuration: 0, nextSyncDue: new Date() };
     }
   }
@@ -295,10 +288,8 @@ export class StaleDataDetectorService {
    */
   async getStaleDataStats(): Promise<StaleDataStats> {
     try {
-      const { prisma } = await import("@repo/database");
-
       const [githubUsers, leetcodeUsers] = await Promise.all([
-        prisma.user.findMany({
+        this.prisma.user.findMany({
           where: { githubUsername: { not: null } },
           select: {
             lastLoginAt: true,
@@ -311,7 +302,7 @@ export class StaleDataDetectorService {
             },
           },
         }),
-        prisma.user.findMany({
+        this.prisma.user.findMany({
           where: { leetcodeUsername: { not: null } },
           select: {
             lastLoginAt: true,
@@ -351,7 +342,7 @@ export class StaleDataDetectorService {
         leetcode: leetcodeStats,
       };
     } catch (error: any) {
-      logger.error("Failed to get stale data stats:", error);
+      this.logger.error("Failed to get stale data stats:", error);
       return {
         github: { total: 0, oauth: 0, essential: 0, avgStaleDuration: 0 },
         leetcode: { total: 0, premium: 0, essential: 0, avgStaleDuration: 0 },

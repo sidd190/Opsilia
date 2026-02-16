@@ -8,11 +8,7 @@ import {
 } from "@nestjs/common";
 import { ThrottlerException } from "@nestjs/throttler";
 import { Request, Response } from "express";
-import {
-  PrismaClientKnownRequestError,
-  PrismaClientValidationError,
-  PrismaClientInitializationError,
-} from "@prisma/client/runtime/library";
+import { Prisma } from "@repo/database";
 
 /**
  * Global exception filter for consistent error responses across the API.
@@ -66,33 +62,35 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     // Handle Prisma Known Request Errors (P2000-P2027)
-    if (exception instanceof PrismaClientKnownRequestError) {
+    if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       return this.handlePrismaKnownError(exception);
     }
 
     // Handle Prisma Validation Errors (P2000, P2001)
-    if (exception instanceof PrismaClientValidationError) {
+    if (exception instanceof Prisma.PrismaClientValidationError) {
+      const error = exception as Error;
       return {
         status: HttpStatus.BAD_REQUEST,
         message: this.sanitizeMessage(
           "Invalid input data provided",
-          exception.message,
+          error.message,
         ),
         error: "Bad Request",
       };
     }
 
     // Handle Prisma Initialization Errors (P1001-P1017)
-    if (exception instanceof PrismaClientInitializationError) {
+    if (exception instanceof Prisma.PrismaClientInitializationError) {
+      const error = exception as Error;
       this.logger.error(
-        `Prisma initialization error: ${exception.message}`,
-        exception.stack,
+        `Prisma initialization error: ${error.message}`,
+        error.stack,
       );
       return {
         status: HttpStatus.SERVICE_UNAVAILABLE,
         message: this.sanitizeMessage(
           "Database connection unavailable",
-          exception.message,
+          error.message,
         ),
         error: "Service Unavailable",
       };
@@ -110,7 +108,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
   /**
    * Handles Prisma Known Request Errors with comprehensive error code mapping
    */
-  private handlePrismaKnownError(error: PrismaClientKnownRequestError): {
+  private handlePrismaKnownError(error: Prisma.PrismaClientKnownRequestError): {
     status: number;
     message: string;
     error: string;
@@ -233,7 +231,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
    * Gets user-friendly message for unique constraint violations
    */
   private getUniqueConstraintMessage(
-    error: PrismaClientKnownRequestError,
+    error: Prisma.PrismaClientKnownRequestError,
   ): string {
     const target = error.meta?.target as string[] | undefined;
     const field = target?.[0] || "field";
@@ -243,7 +241,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
   /**
    * Gets user-friendly message for foreign key violations
    */
-  private getForeignKeyMessage(error: PrismaClientKnownRequestError): string {
+  private getForeignKeyMessage(
+    error: Prisma.PrismaClientKnownRequestError,
+  ): string {
     const field = error.meta?.field_name as string | undefined;
     return `Invalid reference: ${field || "related record"} does not exist`;
   }

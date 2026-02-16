@@ -9,6 +9,7 @@ export interface GitHubRepository {
   language: string | null;
   stars: number;
   forks: number;
+  isImported: boolean;
 }
 
 export interface GitHubReposResponse {

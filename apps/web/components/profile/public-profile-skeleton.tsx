@@ -48,6 +48,38 @@ export function PublicProfileSkeleton() {
                 <Skeleton className="h-4 w-32" />
                 <Skeleton className="h-4 w-28" />
               </div>
+
+              {/* Leaderboard Card Skeleton */}
+              <div className="space-y-4">
+                <Skeleton className="h-6 w-28" />
+                <div className="bg-gradient-to-br from-gray-900 to-gray-800 dark:from-gray-900 dark:to-gray-800 border border-gray-700 rounded-lg p-4">
+                  <div className="space-y-3">
+                    {/* Header with navigation */}
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-2">
+                        <Skeleton className="h-5 w-28" />
+                        <Skeleton className="h-4 w-24" />
+                      </div>
+                      <div className="flex space-x-2">
+                        <Skeleton className="w-8 h-8 rounded-full" />
+                        <Skeleton className="w-8 h-8 rounded-full" />
+                      </div>
+                    </div>
+
+                    {/* Rank and Score Display */}
+                    <div className="flex items-center space-x-6 py-2">
+                      <Skeleton className="w-10 h-10" />
+                      <div className="space-y-2">
+                        <Skeleton className="h-10 w-20" />
+                        <Skeleton className="h-4 w-24" />
+                      </div>
+                    </div>
+
+                    {/* Button */}
+                    <Skeleton className="h-12 w-full rounded-lg" />
+                  </div>
+                </div>
+              </div>
             </div>
           </aside>
 
@@ -68,6 +100,40 @@ export function PublicProfileSkeleton() {
               <div>
                 <Skeleton className="h-6 w-24 mb-3" />
                 <Skeleton className="h-4 w-16" />
+              </div>
+
+              {/* Activity Overview Combined Skeleton */}
+              <div className="bg-[rgb(25,25,28)] border border-border rounded-md p-4">
+                {/* Organization badges */}
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {[1, 2, 3].map((i) => (
+                    <Skeleton key={i} className="h-8 w-28 rounded-lg" />
+                  ))}
+                </div>
+
+                <div className="flex gap-6">
+                  {/* Left: Radar chart skeleton */}
+                  <div className="flex-shrink-0">
+                    <Skeleton className="h-5 w-32 mb-3" />
+                    <Skeleton className="w-[350px] h-[350px] rounded-full" />
+                  </div>
+
+                  {/* Divider */}
+                  <div className="w-px bg-gray-700" />
+
+                  {/* Right: Organizations skeleton */}
+                  <div className="flex-1 min-w-[300px]">
+                    <Skeleton className="h-5 w-48 mb-3" />
+                    <div className="space-y-3">
+                      <Skeleton className="h-4 w-full" />
+                      <div className="space-y-2">
+                        {[1, 2, 3, 4, 5].map((i) => (
+                          <Skeleton key={i} className="h-10 w-full rounded" />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* Projects Section */}

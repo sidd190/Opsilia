@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  NotFoundException,
-  OnModuleInit,
-} from "@nestjs/common";
+import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { EventEmitter2, OnEvent } from "@nestjs/event-emitter";
 import { TypesenseService } from "../typesense/typesense.service";
 import { QueryParserService, ParsedQuery } from "./query-parser.service";
@@ -14,7 +9,6 @@ import {
   ProjectUpdatedEvent,
   ProjectDeletedEvent,
 } from "../projects/events/project.events";
-import { ProjectStatus } from "@prisma/client";
 import { sanitizeHighlightHtml } from "./utils/html-sanitizer";
 
 interface SearchResult {

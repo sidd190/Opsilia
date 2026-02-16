@@ -35,6 +35,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (storedUser && accessToken) {
       try {
         const parsedUser = JSON.parse(storedUser);
+
+        // Check for permanently stored username (immutable field)
+        const permanentUsername = localStorage.getItem("username");
+        if (permanentUsername && !parsedUser.username) {
+          parsedUser.username = permanentUsername;
+        }
+
+        // Check for permanently stored leetcodeUsername
+        const permanentLeetcodeUsername =
+          localStorage.getItem("leetcodeUsername");
+        if (permanentLeetcodeUsername && !parsedUser.leetcodeUsername) {
+          parsedUser.leetcodeUsername = permanentLeetcodeUsername;
+        }
+
         // Transform the stored user to match the User interface
         // Preserve all fields including social links and pronouns
         const fullUser: User = {
@@ -69,6 +83,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           developerProfile: parsedUser.developerProfile,
         } as any;
         setUser(fullUser);
+
+        // Fallback: If username or leetcodeUsername is missing from localStorage, fetch once
+        const needsFetch =
+          (!permanentUsername && !parsedUser.username) ||
+          (!permanentLeetcodeUsername && !parsedUser.leetcodeUsername);
+
+        if (needsFetch) {
+          // Fetch user data once to get username and leetcodeUsername
+          authApi
+            .getCurrentUser()
+            .then((userData) => {
+              const apiUser = userData as Record<string, unknown>;
+
+              // Store username permanently if it exists
+              if (apiUser.username && !permanentUsername) {
+                localStorage.setItem("username", apiUser.username as string);
+              }
+
+              // Store leetcodeUsername permanently if it exists
+              if (apiUser.leetcodeUsername && !permanentLeetcodeUsername) {
+                localStorage.setItem(
+                  "leetcodeUsername",
+                  apiUser.leetcodeUsername as string,
+                );
+              }
+
+              // Update user state with fetched data
+              const updatedUser = {
+                ...fullUser,
+                username: apiUser.username as string | undefined,
+                leetcodeUsername: apiUser.leetcodeUsername as
+                  | string
+                  | undefined,
+              };
+              setUser(updatedUser);
+              localStorage.setItem("user", JSON.stringify(userData));
+            })
+            .catch((error) => {
+              console.error("Error fetching user data for fallback:", error);
+            });
+        }
       } catch (error) {
         console.error("Error parsing stored user:", error);
         localStorage.removeItem("user");
@@ -181,8 +236,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } as any;
 
       setUser(fullUser);
+
       // Update localStorage with fresh user data
       localStorage.setItem("user", JSON.stringify(userData));
+
+      // If username is set, store it permanently in a separate key
+      // This ensures username persists even if user data is cleared
+      if (fullUser.username) {
+        localStorage.setItem("username", fullUser.username);
+      }
+
+      // If leetcodeUsername is set, store it permanently in a separate key
+      // This ensures leetcodeUsername persists even if user data is cleared
+      if (fullUser.leetcodeUsername) {
+        localStorage.setItem("leetcodeUsername", fullUser.leetcodeUsername);
+      }
     } catch (error) {
       console.error("Error refreshing user:", error);
     }

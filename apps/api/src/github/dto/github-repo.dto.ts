@@ -63,6 +63,9 @@ export class GitHubRepoDto {
 
   @ApiProperty({ description: "Whether repository is archived" })
   isArchived: boolean;
+
+  @ApiProperty({ description: "Whether repository is already imported" })
+  isImported: boolean;
 }
 
 export class PaginationDto {

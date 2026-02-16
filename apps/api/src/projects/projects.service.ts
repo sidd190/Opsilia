@@ -13,13 +13,8 @@ import { TypesenseService } from "../typesense/typesense.service";
 import { CACHE_TTL } from "@repo/redis";
 import { GitHubService } from "../github/github.service";
 import { GitHubRepoDto } from "../github/dto";
-import {
-  CreateProjectDto,
-  UpdateProjectDto,
-  ImportGitHubProjectDto,
-  BulkImportGitHubProjectsDto,
-} from "./dto";
-import { ProjectStatus } from "@prisma/client";
+import { ImportGitHubProjectDto, BulkImportGitHubProjectsDto } from "./dto";
+import { ProjectStatus } from "@repo/database";
 import { BadRequestException } from "@nestjs/common";
 import {
   ProjectCreatedEvent,
@@ -64,43 +59,6 @@ export class ProjectsService implements OnModuleDestroy {
     if (this.indexQueue) {
       await this.indexQueue.close();
     }
-  }
-
-  async create(userId: string, dto: CreateProjectDto) {
-    const project = await this.prisma.project.create({
-      data: {
-        userId,
-        name: dto.name,
-        description: dto.description,
-        url: dto.url,
-        repoUrl: dto.repoUrl,
-        demoUrl: dto.demoUrl,
-        languages: dto.languages || [],
-        technologies: dto.technologies || [],
-        images: dto.images || [],
-        videoUrl: dto.videoUrl,
-        sourceType: "manual",
-        status: ProjectStatus.ACTIVE,
-      },
-      include: {
-        user: {
-          select: this.USER_SELECT,
-        },
-      },
-    });
-
-    // Queue indexing (non-blocking)
-    this.queueProjectIndex(project.id);
-    await this.invalidateUserProjectsCache(userId);
-
-    // Emit event for search cache invalidation (non-blocking, decoupled)
-    this.eventEmitter.emit(
-      "project.created",
-      new ProjectCreatedEvent(project.id, userId),
-    );
-
-    this.logger.log(`Project created: ${project.id} by user ${userId}`);
-    return project;
   }
 
   async findAll(
@@ -369,47 +327,6 @@ export class ProjectsService implements OnModuleDestroy {
     return project;
   }
 
-  async update(userId: string, id: string, dto: UpdateProjectDto) {
-    await this.ensureProjectOwnership(userId, id);
-
-    const updateData: any = {};
-    if (dto.name !== undefined) updateData.name = dto.name;
-    if (dto.description !== undefined) updateData.description = dto.description;
-    if (dto.url !== undefined) updateData.url = dto.url;
-    if (dto.repoUrl !== undefined) updateData.repoUrl = dto.repoUrl;
-    if (dto.demoUrl !== undefined) updateData.demoUrl = dto.demoUrl;
-    if (dto.languages !== undefined) updateData.languages = dto.languages;
-    if (dto.technologies !== undefined)
-      updateData.technologies = dto.technologies;
-    if (dto.images !== undefined) updateData.images = dto.images;
-    if (dto.videoUrl !== undefined) updateData.videoUrl = dto.videoUrl;
-    if (dto.featured !== undefined) updateData.featured = dto.featured;
-
-    const updatedProject = await this.prisma.project.update({
-      where: { id },
-      data: updateData,
-      include: {
-        user: {
-          select: this.USER_SELECT,
-        },
-      },
-    });
-
-    // Queue indexing (non-blocking)
-    this.queueProjectIndex(updatedProject.id);
-    await this.invalidateProjectCache(id);
-    await this.invalidateUserProjectsCache(userId);
-
-    // Emit event for search cache invalidation (non-blocking, decoupled)
-    this.eventEmitter.emit(
-      "project.updated",
-      new ProjectUpdatedEvent(id, userId),
-    );
-
-    this.logger.log(`Project updated: ${id} by user ${userId}`);
-    return updatedProject;
-  }
-
   async remove(userId: string, id: string) {
     const project = await this.prisma.project.findUnique({
       where: { id },
@@ -438,6 +355,7 @@ export class ProjectsService implements OnModuleDestroy {
     );
 
     await this.invalidateUserProjectsCache(project.userId);
+    await this.invalidateGitHubReposCache(project.userId);
 
     this.logger.log(`Project deleted: ${id} by user ${userId}`);
     return { message: "Project deleted successfully" };
@@ -559,6 +477,11 @@ export class ProjectsService implements OnModuleDestroy {
     this.logger.log(
       `Bulk import completed in ${duration}ms: ${imported.length} successful, ${failed.length} failed out of ${repositories.length} total`,
     );
+
+    // Invalidate GitHub repos cache so the import dialog shows updated status
+    if (imported.length > 0) {
+      await this.invalidateGitHubReposCache(userId);
+    }
 
     return {
       imported,
@@ -818,6 +741,17 @@ export class ProjectsService implements OnModuleDestroy {
           `Invalidated ${listDeleted} list and ${projectDeleted} individual public project cache entries for user ${user.username}`,
         );
       }
+    }
+  }
+
+  private async invalidateGitHubReposCache(userId: string) {
+    // Invalidate all GitHub repos cache entries for this user (all pages and sort orders)
+    const pattern = `github:repos:${userId}:*`;
+    const deleted = await this.redisService.deleteByPattern(pattern);
+    if (deleted > 0) {
+      this.logger.debug(
+        `Invalidated ${deleted} GitHub repos cache entries for user ${userId}`,
+      );
     }
   }
 }

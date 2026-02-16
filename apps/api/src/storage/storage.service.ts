@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import * as Minio from "minio";
-import { randomUUID } from "crypto";
+import { generateDatabaseId } from "@repo/utils";
 import { Queue } from "bullmq";
 import {
   ImageOptimizerService,
@@ -117,7 +117,7 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
 
   private async setAvatarsPublicPolicy() {
     try {
-      // Set bucket policy to allow public read access for avatars and documents folders
+      // Set bucket policy to allow public read access for avatars, documents, resumes, and projects folders
       const policy = {
         Version: "2012-10-17",
         Statement: [
@@ -129,6 +129,7 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
               `arn:aws:s3:::${this.bucketName}/avatars/*`,
               `arn:aws:s3:::${this.bucketName}/documents/*`,
               `arn:aws:s3:::${this.bucketName}/resumes/*`,
+              `arn:aws:s3:::${this.bucketName}/projects/*`,
             ],
           },
         ],
@@ -138,7 +139,7 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
         JSON.stringify(policy),
       );
       this.logger.log(
-        `Bucket policy set for avatars, documents, and resumes folders - files are now publicly accessible`,
+        `Bucket policy set for avatars, documents, resumes, and projects folders - files are now publicly accessible`,
       );
     } catch (policyError) {
       // Log but don't fail - policy might already be set or bucket might be public
@@ -179,7 +180,7 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
   private generateFileName(originalName: string, folder: string): string {
     const parts = originalName.split(".");
     const extension = parts.length > 1 ? parts.pop() : "";
-    const uniqueId = randomUUID();
+    const uniqueId = generateDatabaseId();
     const timestamp = Date.now();
     return extension
       ? `${folder}/${timestamp}-${uniqueId}.${extension}`
@@ -291,7 +292,7 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
    * Generate base file name for optimized images (without extension)
    */
   private generateBaseFileName(folder: string): string {
-    const uniqueId = randomUUID();
+    const uniqueId = generateDatabaseId();
     const timestamp = Date.now();
     return `${folder}/${timestamp}-${uniqueId}`;
   }
@@ -426,7 +427,10 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
 
   getPublicUrl(fileName: string): string {
     const encodedFileName = encodeURIComponent(fileName).replace(/%2F/g, "/");
-    return `${this.protocol}://${this.endpoint}:${this.port}/${this.bucketName}/${encodedFileName}`;
+
+    // Direct MinIO URL
+    const directUrl = `${this.protocol}://${this.endpoint}:${this.port}/${this.bucketName}/${encodedFileName}`;
+    return directUrl;
   }
 
   async getFileUrl(

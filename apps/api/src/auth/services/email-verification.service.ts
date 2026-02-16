@@ -10,7 +10,7 @@ import { PrismaService } from "../../database/prisma.service";
 import { EmailService } from "../../common/services/email.service";
 import { RedisService } from "../../redis/redis.service";
 import { REDIS_KEYS } from "../constants/auth.constants";
-import { randomBytes } from "crypto";
+import { generateToken } from "@repo/utils";
 
 interface VerificationTokenData {
   userId: string;
@@ -56,7 +56,7 @@ export class EmailVerificationService {
     email: string,
     ipAddress?: string,
   ): Promise<string> {
-    const token = randomBytes(32).toString("hex");
+    const token = generateToken();
     const tokenKey = this.getTokenKey(token);
 
     // Prepare token data

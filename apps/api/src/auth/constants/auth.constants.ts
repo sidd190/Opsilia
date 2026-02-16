@@ -86,6 +86,13 @@ export const USER_SELECT_FULL = {
       githubScore: true, // Internal metric
       leetcodeScore: true, // Internal metric
       combinedScore: true, // Internal metric
+      leaderboardRank: true, // Pre-calculated rank
+      githubRank: true, // Pre-calculated rank
+      leetcodeRank: true, // Pre-calculated rank
+      leaderboardPercentile: true, // Pre-calculated percentile
+      githubPercentile: true, // Pre-calculated percentile
+      leetcodePercentile: true, // Pre-calculated percentile
+      githubContributions: true, // GitHub contribution calendar data
       githubDataSource: true,
       isPremium: true,
     },
