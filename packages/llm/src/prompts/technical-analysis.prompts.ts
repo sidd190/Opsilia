@@ -1,10 +1,11 @@
-import { PromptTemplate } from '../types';
+import { PromptTemplate } from "../types";
 
 export const TECHNICAL_ANALYSIS_PROMPTS: Record<string, PromptTemplate> = {
   TECHNICAL_SUMMARY: {
-    id: 'technical_summary',
-    name: 'Technical Summary Generation',
-    description: 'Generate a comprehensive technical summary from developer data',
+    id: "technical_summary",
+    name: "Technical Summary Generation",
+    description:
+      "Generate a comprehensive technical summary from developer data",
     systemPrompt: `You are a senior technical interviewer and software architect with 15+ years of experience evaluating developers across all technology stacks. Your role is to analyze developer profiles and provide accurate, evidence-based technical assessments.
 
 Key principles:
@@ -59,36 +60,131 @@ Please provide a technical summary that includes:
 7. **Areas for Growth** (2-3 specific areas with actionable suggestions)
 
 Format your response as a structured analysis with clear sections and bullet points. Be specific and cite evidence from the data provided.`,
-    expectedOutputFormat: 'text',
+    expectedOutputFormat: "text",
     temperature: 0.3,
     maxTokens: 1500,
     variables: [
-      { name: 'experienceLevel', type: 'string', required: true, description: 'Computed experience level' },
-      { name: 'primaryTechStack', type: 'array', required: true, description: 'Primary technologies used' },
-      { name: 'activityLevel', type: 'string', required: true, description: 'Activity level assessment' },
-      { name: 'githubCommits', type: 'number', required: true, description: 'Total GitHub commits' },
-      { name: 'githubPRs', type: 'number', required: true, description: 'Total pull requests' },
-      { name: 'githubIssues', type: 'number', required: true, description: 'Total issues created' },
-      { name: 'githubReviews', type: 'number', required: true, description: 'Total code reviews' },
-      { name: 'githubLanguages', type: 'array', required: true, description: 'Top programming languages' },
-      { name: 'topRepos', type: 'array', required: true, description: 'Notable repositories' },
-      { name: 'leetcodeSolved', type: 'number', required: true, description: 'Total LeetCode problems solved' },
-      { name: 'leetcodeEasy', type: 'number', required: true, description: 'Easy problems solved' },
-      { name: 'leetcodeMedium', type: 'number', required: true, description: 'Medium problems solved' },
-      { name: 'leetcodeHard', type: 'number', required: true, description: 'Hard problems solved' },
-      { name: 'leetcodeAcceptance', type: 'number', required: true, description: 'Acceptance rate percentage' },
-      { name: 'leetcodeSkills', type: 'array', required: true, description: 'LeetCode skill categories' },
-      { name: 'projects', type: 'array', required: true, description: 'Portfolio projects' },
-      { name: 'detectedTechnologies', type: 'array', required: true, description: 'All detected technologies' },
-      { name: 'modernPractices', type: 'array', required: true, description: 'Modern development practices' },
-      { name: 'architecturePatterns', type: 'array', required: true, description: 'Architecture patterns used' }
-    ]
+      {
+        name: "experienceLevel",
+        type: "string",
+        required: true,
+        description: "Computed experience level",
+      },
+      {
+        name: "primaryTechStack",
+        type: "array",
+        required: true,
+        description: "Primary technologies used",
+      },
+      {
+        name: "activityLevel",
+        type: "string",
+        required: true,
+        description: "Activity level assessment",
+      },
+      {
+        name: "githubCommits",
+        type: "number",
+        required: true,
+        description: "Total GitHub commits",
+      },
+      {
+        name: "githubPRs",
+        type: "number",
+        required: true,
+        description: "Total pull requests",
+      },
+      {
+        name: "githubIssues",
+        type: "number",
+        required: true,
+        description: "Total issues created",
+      },
+      {
+        name: "githubReviews",
+        type: "number",
+        required: true,
+        description: "Total code reviews",
+      },
+      {
+        name: "githubLanguages",
+        type: "array",
+        required: true,
+        description: "Top programming languages",
+      },
+      {
+        name: "topRepos",
+        type: "array",
+        required: true,
+        description: "Notable repositories",
+      },
+      {
+        name: "leetcodeSolved",
+        type: "number",
+        required: true,
+        description: "Total LeetCode problems solved",
+      },
+      {
+        name: "leetcodeEasy",
+        type: "number",
+        required: true,
+        description: "Easy problems solved",
+      },
+      {
+        name: "leetcodeMedium",
+        type: "number",
+        required: true,
+        description: "Medium problems solved",
+      },
+      {
+        name: "leetcodeHard",
+        type: "number",
+        required: true,
+        description: "Hard problems solved",
+      },
+      {
+        name: "leetcodeAcceptance",
+        type: "number",
+        required: true,
+        description: "Acceptance rate percentage",
+      },
+      {
+        name: "leetcodeSkills",
+        type: "array",
+        required: true,
+        description: "LeetCode skill categories",
+      },
+      {
+        name: "projects",
+        type: "array",
+        required: true,
+        description: "Portfolio projects",
+      },
+      {
+        name: "detectedTechnologies",
+        type: "array",
+        required: true,
+        description: "All detected technologies",
+      },
+      {
+        name: "modernPractices",
+        type: "array",
+        required: true,
+        description: "Modern development practices",
+      },
+      {
+        name: "architecturePatterns",
+        type: "array",
+        required: true,
+        description: "Architecture patterns used",
+      },
+    ],
   },
 
   CODE_QUALITY_ANALYSIS: {
-    id: 'code_quality_analysis',
-    name: 'Code Quality Assessment',
-    description: 'Analyze code quality indicators and development practices',
+    id: "code_quality_analysis",
+    name: "Code Quality Assessment",
+    description: "Analyze code quality indicators and development practices",
     systemPrompt: `You are a code quality expert and technical lead specializing in software engineering best practices. Analyze the provided developer data to assess code quality, development practices, and technical maturity.
 
 Focus on:
@@ -167,28 +263,84 @@ Format as JSON with this structure:
   "modernPractices": [],
   "recommendations": []
 }`,
-    expectedOutputFormat: 'json',
+    expectedOutputFormat: "json",
     temperature: 0.2,
     maxTokens: 2000,
     variables: [
-      { name: 'projects', type: 'array', required: true, description: 'Portfolio projects with details' },
-      { name: 'languages', type: 'array', required: true, description: 'Programming languages used' },
-      { name: 'frameworks', type: 'array', required: true, description: 'Frameworks and libraries' },
-      { name: 'tools', type: 'array', required: true, description: 'Development tools' },
-      { name: 'databases', type: 'array', required: true, description: 'Database technologies' },
-      { name: 'modernPractices', type: 'array', required: true, description: 'Detected modern practices' },
-      { name: 'architecturePatterns', type: 'array', required: true, description: 'Architecture patterns' },
-      { name: 'codeReviews', type: 'number', required: true, description: 'Code reviews performed' },
-      { name: 'issues', type: 'number', required: true, description: 'Issues created/discussed' },
-      { name: 'pullRequests', type: 'number', required: true, description: 'Pull requests created' },
-      { name: 'activityLevel', type: 'string', required: true, description: 'Activity consistency level' }
-    ]
+      {
+        name: "projects",
+        type: "array",
+        required: true,
+        description: "Portfolio projects with details",
+      },
+      {
+        name: "languages",
+        type: "array",
+        required: true,
+        description: "Programming languages used",
+      },
+      {
+        name: "frameworks",
+        type: "array",
+        required: true,
+        description: "Frameworks and libraries",
+      },
+      {
+        name: "tools",
+        type: "array",
+        required: true,
+        description: "Development tools",
+      },
+      {
+        name: "databases",
+        type: "array",
+        required: true,
+        description: "Database technologies",
+      },
+      {
+        name: "modernPractices",
+        type: "array",
+        required: true,
+        description: "Detected modern practices",
+      },
+      {
+        name: "architecturePatterns",
+        type: "array",
+        required: true,
+        description: "Architecture patterns",
+      },
+      {
+        name: "codeReviews",
+        type: "number",
+        required: true,
+        description: "Code reviews performed",
+      },
+      {
+        name: "issues",
+        type: "number",
+        required: true,
+        description: "Issues created/discussed",
+      },
+      {
+        name: "pullRequests",
+        type: "number",
+        required: true,
+        description: "Pull requests created",
+      },
+      {
+        name: "activityLevel",
+        type: "string",
+        required: true,
+        description: "Activity consistency level",
+      },
+    ],
   },
 
   EXPERIENCE_ASSESSMENT: {
-    id: 'experience_assessment',
-    name: 'Experience Level Assessment',
-    description: 'Assess developer experience level and career progression indicators',
+    id: "experience_assessment",
+    name: "Experience Level Assessment",
+    description:
+      "Assess developer experience level and career progression indicators",
     systemPrompt: `You are a senior engineering manager and technical recruiter with expertise in evaluating developer experience levels across different career stages. Analyze the provided data to assess experience level, leadership potential, and career progression indicators.
 
 Experience Level Definitions:
@@ -262,33 +414,113 @@ Provide a comprehensive experience assessment:
     }
   ]
 }`,
-    expectedOutputFormat: 'json',
+    expectedOutputFormat: "json",
     temperature: 0.25,
     maxTokens: 1800,
     variables: [
-      { name: 'selfReportedExperience', type: 'number', required: false, description: 'Self-reported years of experience' },
-      { name: 'accountAge', type: 'number', required: true, description: 'Years since account creation' },
-      { name: 'activityLevel', type: 'string', required: true, description: 'Activity level assessment' },
-      { name: 'primaryDomain', type: 'string', required: true, description: 'Primary technical domain' },
-      { name: 'totalProjects', type: 'number', required: true, description: 'Total number of projects' },
-      { name: 'complexProjects', type: 'number', required: true, description: 'Number of complex projects' },
-      { name: 'totalCommits', type: 'number', required: true, description: 'Total GitHub commits' },
-      { name: 'totalPRs', type: 'number', required: true, description: 'Total pull requests' },
-      { name: 'codeReviews', type: 'number', required: true, description: 'Code reviews performed' },
-      { name: 'issuesCreated', type: 'number', required: true, description: 'Issues created' },
-      { name: 'projects', type: 'array', required: true, description: 'Project portfolio' },
-      { name: 'technologyCount', type: 'number', required: true, description: 'Number of technologies used' },
-      { name: 'modernPracticesCount', type: 'number', required: true, description: 'Modern practices adopted' },
-      { name: 'architecturePatternsCount', type: 'number', required: true, description: 'Architecture patterns used' },
-      { name: 'documentationProjects', type: 'number', required: true, description: 'Projects with documentation' },
-      { name: 'pullRequests', type: 'number', required: true, description: 'Pull requests created' }
-    ]
+      {
+        name: "selfReportedExperience",
+        type: "number",
+        required: false,
+        description: "Self-reported years of experience",
+      },
+      {
+        name: "accountAge",
+        type: "number",
+        required: true,
+        description: "Years since account creation",
+      },
+      {
+        name: "activityLevel",
+        type: "string",
+        required: true,
+        description: "Activity level assessment",
+      },
+      {
+        name: "primaryDomain",
+        type: "string",
+        required: true,
+        description: "Primary technical domain",
+      },
+      {
+        name: "totalProjects",
+        type: "number",
+        required: true,
+        description: "Total number of projects",
+      },
+      {
+        name: "complexProjects",
+        type: "number",
+        required: true,
+        description: "Number of complex projects",
+      },
+      {
+        name: "totalCommits",
+        type: "number",
+        required: true,
+        description: "Total GitHub commits",
+      },
+      {
+        name: "totalPRs",
+        type: "number",
+        required: true,
+        description: "Total pull requests",
+      },
+      {
+        name: "codeReviews",
+        type: "number",
+        required: true,
+        description: "Code reviews performed",
+      },
+      {
+        name: "issuesCreated",
+        type: "number",
+        required: true,
+        description: "Issues created",
+      },
+      {
+        name: "projects",
+        type: "array",
+        required: true,
+        description: "Project portfolio",
+      },
+      {
+        name: "technologyCount",
+        type: "number",
+        required: true,
+        description: "Number of technologies used",
+      },
+      {
+        name: "modernPracticesCount",
+        type: "number",
+        required: true,
+        description: "Modern practices adopted",
+      },
+      {
+        name: "architecturePatternsCount",
+        type: "number",
+        required: true,
+        description: "Architecture patterns used",
+      },
+      {
+        name: "documentationProjects",
+        type: "number",
+        required: true,
+        description: "Projects with documentation",
+      },
+      {
+        name: "pullRequests",
+        type: "number",
+        required: true,
+        description: "Pull requests created",
+      },
+    ],
   },
 
   RECOMMENDATIONS_GENERATOR: {
-    id: 'recommendations_generator',
-    name: 'Career Recommendations Generator',
-    description: 'Generate personalized career development recommendations',
+    id: "recommendations_generator",
+    name: "Career Recommendations Generator",
+    description: "Generate personalized career development recommendations",
     systemPrompt: `You are a senior technical career coach and engineering manager specializing in developer career growth. Generate specific, actionable recommendations based on the developer's current skills, experience level, and career goals.
 
 Recommendation Categories:
@@ -382,31 +614,113 @@ Generate comprehensive recommendations:
     "marketRisks": ["Skills that might become less relevant"]
   }
 }`,
-    expectedOutputFormat: 'json',
+    expectedOutputFormat: "json",
     temperature: 0.4,
     maxTokens: 2500,
     variables: [
-      { name: 'experienceLevel', type: 'string', required: true, description: 'Current experience level' },
-      { name: 'primaryDomain', type: 'string', required: true, description: 'Primary technical domain' },
-      { name: 'targetRoles', type: 'array', required: false, description: 'Target job roles' },
-      { name: 'overallLevel', type: 'string', required: true, description: 'Overall technical assessment' },
-      { name: 'strengths', type: 'array', required: true, description: 'Current strengths' },
-      { name: 'weaknesses', type: 'array', required: true, description: 'Areas for improvement' },
-      { name: 'strongTechnologies', type: 'array', required: true, description: 'Technologies they excel in' },
-      { name: 'emergingTechnologies', type: 'array', required: true, description: 'Technologies they are learning' },
-      { name: 'missingTechnologies', type: 'array', required: true, description: 'Technologies they should learn' },
-      { name: 'codeQualityScore', type: 'number', required: true, description: 'Overall code quality score' },
-      { name: 'testingScore', type: 'number', required: true, description: 'Testing practices score' },
-      { name: 'documentationScore', type: 'number', required: true, description: 'Documentation score' },
-      { name: 'architectureScore', type: 'number', required: true, description: 'Architecture score' },
-      { name: 'roleRequirements', type: 'array', required: false, description: 'Target role requirements' },
-      { name: 'marketDemand', type: 'string', required: false, description: 'Market demand assessment' },
-      { name: 'salaryRange', type: 'string', required: false, description: 'Expected salary range' }
-    ]
-  }
+      {
+        name: "experienceLevel",
+        type: "string",
+        required: true,
+        description: "Current experience level",
+      },
+      {
+        name: "primaryDomain",
+        type: "string",
+        required: true,
+        description: "Primary technical domain",
+      },
+      {
+        name: "targetRoles",
+        type: "array",
+        required: false,
+        description: "Target job roles",
+      },
+      {
+        name: "overallLevel",
+        type: "string",
+        required: true,
+        description: "Overall technical assessment",
+      },
+      {
+        name: "strengths",
+        type: "array",
+        required: true,
+        description: "Current strengths",
+      },
+      {
+        name: "weaknesses",
+        type: "array",
+        required: true,
+        description: "Areas for improvement",
+      },
+      {
+        name: "strongTechnologies",
+        type: "array",
+        required: true,
+        description: "Technologies they excel in",
+      },
+      {
+        name: "emergingTechnologies",
+        type: "array",
+        required: true,
+        description: "Technologies they are learning",
+      },
+      {
+        name: "missingTechnologies",
+        type: "array",
+        required: true,
+        description: "Technologies they should learn",
+      },
+      {
+        name: "codeQualityScore",
+        type: "number",
+        required: true,
+        description: "Overall code quality score",
+      },
+      {
+        name: "testingScore",
+        type: "number",
+        required: true,
+        description: "Testing practices score",
+      },
+      {
+        name: "documentationScore",
+        type: "number",
+        required: true,
+        description: "Documentation score",
+      },
+      {
+        name: "architectureScore",
+        type: "number",
+        required: true,
+        description: "Architecture score",
+      },
+      {
+        name: "roleRequirements",
+        type: "array",
+        required: false,
+        description: "Target role requirements",
+      },
+      {
+        name: "marketDemand",
+        type: "string",
+        required: false,
+        description: "Market demand assessment",
+      },
+      {
+        name: "salaryRange",
+        type: "string",
+        required: false,
+        description: "Expected salary range",
+      },
+    ],
+  },
 };
 
-export function getPromptTemplate(templateId: string): PromptTemplate | undefined {
+export function getPromptTemplate(
+  templateId: string,
+): PromptTemplate | undefined {
   return TECHNICAL_ANALYSIS_PROMPTS[templateId];
 }
 
